@@ -42,6 +42,8 @@ jobs:
         run: python -m scraper.research_snapshot
       - name: 本人比・機力・重複条件と仮想購入の検証を更新
         run: python -m tools.research_review
+      - name: 展開シナリオ補正シャドーの日次集計（研究用。本番の買い目・表示には使わない）
+        run: python -m tools.tenkai_forward
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
