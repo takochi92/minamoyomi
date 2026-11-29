@@ -14,6 +14,8 @@ primary_slip / reco / value / アナ表示はこのモジュールを読まな�
   4直線1位 × 3の展示が下位（壁が弱い）：4 比 0.99（13.9%）、5 比 1.02（7.6%）
   4直線1位 × 3の展示が上位（壁が強い）：4 比 0.90（10.4%）、5 比 0.40（2.8%）、1コース勝率 56.4%
   人気4番手 × 展示タイム1位             ：実勝率 10.3% vs 市場 8.6%、比 1.20（n=974）
+  2コースが直線1位 × 展示2位以内 × 一周2位以内（2026-09〜11・利用可能 4,328 レース、n=191）
+                                        ：2の勝率 28.8% vs 市場 23.1%、比 1.25。勝ちのまくりは約27%
 係数の決め方（初期値。シャドー期間中はバックテストで動かさない。変えるときは実測比と理由をここに書く）
   - 攻め手（4）の係数は「シナリオの比 ÷ 4直線1位全体の比 0.91」。
     p3 のモデルは展示・直線をすでに加味しているので、直線1位という条件の上に
@@ -22,6 +24,8 @@ primary_slip / reco / value / アナ表示はこのモジュールを読まな�
   - イン頭の上方補正は、攻め手と5を下げたあとの再正規化で行う。イン単独の比は測っていないので掛けない。
   - 6コースは測っていないので触らない。
   - 3コースが攻め手の絞り型（shibori_3）は実測が無い。攻め手だけ4の係数を借り（外は据え置き）、別シナリオ名で記録して集計を分ける。
+  - 2コース攻め型（c2_attack）は、2の頭に実測比 1.25 をそのまま掛ける（指示 2026-11-29）。
+    イン直線4位以下のサブ条件（n=81・回収率110.7%）はノイズ範囲なので条件にせず、in_straight_rank を記録して後で切り分ける。
 """
 from __future__ import annotations
 
@@ -43,6 +47,11 @@ PARAMS = {
     "kabe_attack": round(0.90 / BASE_STRAIGHT1_RATIO, 4),
     "kabe_outer": 0.40,
     "blind_head": 1.20,
+    # 2コース攻め型：2コースが直線1位・展示2位以内・一周2位以内
+    "c2_straight_rank_max": 1,
+    "c2_ex_rank_max": 2,
+    "c2_lap_rank_max": 2,
+    "c2_head": 1.25,
     # 券の選び方（ana_shadow と同じ形の券。点数とEVの下限は指示書どおり）
     "min_probability": .01,
     "min_expected_return": 1.10,
@@ -80,10 +89,14 @@ def features(race):
     frame_at = {c: f for f, c in course.items()}
     ex = ranks({b.get("frame"): b.get("exhibit_time") for b in (race.get("before") or {}).get("boats", [])})
     ori = race.get("oriten") or {}
-    straight = {}
-    if "直線" in (ori.get("items") or []):
-        i = ori["items"].index("直線")
-        straight = ranks({int(f): v[i] for f, v in (ori.get("rows") or {}).items() if len(v) > i})
+
+    def ori_rank(item):
+        if item not in (ori.get("items") or []):
+            return {}
+        i = ori["items"].index(item)
+        return ranks({int(f): v[i] for f, v in (ori.get("rows") or {}).items() if len(v) > i})
+
+    straight, lap = ori_rank("直線"), ori_rank("一周")
     slit = race.get("start_slit") or {}
     gap = {}
     if slit.get("status") == "ready":
@@ -102,7 +115,7 @@ def features(race):
             makuri[f] = round((pr.get("kimarite") or {}).get("まくり", 0) / pr["starts"], 4)
     motor_makuri = {t["frame"]: round(t["makuri"] / t["n"], 4) for t in p.get("tenkai") or []
                     if t.get("type") == "motor" and t.get("frame") in course and t.get("n")}
-    return {"frame_at": frame_at, "ex_rank": ex, "straight_rank": straight, "slit_gap": gap,
+    return {"frame_at": frame_at, "ex_rank": ex, "straight_rank": straight, "lap_rank": lap, "slit_gap": gap,
             "third_methods": prof(frame_at[3]).get("kimarite"),
             "course_makuri": makuri, "motor_makuri": motor_makuri}
 
@@ -131,6 +144,13 @@ def scenarios(feat, odds):
                 and gap and gap[wall] >= gap[att]):
             out.append({"name": "kabe", "attack": att, "wall": wall, "boost": [fa[1]]})
             mult(att, PARAMS["kabe_attack"]); mult(outer, PARAMS["kabe_outer"])
+    lap = feat.get("lap_rank") or {}
+    if ex and st and lap:     # 2コース攻め型。直線・一周・展示がそろわなければ見送る
+        c2 = fa[2]
+        if (st[c2] <= PARAMS["c2_straight_rank_max"] and ex[c2] <= PARAMS["c2_ex_rank_max"]
+                and lap[c2] <= PARAMS["c2_lap_rank_max"]):
+            out.append({"name": "c2_attack", "frame": c2, "in_straight_rank": st[fa[1]], "boost": [c2]})
+            mult(c2, PARAMS["c2_head"])
     if ex:
         pop = popularity(odds)
         top = [f for f in range(1, 7) if ex.get(f) == 1]

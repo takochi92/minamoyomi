@@ -78,6 +78,66 @@ def test_blind_spot_is_exhibition_first_with_popularity_3_to_5():
     assert T.decision(race(ex=ex, straight=(7.5, 7.6, 7.7, 7.8, 7.9, 8.0), odds=odds))["scenarios"] == []
 
 
+def c2_race(lap=(37.3, 37.0, 37.2, 37.4, 37.5, 37.6), ex=(6.81, 6.80, 6.90, 6.82, 6.83, 6.84),
+            straight=(7.65, 7.50, 7.62, 7.60, 7.63, 7.64)):
+    """2が直線1位・展示1位・一周1位。4の直線は2位だが3の展示は6位なので、絞り型も同時に出る。"""
+    r = race(ex=ex, straight=straight)
+    r["oriten"]["rows"] = {str(f): [lap[f - 1], straight[f - 1]] for f in range(1, 7)}
+    return r
+
+
+def test_c2_attack_raises_course2_head_and_records_in_straight_rank():
+    d = T.decision(c2_race())
+    sc = next(s for s in d["scenarios"] if s["name"] == "c2_attack")
+    assert sc == {"name": "c2_attack", "frame": 2, "in_straight_rank": 6, "boost": [2]}
+    assert d["heads"]["2"] == 1.25 and 2 in d["boost"]
+    assert d["features"]["lap_rank"]["2"] == 1
+    p = c2_race()["prediction"]["p3"]
+    q = T.adjust(p, {2: 1.25})
+    assert sum(q[20:40]) > sum(p[20:40])                  # 2頭が上がる（COMBOS の 21〜40 番目が2頭）
+    assert all(t["expected_return"] >= 1.10 for t in d["tickets"]) and len(d["tickets"]) <= 6
+    # 進入が変わったら、展示時点で2コースにいる艇で見る（3号艇が2コース）
+    r = c2_race(lap=(37.3, 37.2, 37.0, 37.4, 37.5, 37.6), ex=(6.81, 6.90, 6.80, 6.82, 6.83, 6.84),
+                straight=(7.65, 7.62, 7.50, 7.60, 7.63, 7.64))
+    r["prediction"]["boats"] = [{"frame": f, "course": {2: 3, 3: 2}.get(f, f)} for f in range(1, 7)]
+    d = T.decision(r)
+    sc = next(s for s in d["scenarios"] if s["name"] == "c2_attack")
+    assert sc["frame"] == 3 and sc["boost"] == [3]
+    # 展示1位で3番人気なので blind も出る。重なると係数は掛け合わせ（1.25×1.20）
+    assert "blind" in names(d) and d["heads"]["3"] == round(1.25 * 1.20, 6)
+
+
+def test_c2_attack_needs_all_three_ranks():
+    assert "c2_attack" not in names(T.decision(c2_race(straight=(7.65, 7.55, 7.62, 7.50, 7.63, 7.64))))   # 直線2位
+    assert "c2_attack" not in names(T.decision(c2_race(ex=(6.80, 6.83, 6.90, 6.81, 6.82, 6.84))))          # 展示4位
+    assert "c2_attack" not in names(T.decision(c2_race(lap=(37.0, 37.3, 37.1, 37.4, 37.5, 37.6))))         # 一周3位
+    # データ欠け（一周タイムが無い・展示が無い）なら見送る。例外も出さない
+    r = c2_race(); r["oriten"] = {"items": ["直線"], "rows": {str(f): [v] for f, v in zip(range(1, 7), (7.65, 7.50, 7.62, 7.60, 7.63, 7.64))}}
+    d = T.decision(r); assert "c2_attack" not in names(d) and "error" not in d
+    r = c2_race(); r["before"]["boats"][1]["exhibit_time"] = None
+    d = T.decision(r); assert d["scenarios"] == [] and "error" not in d
+    r = c2_race(); r["oriten"]["rows"]["5"] = [37.5]
+    assert "c2_attack" not in names(T.decision(r))
+
+
+def test_c2_attack_is_counted_in_the_report_and_not_in_production():
+    r = c2_race()
+    dl = datetime(2026, 10, 1, 12, tzinfo=JST); at = dl - timedelta(seconds=10)
+    for f in ("racelist", "before", "prediction", "odds_pre"):
+        mark_fetched(r, f, at)
+    r["racelist"] = {"boats": []}
+    assert capture(r, at, dl)
+    snap = r["research_snapshot"]
+    assert snap["decision"]["tickets"] == [{"combo": "1-2-3", "amount": 100}, {"combo": "1-3-2", "amount": 100}]
+    row = {**snap["inputs"], "decision": snap["decision"], "captured_at": snap["captured_at"],
+           "deadline_at": snap["deadline_at"], "fetched_at": snap["fetched_at"], "provenance": "timestamped_pre_deadline",
+           "result": {"finished": True, "trifecta": "2-4-3", "trifecta_payout": 22380, "refunded": []}}
+    rep = review([row])
+    a = rep["by_scenario"]["c2_attack"]
+    assert a["races"] == 1 and a["head_hits"] == 1
+    assert "| c2_attack | 1 | 100.0% |" in markdown(rep)
+
+
 def test_needs_exhibition_stage_and_complete_inputs():
     r = race(); r["prediction"]["stage"] = "事前"
     assert T.decision(r)["tickets"] == [] and T.decision(r)["scenarios"] == []
