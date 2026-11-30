@@ -200,7 +200,7 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime) -> dict
     # A worker may start before the deadline and finish after it. Keep the entire
     # pre-race update atomic, including odds-based ticket filtering and snapshots.
     locked_fields = ('racelist', 'race_name', 'before', 'oriten', 'before_final', 'prediction',
-                     'start_timing', 'start_slit', 'odds_pre', 'value', 'reco', 'honmei',
+                     'start_timing', 'start_slit', 'odds_pre', 'odds_early', 'value', 'reco', 'honmei',
                      'seme', 'tsuke', 'win_odds', 'primary_slip', 'arechu_pick', 'research_snapshot', 'research_fetched_at')
     prior = deepcopy({k: race[k] for k in locked_fields if k in race}) if now < dl else {}
     changed = False
@@ -331,6 +331,19 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime) -> dict
             wo = O.parse_oddstf(f.oddstf(jcd, rno, date))
             if wo:
                 race["win_odds"] = {"at": now.strftime("%H:%M"), "v": [None if x != x else x for x in wo]}
+
+    # 2c) 締切35分前より前：公式に出ているオッズ（朝の発売開始から）を表示用に1回だけ取る。
+    #     表示専用。value / reco / 買い目 / 研究スナップショットは odds_pre だけを使う
+    if (race.get("racelist") and "odds_pre" not in race and "odds_early" not in race
+            and now < dl and datetime.now(JST) < dl):
+        try:
+            ov = O.parse_odds3t(f.odds3t(jcd, rno, date))
+            if ov:   # 発売前は空。取れるまで次の更新で試す
+                ex = O.parse_odds2t(f.odds2tf(jcd, rno, date)) or {}
+                race["odds_early"] = {"at": now.strftime("%H:%M"), "v": [None if x != x else x for x in ov], "ex": ex}
+                changed = True
+        except Exception:
+            pass
 
     # 取得中に締切を越える場合があるため、実際の取得完了時刻で判定する。
     # 研究用入力だけを固定し、締切後・結果判明後には更新しない。

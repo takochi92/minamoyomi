@@ -506,6 +506,34 @@ def test_race_page_shows_final_odds_after_result(tmp_path):
     assert 'R.odds_final ? "確定"' in pick and 'if (R.odds_final) return;' in pick
 
 
+def test_race_page_shows_early_odds_until_odds_pre(tmp_path):
+    s, files = _site(tmp_path)
+    race = json.loads((tmp_path / 'data/races/20260925/0112.json').read_text(encoding='utf-8'))
+    race.pop('odds_pre', None); race.pop('odds_final', None); race.pop('result', None)
+    main = race['prediction']['bets']['main'][0]['combo']
+    j = sitegen.COMBO_LIST.index(main)
+    early = {'at': '09:05', 'v': [22.2] * 120, 'ex': {}}
+
+    def live(html):
+        return json.loads(re.search(r'window.__RACE__=(\{.*?\});</script>', html).group(1))
+
+    # odds_pre が無い朝：odds_early を時刻つきで出す
+    assert sitegen.Site.shown_odds(dict(race, odds_early=early)) is early
+    s.race_page('20260925', '01', dict(race, odds_early=early))
+    html = s.files['race/20260925/kiryu-12.html']
+    assert '22.2倍' in html and 'オッズ 09:05時点' in html
+    assert live(html)['odds'][j] == 22.2 and live(html)['odds_at'] == '09:05' and live(html)['odds_final'] is False
+    # 締切35分前からは odds_pre を優先
+    pre = {'at': '20:30', 'v': [11.1] * 120, 'ex': {}}
+    assert sitegen.Site.shown_odds(dict(race, odds_early=early, odds_pre=pre)) is pre
+    s.race_page('20260925', '01', dict(race, odds_early=early, odds_pre=pre))
+    html = s.files['race/20260925/kiryu-12.html']
+    assert '11.1倍' in html and 'オッズ 20:30時点' in html and '09:05' not in html
+    # 終わったレースは確定オッズ
+    done = dict(race, odds_early=early, odds_final=[99.9] * 120, result=parse.parse_result(fx.RESULT))
+    assert sitegen.Site.shown_odds(done)['final'] is True
+
+
 def test_result_table_column_never_grows_past_panel_on_mobile():
     # 結果表と払戻は同じ1列に積む。列は panel の幅で止め（minmax(0,1fr)）、3連単の「○番人気」は次の行に回す
     css = (Path(__file__).resolve().parent.parent / 'site/style.css').read_text(encoding='utf-8')

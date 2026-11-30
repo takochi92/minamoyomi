@@ -215,3 +215,41 @@ def test_final_odds_fetched_once_for_every_finished_race(tmp_path, monkeypatch):
     n = len([c for c in calls if c[1] == 1])
     simulate_run(monkeypatch, "2026-09-25T15:50")
     assert len([c for c in calls if c[1] == 1]) == n    # 取ったら2回目は取らない
+
+
+def test_early_odds_fetched_once_for_display_only(tmp_path, monkeypatch):
+    """締切35分より前でも公式のオッズを表示用に1回だけ取る（odds_early）。計算は odds_pre だけ。"""
+    monkeypatch.setattr(run, "DATA", tmp_path)
+    fake = FakeFetcher()
+    monkeypatch.setattr(run, "Fetcher", lambda max_requests: fake)
+    real = fake.odds3t
+    fake.odds3t = lambda *a: "<main></main>"            # 発売前：空。何も入れない
+    simulate_run(monkeypatch, "2026-09-25T09:00")
+    path = tmp_path / "races/20260925/0101.json"
+    race = json.loads(path.read_text())
+    assert race["racelist"] and "odds_early" not in race and "odds_pre" not in race
+    fake.odds3t = real                                   # 発売開始：取れたら保存
+    simulate_run(monkeypatch, "2026-09-25T10:00")
+    race = json.loads(path.read_text())
+    assert race["odds_early"]["at"] == "10:00" and race["odds_early"]["v"][0] == 8.0
+    assert race["odds_early"]["ex"]["1-2"] == 5.0
+    for k in ("odds_pre", "value", "reco", "honmei", "seme", "tsuke"):
+        assert k not in race, k                          # オッズを使う計算は odds_early では動かない
+    root = Path(__file__).resolve().parent.parent
+    for m in ("odds.py", "predict.py", "primary_slip.py", "research_snapshot.py", "research_ledger.py",
+              "tenkai_shadow.py", "in_survivor.py", "ana_evaluation.py"):
+        f = root / "scraper" / m
+        if f.exists():
+            assert "odds_early" not in f.read_text(encoding="utf-8"), m
+    snap = race.get("research_snapshot") or {}
+    assert "odds_early" not in json.dumps(snap)
+    calls = []
+    fake.odds3t = lambda *a: calls.append(a) or real(*a)
+    simulate_run(monkeypatch, "2026-09-25T10:30")
+    assert not [c for c in calls if c[1] == 1]           # 一度取れたら取り直さない
+    assert json.loads(path.read_text())["odds_early"]["at"] == "10:00"
+    # 締切35分前の窓：従来どおり odds_pre を取り、計算は odds_pre で行う
+    simulate_run(monkeypatch, "2026-09-25T15:14")
+    race = json.loads(path.read_text())
+    assert race["odds_pre"]["at"] == "15:14" and race["value"]["at"] == "15:14" and race["reco"]["at"] == "15:14"
+    assert race["odds_early"]["at"] == "10:00"

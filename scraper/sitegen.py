@@ -858,11 +858,12 @@ class Site:
 
     @staticmethod
     def shown_odds(race):
-        """表示用の3連単オッズ。終わったレースは確定オッズ（odds_final）、それ以外は締切前（odds_pre）。買い目の計算には使わない"""
+        """表示用の3連単オッズ。終わったレースは確定オッズ（odds_final）→ 締切35分前から（odds_pre）→ 朝から（odds_early）。
+        買い目の計算には使わない（計算は odds_pre だけ）"""
         fin = race.get("odds_final") if (race.get("result") or {}).get("finished") else None
         if fin:
             return {"v": fin, "at": "", "final": True}
-        return race.get("odds_pre") or {}
+        return race.get("odds_pre") or race.get("odds_early") or {}
 
     def ana_block(self, race, p):
         a = p.get("ana_pick")
@@ -1225,7 +1226,7 @@ class Site:
 {self.ex_tab(d, jcd, rno, race, p)}
 </div>
 <div class="tabp" data-p="odds" style="display:grid;gap:16px;min-width:0" hidden>
-{self.reco_block(race, res) or '<section class="panel"><p class="sub" style="margin:0">オッズは締切35分前から表示します。</p></section>'}
+{self.reco_block(race, res) or '<section class="panel"><p class="sub" style="margin:0">オッズでの買い目の判定は締切35分前から出します。</p></section>'}
 <section id="live" class="panel" hidden></section>
 <section id="pick" class="panel" hidden></section>
 </div>
