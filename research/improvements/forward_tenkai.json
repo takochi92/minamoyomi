@@ -1,0 +1,395 @@
+{
+  "protocol": "tenkai_scenario_v1",
+  "params": {
+    "attack_straight_rank_max": 2,
+    "wall_weak_ex_rank_min": 4,
+    "wall_strong_ex_rank_max": 3,
+    "blind_popularity": [
+      3,
+      4,
+      5
+    ],
+    "shibori_attack": 1.0879,
+    "shibori_outer": 1.02,
+    "kabe_attack": 0.989,
+    "kabe_outer": 0.4,
+    "blind_head": 1.2,
+    "c2_straight_rank_max": 1,
+    "c2_ex_rank_max": 2,
+    "c2_lap_rank_max": 2,
+    "c2_head": 1.25,
+    "min_probability": 0.01,
+    "min_expected_return": 1.1,
+    "max_tickets": 6,
+    "amount": 100
+  },
+  "simulation": true,
+  "period": {
+    "first_date": "20261130",
+    "last_date": "20261201",
+    "days": 2,
+    "target_days": 14,
+    "status": "収集中"
+  },
+  "by_scenario": {
+    "blind": {
+      "races": 65,
+      "head_hits": 3,
+      "ticket_races": 36,
+      "tickets": 121,
+      "hits": 1,
+      "manshu_hits": 0,
+      "invested": 12100,
+      "refund": 0,
+      "payout": 1550.0,
+      "head_hit_rate": 0.0462,
+      "roi": 0.1281
+    },
+    "c2_attack": {
+      "races": 8,
+      "head_hits": 1,
+      "ticket_races": 7,
+      "tickets": 21,
+      "hits": 1,
+      "manshu_hits": 0,
+      "invested": 2100,
+      "refund": 0,
+      "payout": 1500.0,
+      "head_hit_rate": 0.125,
+      "roi": 0.7143
+    },
+    "kabe": {
+      "races": 8,
+      "head_hits": 4,
+      "ticket_races": 7,
+      "tickets": 31,
+      "hits": 2,
+      "manshu_hits": 0,
+      "invested": 3100,
+      "refund": 0,
+      "payout": 4310.0,
+      "head_hit_rate": 0.5,
+      "roi": 1.3903
+    },
+    "shibori": {
+      "races": 25,
+      "head_hits": 6,
+      "ticket_races": 17,
+      "tickets": 73,
+      "hits": 1,
+      "manshu_hits": 0,
+      "invested": 7300,
+      "refund": 0,
+      "payout": 9540.0,
+      "head_hit_rate": 0.24,
+      "roi": 1.3068
+    },
+    "shibori_3": {
+      "races": 11,
+      "head_hits": 1,
+      "ticket_races": 7,
+      "tickets": 20,
+      "hits": 0,
+      "manshu_hits": 0,
+      "invested": 2000,
+      "refund": 0,
+      "payout": 0,
+      "head_hit_rate": 0.0909,
+      "roi": 0.0
+    }
+  },
+  "daily": {
+    "20261130": {
+      "blind": {
+        "races": 11,
+        "head_hits": 0,
+        "ticket_races": 5,
+        "tickets": 14,
+        "hits": 0,
+        "manshu_hits": 0,
+        "invested": 1400,
+        "refund": 0,
+        "payout": 0,
+        "head_hit_rate": 0.0,
+        "roi": 0.0
+      },
+      "c2_attack": {
+        "races": 1,
+        "head_hits": 1,
+        "ticket_races": 1,
+        "tickets": 5,
+        "hits": 1,
+        "manshu_hits": 0,
+        "invested": 500,
+        "refund": 0,
+        "payout": 1500.0,
+        "head_hit_rate": 1.0,
+        "roi": 3.0
+      },
+      "kabe": {
+        "races": 4,
+        "head_hits": 3,
+        "ticket_races": 4,
+        "tickets": 22,
+        "hits": 1,
+        "manshu_hits": 0,
+        "invested": 2200,
+        "refund": 0,
+        "payout": 2780.0,
+        "head_hit_rate": 0.75,
+        "roi": 1.2636
+      },
+      "shibori": {
+        "races": 6,
+        "head_hits": 2,
+        "ticket_races": 5,
+        "tickets": 19,
+        "hits": 0,
+        "manshu_hits": 0,
+        "invested": 1900,
+        "refund": 0,
+        "payout": 0,
+        "head_hit_rate": 0.3333,
+        "roi": 0.0
+      },
+      "shibori_3": {
+        "races": 4,
+        "head_hits": 1,
+        "ticket_races": 1,
+        "tickets": 1,
+        "hits": 0,
+        "manshu_hits": 0,
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "head_hit_rate": 0.25,
+        "roi": 0.0
+      }
+    },
+    "20261201": {
+      "blind": {
+        "races": 54,
+        "head_hits": 3,
+        "ticket_races": 31,
+        "tickets": 107,
+        "hits": 1,
+        "manshu_hits": 0,
+        "invested": 10700,
+        "refund": 0,
+        "payout": 1550.0,
+        "head_hit_rate": 0.0556,
+        "roi": 0.1449
+      },
+      "c2_attack": {
+        "races": 7,
+        "head_hits": 0,
+        "ticket_races": 6,
+        "tickets": 16,
+        "hits": 0,
+        "manshu_hits": 0,
+        "invested": 1600,
+        "refund": 0,
+        "payout": 0,
+        "head_hit_rate": 0.0,
+        "roi": 0.0
+      },
+      "kabe": {
+        "races": 4,
+        "head_hits": 1,
+        "ticket_races": 3,
+        "tickets": 9,
+        "hits": 1,
+        "manshu_hits": 0,
+        "invested": 900,
+        "refund": 0,
+        "payout": 1530.0,
+        "head_hit_rate": 0.25,
+        "roi": 1.7
+      },
+      "shibori": {
+        "races": 19,
+        "head_hits": 4,
+        "ticket_races": 12,
+        "tickets": 54,
+        "hits": 1,
+        "manshu_hits": 0,
+        "invested": 5400,
+        "refund": 0,
+        "payout": 9540.0,
+        "head_hit_rate": 0.2105,
+        "roi": 1.7667
+      },
+      "shibori_3": {
+        "races": 7,
+        "head_hits": 0,
+        "ticket_races": 6,
+        "tickets": 19,
+        "hits": 0,
+        "manshu_hits": 0,
+        "invested": 1900,
+        "refund": 0,
+        "payout": 0,
+        "head_hit_rate": 0.0,
+        "roi": 0.0
+      }
+    }
+  },
+  "same_races": {
+    "tenkai_shadow": {
+      "strategy": "tenkai_scenario_v1",
+      "simulation": true,
+      "races": 63,
+      "hits": 5,
+      "invested": 24600,
+      "refund": 0,
+      "payout": 16900.0,
+      "gross_roi": 0.6869918699186992,
+      "net_roi": 0.6869918699186992,
+      "excluded_reason_counts": {},
+      "by_model_and_month": [
+        {
+          "model_version": "04e7251078043050",
+          "month": "202611",
+          "races": 16,
+          "hits": 2,
+          "invested": 6100,
+          "refund": 0,
+          "payout": 4280.0,
+          "gross_roi": 0.7016393442622951,
+          "net_roi": 0.7016393442622951
+        },
+        {
+          "model_version": "04e7251078043050",
+          "month": "202612",
+          "races": 47,
+          "hits": 3,
+          "invested": 18500,
+          "refund": 0,
+          "payout": 12620.0,
+          "gross_roi": 0.6821621621621622,
+          "net_roi": 0.6821621621621622
+        }
+      ]
+    },
+    "control_uncorrected_same_heads_same_points": {
+      "strategy": "control_uncorrected",
+      "simulation": true,
+      "races": 63,
+      "hits": 3,
+      "invested": 24600,
+      "refund": 0,
+      "payout": 12590.0,
+      "gross_roi": 0.5117886178861789,
+      "net_roi": 0.5117886178861789,
+      "excluded_reason_counts": {},
+      "by_model_and_month": [
+        {
+          "model_version": "04e7251078043050",
+          "month": "202611",
+          "races": 16,
+          "hits": 1,
+          "invested": 6100,
+          "refund": 0,
+          "payout": 1500.0,
+          "gross_roi": 0.2459016393442623,
+          "net_roi": 0.2459016393442623
+        },
+        {
+          "model_version": "04e7251078043050",
+          "month": "202612",
+          "races": 47,
+          "hits": 2,
+          "invested": 18500,
+          "refund": 0,
+          "payout": 11090.0,
+          "gross_roi": 0.5994594594594594,
+          "net_roi": 0.5994594594594594
+        }
+      ]
+    },
+    "ana_shadow": {
+      "strategy": "ana_shadow",
+      "simulation": true,
+      "races": 56,
+      "hits": 3,
+      "invested": 18800,
+      "refund": 0,
+      "payout": 22720.0,
+      "gross_roi": 1.2085106382978723,
+      "net_roi": 1.2085106382978723,
+      "excluded_reason_counts": {
+        "no_tickets": 7
+      },
+      "by_model_and_month": [
+        {
+          "model_version": "04e7251078043050",
+          "month": "202611",
+          "races": 14,
+          "hits": 1,
+          "invested": 4300,
+          "refund": 0,
+          "payout": 1500.0,
+          "gross_roi": 0.3488372093023256,
+          "net_roi": 0.3488372093023256
+        },
+        {
+          "model_version": "04e7251078043050",
+          "month": "202612",
+          "races": 42,
+          "hits": 2,
+          "invested": 14500,
+          "refund": 0,
+          "payout": 21220.0,
+          "gross_roi": 1.463448275862069,
+          "net_roi": 1.463448275862069
+        }
+      ]
+    },
+    "baseline_main_sub": {
+      "strategy": "existing_ai_main_sub_100_v1",
+      "simulation": true,
+      "races": 63,
+      "hits": 14,
+      "invested": 44900,
+      "refund": 100,
+      "payout": 33930.0,
+      "gross_roi": 0.7579064587973274,
+      "net_roi": 0.7573660714285714,
+      "excluded_reason_counts": {},
+      "by_model_and_month": [
+        {
+          "model_version": "04e7251078043050",
+          "month": "202611",
+          "races": 16,
+          "hits": 4,
+          "invested": 9700,
+          "refund": 100,
+          "payout": 5450.0,
+          "gross_roi": 0.5721649484536082,
+          "net_roi": 0.5677083333333334
+        },
+        {
+          "model_version": "04e7251078043050",
+          "month": "202612",
+          "races": 47,
+          "hits": 10,
+          "invested": 35200,
+          "refund": 0,
+          "payout": 28480.0,
+          "gross_roi": 0.8090909090909091,
+          "net_roi": 0.8090909090909091
+        }
+      ]
+    }
+  },
+  "excluded_reason_counts": {
+    "no_scenario": 55
+  },
+  "limits": [
+    "締切前に固定した券だけ。旧記録の券を後から作らない",
+    "シナリオの重なり（例：shibori と blind）は、それぞれのシナリオで数える",
+    "ana_shadow は券が無いレースが多い。同じレースでの件数を見て比べる",
+    "シャドー期間中は係数を変えない。少ない件数の回収率は偶然の可能性がある",
+    "仮想購入であり、購入の推奨ではない"
+  ]
+}
