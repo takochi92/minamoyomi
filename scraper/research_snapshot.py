@@ -87,6 +87,38 @@ def archived_records(root=ROOT):
     return output
 
 
+def archive_row(r):
+    """終了レースの保存行。終わっていなければ None。旧データは取得時刻未確認として明示し、検証済み入力に昇格しない。"""
+    outcome = r.get("result") or {}
+    if not (outcome.get("cancelled") or (outcome.get("finished") and r.get("before"))):
+        return None
+    snap = r.get('research_snapshot')
+    verified = valid_snapshot(snap or {}, r)
+    inputs = snap['inputs'] if verified else {k: deepcopy(r[k]) for k in FIELDS if k in r}
+    return {**inputs, 'result': r['result'], 'provenance': 'timestamped_pre_deadline' if verified else 'legacy_unverified',
+            'captured_at': snap['captured_at'] if verified else None,
+            'deadline_at': snap['deadline_at'] if verified else None,
+            'fetched_at': deepcopy(snap.get('fetched_at', {})) if verified else {},
+            'decision': deepcopy(snap.get('decision')) if verified else None}
+
+
+def current_records(root=ROOT):
+    """保存済みの月別履歴に、まだ保存されていない終了レースを足したもの（ファイルには書かない）。
+    archive() と同じ規則：保存済みの締切前記録は入力を固定し、結果だけ新しいものにする。"""
+    records = archived_records(root)
+    for p in sorted((root / "site" / "data" / "races").glob("*/*.json")):
+        row = archive_row(json.loads(p.read_text(encoding="utf-8")))
+        if not row:
+            continue
+        key = (row['date'], row['jcd'], row['rno'])
+        existing = records.get(key)
+        if existing and existing['provenance'] == 'timestamped_pre_deadline':
+            existing['result'] = deepcopy(row['result'])
+        else:
+            records[key] = row
+    return records
+
+
 def archive(root=ROOT, dates=None):
     """終了レースを保存。旧データは取得時刻未確認として明示し、検証済み入力に昇格しない。"""
     records = archived_records(root)
@@ -95,18 +127,10 @@ def archive(root=ROOT, dates=None):
     paths = (path for date in dates for path in (races_dir / date).glob("*.json")) if dates else races_dir.glob("*/*.json")
     for p in sorted(paths):
         r = json.loads(p.read_text(encoding="utf-8"))
-        outcome = r.get("result") or {}
-        if not (outcome.get("cancelled") or (outcome.get("finished") and r.get("before"))):
+        row = archive_row(r)
+        if not row:
             continue
         key = (r['date'], r['jcd'], r['rno'])
-        snap = r.get('research_snapshot')
-        verified = valid_snapshot(snap or {}, r)
-        inputs = snap['inputs'] if verified else {k: deepcopy(r[k]) for k in FIELDS if k in r}
-        row = {**inputs, 'result': r['result'], 'provenance': 'timestamped_pre_deadline' if verified else 'legacy_unverified',
-               'captured_at': snap['captured_at'] if verified else None,
-               'deadline_at': snap['deadline_at'] if verified else None,
-               'fetched_at': deepcopy(snap.get('fetched_at', {})) if verified else {},
-               'decision': deepcopy(snap.get('decision')) if verified else None}
         existing = records.get(key)
         if existing and existing['provenance'] == 'timestamped_pre_deadline':
             # 入力は固定したまま、公式結果の訂正だけは反映できるようにする。

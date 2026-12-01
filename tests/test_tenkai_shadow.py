@@ -200,3 +200,32 @@ def test_report_rejects_changed_or_unfixed_tickets():
     rep = review([bad, changed, legacy])
     assert rep["by_scenario"] == {} and rep["same_races"]["tenkai_shadow"]["races"] == 0
     assert rep["excluded_reason_counts"] == {"fixed_tickets_mismatch": 1, "missing_or_changed_protocol": 1}
+
+
+def test_report_counts_finished_races_not_yet_archived(tmp_path):
+    """history ジョブがまだ月別履歴に保存していない日でも、同じ検証で集計に入る（ファイルは書かない）。"""
+    import json
+    from scraper.research_snapshot import archive, current_records
+    r = race()
+    dl = datetime(2026, 10, 1, 12, tzinfo=JST); at = dl - timedelta(seconds=10)
+    for f in ("racelist", "before", "prediction", "odds_pre"):
+        mark_fetched(r, f, at)
+    r["racelist"] = {"boats": []}
+    assert capture(r, at, dl)
+    tk = r["research_snapshot"]["decision"]["tenkai_scenario_shadow"]["tickets"]
+    r["result"] = {"finished": True, "trifecta": tk[0]["combo"], "trifecta_payout": 15000, "refunded": []}
+    p = tmp_path / "site/data/races/20261001/0101.json"; p.parent.mkdir(parents=True)
+    p.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+    unfinished = dict(r, rno=2, result={}); p.with_name("0102.json").write_text(json.dumps(unfinished), encoding="utf-8")
+    rows = list(current_records(tmp_path).values())
+    assert len(rows) == 1 and rows[0]["provenance"] == "timestamped_pre_deadline"
+    assert not (tmp_path / "history").exists()                        # 月別履歴は書かない
+    rep = review(rows)
+    assert rep["by_scenario"]["shibori"]["races"] == 1 and rep["by_scenario"]["shibori"]["manshu_hits"] == 1
+    # 保存済みなら保存した入力を使い、結果だけ新しいものにする（archive と同じ規則）
+    archive(tmp_path)
+    r["research_snapshot"]["decision"]["tenkai_scenario_shadow"]["tickets"] = []
+    r["result"] = dict(r["result"], trifecta="1-2-3", trifecta_payout=1000)
+    p.write_text(json.dumps(r, ensure_ascii=False), encoding="utf-8")
+    row = current_records(tmp_path)[("20261001", "01", 1)]
+    assert row["decision"]["tenkai_scenario_shadow"]["tickets"] == tk and row["result"]["trifecta"] == "1-2-3"

@@ -155,12 +155,14 @@ def markdown(rep):
 
 
 def main():
-    from tools.exhibition_research import source_races
+    # 月別履歴（history ジョブが毎朝保存）に、まだ保存されていない終了レースを足して読む。
+    # history ジョブが遅れた・抜けた日でも、同じ検証（締切前に固定した記録だけ）で集計が進む
+    from scraper.research_snapshot import current_records
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--output", type=Path, default=ROOT / "research/improvements/forward_tenkai.json")
     ap.add_argument("--markdown", type=Path, default=ROOT / "research/improvements/FORWARD_TENKAI.md")
     args = ap.parse_args()
-    rep = review(source_races())
+    rep = review(sorted(current_records().values(), key=lambda r: (r["date"], r["jcd"], r["rno"])))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
     args.markdown.write_text(markdown(rep), encoding="utf-8")
