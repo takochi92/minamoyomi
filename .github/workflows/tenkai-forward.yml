@@ -1,0 +1,37 @@
+name: tenkai-forward
+
+# 展開シナリオ補正シャドーの日次集計（研究用。本番の予想・買い目・表示には使わない）。
+# 毎朝の update-course-stats（history.yml）でも同じ集計を回す。GitHub のスケジュールが遅れたり
+# 抜けたりしても集計が何日も止まらないよう、ここで別の時刻にもう一度回す（集計だけ・月別履歴は書かない）。
+on:
+  schedule:
+    - cron: "47 4 * * *"    # 13:47 JST
+    - cron: "47 13 * * *"   # 22:47 JST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# history とは別のグループ（同じグループだと、待っている history の実行が取り消されることがある）
+concurrency:
+  group: tenkai-forward
+  cancel-in-progress: false
+
+jobs:
+  tenkai-forward:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: 展開シナリオ補正シャドーの日次集計（保存済みの月別履歴＋まだ保存されていない終了レース）
+        run: python -m tools.tenkai_forward
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/improvements/forward_tenkai.json research/improvements/FORWARD_TENKAI.md
+          git diff --cached --quiet || (git commit -q -m "tenkai forward $(TZ=Asia/Tokyo date +%m/%d-%H:%M)" && (for i in 1 2 3 4; do git pull -q --rebase -X theirs && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 15; done; exit 1))
