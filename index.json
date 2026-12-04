@@ -1,6 +1,16 @@
 {
-  "updated": "2026-12-04T11:34:30.741Z",
+  "updated": "2026-12-04T21:13:58.110Z",
   "posts": [
+    {
+      "id": "2026-12-04-teirogu-X-evening",
+      "project": "teirogu",
+      "channel": "X",
+      "date": "2026-12-04",
+      "slot": "evening",
+      "text": "【12/4（金）の結果】\nAI本線 155R中32的中\n最高配当 戸田3R 4-3-6 18,020円\n\n今日のフライング 3人（F後はスタート控えめになりがち）\n・多摩川5R 別府 昌樹\n・多摩川5R 澁澤 周羽\n・下関10R 佐藤 大佑\n\nhttps://teilog.pages.dev\n※20歳未満は購入不可。のめり込みに注意\n#ボートレース #競艇予想",
+      "images": [],
+      "created_at": "2026-12-04T21:13:58.110Z"
+    },
     {
       "id": "2026-12-04-teirogu-X-morning",
       "project": "teirogu",
@@ -220,26 +230,6 @@
       "text": "【11/22（日）の艇ろぐ】\n今日は14場で開催\n🏆戸田 G3\n🏆三国 G3\n\nAIの自信が高いレース\n・鳴門1R、芦屋1R\n\n昨日のAI本線：168レース中 30的中\n最高配当 多摩川5R 4-5-1 6,190円\n\n予想・直前情報はこちら\nhttps://teilog.pages.dev\n※20歳未満は購入不可。のめり込みに注意\n#ボートレース #競艇予想",
       "images": [],
       "created_at": "2026-11-22T03:07:10.370Z"
-    },
-    {
-      "id": "2026-11-21-teirogu-X-evening",
-      "project": "teirogu",
-      "channel": "X",
-      "date": "2026-11-21",
-      "slot": "evening",
-      "text": "【11/21（土）の結果】\nAI本線 168R中30的中\n最高配当 多摩川5R 4-5-1 6,190円\n\n今日のフライング 1人（F後はスタート控えめになりがち）\n・芦屋7R 榮田 将彦\n\nhttps://teilog.pages.dev\n※20歳未満は購入不可。のめり込みに注意\n#ボートレース #競艇予想",
-      "images": [],
-      "created_at": "2026-11-21T19:49:09.083Z"
-    },
-    {
-      "id": "2026-11-21-teirogu-X-morning",
-      "project": "teirogu",
-      "channel": "X",
-      "date": "2026-11-21",
-      "slot": "morning",
-      "text": "【11/21（土）の艇ろぐ】\n今日は14場で開催\n🏆戸田 G3\n🏆三国 G3\n\nAIの自信が高いレース\n・鳴門1R、芦屋1R\n\n昨日のAI本線：122レース中 23的中\n最高配当 尼崎10R 6-1-2 7,710円\n\n予想・直前情報はこちら\nhttps://teilog.pages.dev\n※20歳未満は購入不可。のめり込みに注意\n#ボートレース #競艇予想",
-      "images": [],
-      "created_at": "2026-11-21T03:59:36.148Z"
     }
   ]
 }
