@@ -79,6 +79,23 @@ const fn = p => path.join(__dirname, '..', 'functions', p);
   assert.equal((await login.onRequestPost({ env: {}, request: req('/api/premium/login', { method: 'POST', body: '{"password":""}' }) })).status, 503);
   // サーバー同士の鍵が未設定なら、数字は返さない
   assert.equal((await motors.onRequestGet({ env: { ...env, TEILOG_PREMIUM_GATE_KEY: '' }, request: withCookie('/api/premium/motors', cookie) })).status, 503);
+  // 診断用：Supabase 側の失敗はエラーJSONに upstream を含める（鍵は含めない）
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('{}', { status: 502 });
+  const up = await motors.onRequestGet({ env, request: withCookie('/api/premium/motors', cookie) });
+  assert.equal(up.status, 503);
+  const upText = await up.text();
+  assert.deepEqual(JSON.parse(upText), { error: 'temporarily unavailable', upstream: 502 });
+  assert.ok(!upText.includes(env.TEILOG_PREMIUM_GATE_KEY.slice(0, 8)));
+  globalThis.fetch = async () => new Response('{}', { status: 400 });
+  const bad = await motors.onRequestGet({ env, request: withCookie('/api/premium/motors', cookie) });
+  assert.equal(bad.status, 400);
+  assert.deepEqual(await bad.json(), { error: 'invalid request', upstream: 400 });
+  globalThis.fetch = async () => { throw new DOMException('timed out', 'TimeoutError'); };
+  const thrown = await motors.onRequestGet({ env, request: withCookie('/api/premium/motors', cookie) });
+  assert.equal(thrown.status, 503);
+  assert.deepEqual(await thrown.json(), { error: 'temporarily unavailable', upstream: 'fetch_error', name: 'TimeoutError' });
+  globalThis.fetch = realFetch;
   // 閉じる
   assert.match((await logout.onRequestPost({ request: req('/api/premium/logout', { method: 'POST', headers: { Origin: site } }) })).headers.get('Set-Cookie'), /teilog_premium=; .*1970/);
 
