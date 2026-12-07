@@ -82,9 +82,10 @@ export async function premiumData(env, body) {
       headers: { 'Content-Type': 'application/json', 'x-premium-gate-key': key },
       body: JSON.stringify(body),
     });
-  } catch (_) {
-    return json({ error: 'temporarily unavailable' }, 503);
+  } catch (e) {
+    // 診断用：例外の名前だけを返す（TimeoutError／TypeError など）。鍵やメッセージは含めない
+    return json({ error: 'temporarily unavailable', upstream: 'fetch_error', name: String(e?.name || 'Error').slice(0, 40) }, 503);
   }
-  if (!r.ok) return json({ error: r.status === 400 ? 'invalid request' : 'temporarily unavailable' }, r.status === 400 ? 400 : 503);
+  if (!r.ok) return json({ error: r.status === 400 ? 'invalid request' : 'temporarily unavailable', upstream: r.status }, r.status === 400 ? 400 : 503);
   return json(await r.json());
 }
