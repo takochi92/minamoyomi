@@ -26,6 +26,7 @@ jobs:
           node tests/test_premium_api.cjs
           node tests/test_premium_live_guard.cjs
           node tests/test_premium_open.cjs
+          node tests/test_premium_gate.cjs
       - uses: supabase/setup-cli@v1
         with:
           version: latest

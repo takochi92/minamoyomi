@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import { calendarDay, matchesMotorPeriod, paidSubscription, raceEvaluation, validSnapshot } from './logic.mjs';
+import { calendarDay, matchesMotorPeriod, motorTable, paidSubscription, raceEvaluation, validSnapshot } from './logic.mjs';
 
 const origin = 'https://teilog.com';
 const env = (key: string) => Deno.env.get(key) || '';
@@ -68,10 +68,66 @@ async function monthlyAmount() {
   return plan.unit_amount;
 }
 
-function validPublishKey(supplied: string) {
-  const stored = env('TEILOG_PREMIUM_PUBLISH_KEY');
+function validKey(name: string, supplied: string) {
+  const stored = env(name);
   return /^[a-f0-9]{64}$/.test(stored) && /^[a-f0-9]{64}$/.test(supplied) &&
     timingSafeEqual(Buffer.from(stored), Buffer.from(supplied));
+}
+const validPublishKey = (supplied: string) => validKey('TEILOG_PREMIUM_PUBLISH_KEY', supplied);
+
+// 艇ろぐのパスワードゲート（Cloudflare Pages Functions）からの読み出し。ゲートが Cookie を確かめたあとで、
+// サーバー同士の鍵（TEILOG_PREMIUM_GATE_KEY）を付けて来る。ブラウザからは来ない。
+const jstToday = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10).replaceAll('-', '');
+
+async function latestSnapshot(date: string) {
+  const min = new Date(calendarDay(date)! - 3 * 86400000).toISOString().slice(0, 10).replaceAll('-', '');
+  return (await rest('teilog_premium_daily?through=lt.' + date + '&through=gte.' + min +
+    '&order=through.desc&limit=1&select=data'))[0]?.data;
+}
+
+async function motorPeriods() {
+  const r = await fetch(origin + '/data/motor-periods.json', { signal: AbortSignal.timeout(10000), redirect: 'error', cache: 'no-store' });
+  if (r.status === 404) return null;
+  if (!r.ok) throw Error('Motor periods unavailable');
+  return r.json();
+}
+
+async function raceReply(date: unknown, venue: unknown, race: unknown) {
+  if (typeof date !== 'string' || calendarDay(date) === null || typeof venue !== 'string' ||
+      !/^(0[1-9]|1[0-9]|2[0-4])$/.test(venue) || !Number.isInteger(race) || (race as number) < 1 || (race as number) > 12) {
+    return reply({ error: 'invalid race' }, 400);
+  }
+  const saved = await latestSnapshot(date);
+  // `reason` lets the page tell a late nightly update from a race that simply has no rating.
+  if (!saved) return reply({ evaluation: null, reason: 'snapshot_late' });
+  if (!saved.venues?.[venue]) return reply({ evaluation: null, reason: 'venue_not_rated' });
+  const publicRace = await fetch(origin + '/data/races/' + date + '/' + venue + String(race).padStart(2, '0') + '.json',
+    { signal: AbortSignal.timeout(10000), redirect: 'error' });
+  if (publicRace.status === 404) return reply({ evaluation: null, reason: 'race_card_missing' });
+  if (!publicRace.ok) throw Error('Race data unavailable');
+  const entry = await publicRace.json();
+  if (entry.date !== date || entry.jcd !== venue || entry.rno !== race) return reply({ evaluation: null, reason: 'race_card_missing' });
+  // A reset-looking race card must not inherit ratings from the previous motors.
+  const boats = entry.racelist?.boats || [];
+  if (boats.filter((boat: {motor_2: number}) => boat.motor_2 === 0).length >= 5) return reply({ evaluation: null, reason: 'new_motors' });
+  const frames = boats.map((b: { frame: number, motor_no: number, toban?: string }) =>
+    ({ frame: b.frame, motor: b.motor_no, rider: String(b.toban || '') }));
+  if (frames.length !== 6 || !frames.every((b: {frame: number, motor: number}) =>
+      Number.isInteger(b.frame) && b.frame >= 1 && b.frame <= 6 && Number.isInteger(b.motor) && b.motor > 0) ||
+      new Set(frames.map((b: {frame: number}) => b.frame)).size !== 6 ||
+      new Set(frames.map((b: {motor: number}) => b.motor)).size !== 6) return reply({ evaluation: null, reason: 'race_card_missing' });
+  const ledger = await motorPeriods();
+  if (!ledger || !matchesMotorPeriod(saved, ledger, date, venue)) return reply({ evaluation: null, reason: 'motor_period_unknown' });
+  return reply({ evaluation: raceEvaluation(saved, date, venue, frames, entry.racelist?.title?.trim() || '') });
+}
+
+async function motorsReply() {
+  const today = jstToday();
+  const saved = await latestSnapshot(today);
+  if (!saved) return reply({ table: null, reason: 'snapshot_late' });
+  const ledger = await motorPeriods();
+  if (!ledger) return reply({ table: null, reason: 'motor_period_unknown' });
+  return reply({ table: motorTable(saved, ledger, today) });
 }
 
 async function customer(user: string, create = false) {
@@ -100,6 +156,17 @@ Deno.serve(async req => {
       if (!validSnapshot(snapshot, today)) return reply({ error: 'invalid snapshot' }, 400);
       const stored = await rest('rpc/teilog_store_premium_snapshot', 'POST', { payload: snapshot });
       return reply({ stored });
+    }
+
+    const gateKey = req.headers.get('x-premium-gate-key');
+    if (gateKey !== null) {
+      if (!validKey('TEILOG_PREMIUM_GATE_KEY', gateKey)) return reply({ error: 'unauthorized' }, 401);
+      const raw = await req.text();
+      if (raw.length > 2000) return reply({ error: 'size' }, 413);
+      const body = JSON.parse(raw);
+      if (body?.action === 'race') return await raceReply(body.date, body.venue, body.race);
+      if (body?.action === 'motors') return await motorsReply();
+      return reply({ error: 'invalid action' }, 400);
     }
 
     // 受付中かどうかは、ログイン前の人にも見せる（秘密ではない）。Stripe には問い合わせない。
@@ -169,39 +236,7 @@ Deno.serve(async req => {
     }
     if (action === 'race') {
       if (!member) return reply({ error: 'membership required' }, 403);
-      if (calendarDay(date) === null || typeof venue !== 'string' ||
-          !/^(0[1-9]|1[0-9]|2[0-4])$/.test(venue) || !Number.isInteger(race) || race < 1 || race > 12) {
-        return reply({ error: 'invalid race' }, 400);
-      }
-      const min = new Date(calendarDay(date)! - 3 * 86400000).toISOString().slice(0, 10).replaceAll('-', '');
-      const saved = (await rest('teilog_premium_daily?through=lt.' + date + '&through=gte.' + min +
-        '&order=through.desc&limit=1&select=data'))[0]?.data;
-      // `reason` lets the page tell a late nightly update from a race that simply has no rating.
-      if (!saved) return reply({ evaluation: null, reason: 'snapshot_late' });
-      if (!saved.venues?.[venue]) return reply({ evaluation: null, reason: 'venue_not_rated' });
-      const publicRace = await fetch(origin + '/data/races/' + date + '/' + venue + String(race).padStart(2, '0') + '.json',
-        { signal: AbortSignal.timeout(10000), redirect: 'error' });
-      if (publicRace.status === 404) return reply({ evaluation: null, reason: 'race_card_missing' });
-      if (!publicRace.ok) throw Error('Race data unavailable');
-      const entry = await publicRace.json();
-      if (entry.date !== date || entry.jcd !== venue || entry.rno !== race) return reply({ evaluation: null, reason: 'race_card_missing' });
-      // A reset-looking race card must not inherit ratings from the previous motors.
-      const boats = entry.racelist?.boats || [];
-      if (boats.filter((boat: {motor_2: number}) => boat.motor_2 === 0).length >= 5) return reply({ evaluation: null, reason: 'new_motors' });
-      const frames = boats.map((b: { frame: number, motor_no: number, toban?: string }) =>
-        ({ frame: b.frame, motor: b.motor_no, rider: String(b.toban || '') }));
-      if (frames.length !== 6 || !frames.every((b: {frame: number, motor: number}) =>
-          Number.isInteger(b.frame) && b.frame >= 1 && b.frame <= 6 && Number.isInteger(b.motor) && b.motor > 0) ||
-          new Set(frames.map((b: {frame: number}) => b.frame)).size !== 6 ||
-          new Set(frames.map((b: {motor: number}) => b.motor)).size !== 6) return reply({ evaluation: null, reason: 'race_card_missing' });
-      const ledgerResponse = await fetch(origin + '/data/motor-periods.json', {
-        signal: AbortSignal.timeout(10000), redirect: 'error', cache: 'no-store',
-      });
-      if (ledgerResponse.status === 404) return reply({ evaluation: null, reason: 'motor_period_unknown' });
-      if (!ledgerResponse.ok) throw Error('Motor periods unavailable');
-      const ledger = await ledgerResponse.json();
-      if (!matchesMotorPeriod(saved, ledger, date, venue)) return reply({ evaluation: null, reason: 'motor_period_unknown' });
-      return reply({ evaluation: raceEvaluation(saved, date, venue, frames, entry.racelist?.title?.trim() || '') });
+      return await raceReply(date, venue, race);
     }
     return reply({ error: 'unavailable' }, 409);
   } catch (error) {

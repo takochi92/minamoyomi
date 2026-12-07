@@ -849,7 +849,15 @@ button:hover,.btn:hover{filter:brightness(1.1)}
 .premium-panel h2,.premium-panel p{margin:0}
 .premium-content{display:grid;gap:12px;min-width:0}
 .premium-link,.premium-action{justify-self:start;display:inline-block;padding:8px 13px;border:1px solid var(--accent);border-radius:9px;background:var(--surface);color:var(--ink);font:inherit;text-decoration:none;cursor:pointer}
-.premium-sample{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.premium-sample{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+/* プレミアムのパスワードゲート */
+.premium-lock{display:grid;gap:10px;min-width:0}.premium-lock h3{margin:0;font-size:1.05rem}.premium-lock p{margin:0}
+.premium-form{display:flex;flex-wrap:wrap;align-items:end;gap:8px;min-width:0}
+.premium-form label{display:grid;gap:4px;font-size:13px;font-weight:700;flex:1 1 200px;min-width:0}
+.premium-form input{min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;min-width:0;width:100%}
+.premium-form .premium-action{min-height:44px}.premium-form .premium-error{flex-basis:100%;margin:0;color:#e0605e}.premium-form .premium-error:empty{display:none}
+.premium-market-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}.premium-market-bar select{min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+.premium-market tbody th{white-space:nowrap}
 .premium-sample span{display:grid;text-align:center;gap:3px;border:1px solid var(--line);border-radius:8px;padding:8px 2px;font-size:.82rem}
 .premium-sample b{filter:blur(2px)}
 .premium-table{width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;font-size:.82rem}
@@ -1112,3 +1120,4 @@ body{background:var(--bg)}
 .vtiles .vt .st{border-bottom:0;padding-bottom:0}
 .vtiles .vt .bd{margin-top:auto;flex-wrap:nowrap;padding:0 4px 7px;min-height:24px;align-items:center}
 
+.premium-about{margin:0;font-size:13px}
