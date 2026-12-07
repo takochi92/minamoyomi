@@ -23,8 +23,21 @@ const {chartData} = require('../site/premium.js');
   const matched=raceEvaluation(snapshot,'20261113','04',pair,'Test meet');
   assert.equal(matched.rows[0].metrics.acceleration.index,3);
   assert.equal(matched.rows[0].metrics.overall.index,5);
-  assert.deepEqual(matched.rows[1].metrics,{});
-  assert.deepEqual(raceEvaluation(snapshot,'20261113','04',pair,'Another meet').rows[0].metrics,{});
+  // 号機の値は乗り手・節が変わっても使う（前節の最終値を引き継ぐ。選手の点数は差し引き済み）
+  assert.equal(matched.rows[1].metrics.turn.grade,'A');
+  assert.equal(raceEvaluation(snapshot,'20261113','04',pair,'Another meet').rows[0].metrics.overall.index,5);
+  // 引き継ぎ（carried）のある値は今節1走から通る。carried が無ければ3走必要
+  const carriedScore={...score,runs:1,start:'20261112',through:'20261112',carried:{start:'20261111',title:'Test meet',delta:-.07}};
+  const withCarry=r=>({...snapshot,venues:{'04':{...snapshot.venues['04'],pairings:{'20':{'1234':{turn:r}}}}}});
+  assert.equal(validSnapshot(withCarry(carriedScore),'20261113'),true);
+  assert.equal(validSnapshot(withCarry({...carriedScore,carried:undefined}),'20261113'),false);
+  assert.equal(validSnapshot(withCarry({...carriedScore,carried:{...carriedScore.carried,start:'20261112'}}),'20261113'),false,'carried must come from an earlier meeting');
+  assert.equal(validSnapshot(withCarry({...carriedScore,carried:{...carriedScore.carried,start:'20260601'}}),'20261113'),false,'carried must stay in the motor period');
+  assert.equal(validSnapshot(withCarry({...carriedScore,carried:{start:'20261111',title:'Test meet'}}),'20261113'),false);
+  // 新しい節の値が古い節の値より優先
+  const newer={...carriedScore,grade:'D'};
+  const two={...snapshot,venues:{'04':{...snapshot.venues['04'],pairings:{'20':{'1234':{turn:score},'4321':{turn:newer}}}}}};
+  assert.equal(raceEvaluation(two,'20261113','04',pair).rows[0].metrics.turn.grade,'D');
   assert.equal(validSnapshot({...snapshot,venues:{'03':snapshot.venues['04']}},'20261113'),false);
   const bets=[{date:'20261231',inv:300,ret:700},{date:'20270101',inv:700,ret:0},
               {date:'20270104',inv:200,ret:100},{date:'20270105',ret:900},

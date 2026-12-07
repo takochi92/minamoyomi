@@ -117,7 +117,7 @@
     var bar = el('div', null, 'premium-market-bar');
     bar.append(pick, el('span', data.through.replace(/^(....)(..)(..)$/, '$1/$2/$3') + '時点', 'premium-rating-date'));
     box.replaceChildren(bar, holder,
-      el('p', 'まわり足・総合は、いまの節でそのモーターに乗っている選手との組み合わせの評価です。「—」は評価保留。', 'sub'));
+      el('p', 'まわり足・総合は前節の値を引き継ぎ、今節の走りで毎日更新します。「—」は評価保留。', 'sub'));
     show();
   }
 

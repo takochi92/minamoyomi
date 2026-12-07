@@ -16,7 +16,7 @@ from pathlib import Path
 from .predict import VENUES
 
 MOTOR_METRICS = ('exhibition', 'straight')               # 号機ごとの評価
-PAIR_METRICS = ('turn', 'acceleration', 'overall')        # 今節の号機×選手の評価
+PAIR_METRICS = ('turn', 'acceleration', 'overall')        # 号機×選手の評価（前節から引き継ぎ、今節の走りで更新）
 LABELS = {'exhibition': '展示', 'straight': '伸び', 'turn': 'まわり足', 'acceleration': '立ち上がり', 'overall': '総評'}
 SOURCE_MARK = {'lap_minus_turn': '算', 'unconfirmed_section': '算', 'video': '独'}
 
@@ -47,7 +47,7 @@ def coverage(snapshot: dict) -> dict:
 def markdown(report: dict) -> str:
     head = '| 場 | 台数 | ' + ' | '.join(LABELS.values()) + ' |'
     lines = [f"### プレミアムの埋まり具合（{report['through']}まで）", '',
-             '数字は評価が付いた号機の数。—は空白、算は公式から算出、独は独自計測。まわり足・立ち上がり・総評は今節の分だけ。', '',
+             '数字は評価が付いた号機の数。—は空白、算は公式から算出、独は独自計測。まわり足・立ち上がり・総評は前節の値を引き継いで今節の走りで更新。', '',
              head, '|' + '---|' * (len(LABELS) + 2)]
     for jcd, row in report['venues'].items():
         cells = []
