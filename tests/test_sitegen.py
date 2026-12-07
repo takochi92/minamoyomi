@@ -92,9 +92,9 @@ def test_pages_and_links(tmp_path):
     assert race_html.index('pick.js?v=') < race_html.index('live.js?v=')
     assert race_html.index('data-t="yoso"') < race_html.index('data-t="setsukan"') < race_html.index('data-t="tenji"')
     assert 'data-p="setsukan"' in race_html
-    assert 'data-t="premium"' not in race_html, 'The premium tab stays hidden until scraper/features.json turns it on'
+    assert 'data-t="premium"' in race_html and 'data-premium-gate="race"' in race_html
     assert 'href="/premium"' in race_html
-    assert 'data-premium-plan' in files['premium.html']
+    assert 'data-premium-gate="motors"' in files['premium.html'] and 'data-premium-plan' not in files['premium.html']
     assert 'id="premium-chart" data-premium-chart' in files['mynote.html']
     assert len([p for p in files if p.startswith("racer/")]) > 1000
     assert 'id="page-freshness"' in files['venue/kiryu.html']
@@ -439,20 +439,42 @@ def test_course_swap_block_is_closed_and_keeps_the_entry_table(tmp_path):
     assert "買い目・バフは元の進入が前提です。" in html
 
 
-def test_premium_tab_is_hidden_by_default_and_returns_with_the_flag(tmp_path, monkeypatch):
-    """プレミアムタブは表示フラグで出し分ける。既定は出さない。コードは残す。"""
+def test_premium_tab_follows_the_flag_and_shows_no_numbers_before_the_gate(tmp_path, monkeypatch):
+    """プレミアムタブは表示フラグで出し分ける（2026-12-07 から出す）。ページ自体には評価の数字を書かない。"""
     import json as _json
-    assert _json.loads((Path(sitegen.__file__).with_name('features.json')).read_text(encoding='utf-8'))['premium_tab'] is False
+    feats = _json.loads((Path(sitegen.__file__).with_name('features.json')).read_text(encoding='utf-8'))
+    assert feats['premium_tab'] is True and feats['premium_note_url'] == ''
+    assert 'password' not in _json.dumps(feats).lower().replace('teilog_premium_password', '')
     monkeypatch.setattr(sitegen, 'PREMIUM_TAB', False)
     s, files = _site(tmp_path / 'off')
-    html = next(v for k, v in (files if isinstance(files, dict) else s.files).items() if k.startswith('race/'))
-    assert 'data-t="premium"' not in html and 'data-p="premium"' not in html and 'premium.js' not in html
-    assert 'data-t="kekka"' in html
+    html = next(v for k, v in s.files.items() if k.startswith('race/'))
+    assert 'data-t="premium"' not in html and 'data-p="premium"' not in html and 'premium-gate.js' not in html
     monkeypatch.setattr(sitegen, 'PREMIUM_TAB', True)
     s, files = _site(tmp_path / 'on')
-    html = next(v for k, v in (files if isinstance(files, dict) else s.files).items() if k.startswith('race/'))
-    assert 'data-t="premium"' in html and 'data-premium-race' in html and 'premium.js' in html
-    assert 'premium.html' in (files if isinstance(files, dict) else s.files)
+    html = next(v for k, v in s.files.items() if k.startswith('race/'))
+    assert 'data-t="premium"' in html and 'data-premium-gate="race"' in html and 'premium-gate.js' in html
+    assert 'premium.js' not in html                                    # マイノート（Googleログイン）とは別
+    tab = html[html.index('data-p="premium"'):]
+    tab = tab[:tab.index('</div>\n<script')]
+    assert not re.search(r'data-grade|>[SABCD]<', tab)                 # ロック中は評価を出さない
+    assert 'data-note-url' not in tab                                  # URL 未設定ならリンクを出さない
+    prem = s.files['premium.html']
+    assert 'data-premium-gate="motors"' in prem and 'premium-gate.js' in prem and 'premium.js' not in prem
+    gate = prem[prem.index('data-premium-gate="motors"'):]
+    gate = gate[:gate.index('</section>')]
+    assert not re.search(r'data-grade|>[SABCD]<', gate)
+    assert '20歳未満' in prem and 'のめり込み' in prem
+    assert 'id="premium-chart" data-premium-chart' in s.files['mynote.html'] and 'premium.js' in s.files['mynote.html']
+    # note の案内 URL は設定値だけで差し替わる
+    monkeypatch.setattr(sitegen, 'PREMIUM_NOTE_URL', 'https://note.com/example/membership')
+    s, files = _site(tmp_path / 'note')
+    assert 'data-note-url="https://note.com/example/membership"' in s.files['premium.html']
+    js = (Path(sitegen.__file__).resolve().parent.parent / 'site/premium-gate.js').read_text(encoding='utf-8')
+    for text in ('ここから先はプレミアムです',
+                 'プレミアム版モーター相場（展示・直線・総合・まわり足のS〜D評価）と、収支の深掘り（グラフ／場ごと／買い目別）は有料エリアで公開しています。',
+                 '月額500円。お支払いはnoteメンバーシップで受け付けています。参加すると、メンバー限定記事で今月のパスワードが確認できます。',
+                 'noteメンバーシップのご案内はこちら'):
+        assert text in js
 
 
 def test_venue_title_sitemap_and_racer_links(tmp_path):

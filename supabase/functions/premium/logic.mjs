@@ -79,3 +79,39 @@ export function raceEvaluation(snapshot, date, venue, frames, title = "") {
     return { frame, motor, metrics };
   }) };
 }
+
+// プレミアム版モーター相場：場ごとに、モーターの展示・直線（モーター単位）と、
+// いまの節のまわり足・総合（モーター×選手。3日以内のものだけ）を S〜D の評価だけで返す。
+// モーターの入れ替え中・入れ替え直後の場は出さない（古いモーターの評価を引きつがない）。
+export function motorTable(snapshot, ledger, today) {
+  const day = calendarDay(today);
+  const cutoff = calendarDay(snapshot?.through);
+  if (day === null || cutoff === null || cutoff >= day || day - cutoff > 3 * 86400000) return null;
+  const venues = {};
+  for (const [venue, field] of Object.entries(snapshot.venues || {})) {
+    const start = calendarDay(ledger?.venues?.[venue]?.date);
+    const pending = calendarDay(ledger?.pending?.[venue]);
+    if (start === null || start >= day || (pending !== null && pending <= day) || field?.period !== ledger.venues[venue].date) continue;
+    const motors = {};
+    for (const [motor, scores] of Object.entries(field.motors || {})) {
+      for (const key of ["exhibition", "straight"]) {
+        if (/^[SABCD]$/.test(scores?.[key]?.grade || "")) (motors[motor] ||= {})[key] = scores[key].grade;
+      }
+    }
+    for (const [motor, riders] of Object.entries(field.pairings || {})) {
+      for (const scores of Object.values(riders || {})) {
+        for (const key of ["turn", "overall"]) {
+          const score = scores?.[key], seen = calendarDay(score?.through);
+          if (!/^[ABCD]$/.test(score?.grade || "") || seen === null || day - seen > 3 * 86400000) continue;
+          const row = (motors[motor] ||= {});
+          if (!row[key + "_through"] || row[key + "_through"] < score.through) {
+            row[key] = score.grade; row[key + "_through"] = score.through;
+          }
+        }
+      }
+    }
+    for (const row of Object.values(motors)) { delete row.turn_through; delete row.overall_through; }
+    if (Object.keys(motors).length) venues[venue] = { period: field.period, motors };
+  }
+  return { through: snapshot.through, venues };
+}

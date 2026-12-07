@@ -130,3 +130,29 @@ gh run view RUN_ID --repo takochi92/minamoyomi --log-failed
 | Actions成功後も表示が違う | 本番ブランチ、公開対象ソース、生成物への直接編集になっていないか |
 
 公開手順の根拠は [GitHub CLIの認証](https://cli.github.com/manual/gh_auth_login)、[追加scopeの承認](https://cli.github.com/manual/gh_auth_refresh)、[GitとCLIの接続](https://docs.github.com/en/github-cli/github-cli/authenticating-with-github-cli)、[Fine-grained tokenの権限一覧](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens) を参照してください。
+
+## プレミアム（パスワードゲート）
+
+- 有料エリア：`https://teilog.com/premium`（プレミアム版モーター相場）と、各レースの「プレミアム」タブ（モーター評価）
+- 決済は noteメンバーシップ（月額500円）。艇ろぐ側は共有パスワード1本で開ける。Googleログイン（マイノート）とは別物
+- 照合はサーバー（Cloudflare Pages Functions：`functions/api/premium/*`）。合えば HttpOnly の Cookie を日本時間の月末まで出す
+- 数字の API（`/api/premium/race`・`/api/premium/motors`）も Cookie を確かめる。無ければ 401 で、Supabase には問い合わせない
+
+### 設定の置き場所（コードには書かない）
+
+| 置き場所 | 名前 | 中身 |
+|---|---|---|
+| Cloudflare Pages → プロジェクト → Settings → Variables and Secrets（Production・Secret） | `TEILOG_PREMIUM_PASSWORD` | 今月のパスワード（8文字以上） |
+| 同上 | `TEILOG_PREMIUM_GATE_KEY` | サーバー同士の鍵。`openssl rand -hex 32` で作った64桁 |
+| Supabase → Edge Functions → Secrets | `TEILOG_PREMIUM_GATE_KEY` | 上と同じ値 |
+| `scraper/features.json` | `premium_note_url` | ロック画面の「noteメンバーシップのご案内」のURL（https://…）。空ならボタンを出さない |
+
+初回だけ：上の3つの Secret を入れ、GitHub Actions の supabase-deploy を手動で1回動かす（関数 premium に読み出し口が入る）。
+
+### 毎月のパスワード差し替え
+
+1. Cloudflare Pages の `TEILOG_PREMIUM_PASSWORD` を新しい値に書きかえる
+2. 次の update（5分おき）の公開で反映される（Pages の設定は次の公開から効く）
+3. note のメンバー限定記事に新しいパスワードを載せる
+
+パスワードを変えると、前のパスワードで出した Cookie は使えなくなる（Cookie はパスワードで署名している）。

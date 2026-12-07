@@ -129,6 +129,18 @@ def load_json(p, default=None):
 # 表示の出し分け。scraper/features.json を変えると、ソースの版が変わるので全ページが作りなおされる
 FEATURES = load_json(Path(__file__).with_name('features.json'), {}) or {}
 PREMIUM_TAB = FEATURES.get('premium_tab') is True
+# ロック画面の「noteメンバーシップのご案内」リンク。https の URL のときだけ出す（features.json で差し替え）
+PREMIUM_NOTE_URL = FEATURES.get('premium_note_url') if str(FEATURES.get('premium_note_url') or '').startswith('https://') else ''
+PREMIUM_GATE_ITEMS = ('展示', '直線', 'まわり足', '総合')
+
+
+def premium_gate(kind, title, attrs=''):
+    """プレミアムの入口。中身は premium-gate.js がサーバーで照合してから出す。ここには数字を書かない。"""
+    note = f' data-note-url="{html.escape(PREMIUM_NOTE_URL)}"' if PREMIUM_NOTE_URL else ''
+    items = ''.join(f'<span>{x}<b>—</b></span>' for x in PREMIUM_GATE_ITEMS)
+    return (f'<section class="panel premium-panel" data-premium-gate="{kind}"{attrs}{note}><h2>{title}</h2>'
+            f'<div class="premium-content" aria-live="polite"><div class="premium-sample" aria-hidden="true">{items}</div>'
+            f'<p>ここから先はプレミアムです。</p></div></section>')
 
 
 def display_confidence(label):
@@ -207,7 +219,8 @@ class Page:
 <script src="{self.asset('note-store.js')}" defer></script>
 <script src="{self.asset('note-account.js')}" defer></script>
 <script src="{self.asset('note.js')}" defer></script>
-{f'<script src="{self.asset("premium.js")}" defer></script>' if (self.path.startswith('race/') and PREMIUM_TAB) or self.path in ('mynote.html', 'premium.html') else ''}
+{f'<script src="{self.asset("premium.js")}" defer></script>' if self.path == 'mynote.html' else ''}
+{f'<script src="{self.asset("premium-gate.js")}" defer></script>' if (self.path.startswith('race/') and PREMIUM_TAB) or self.path == 'premium.html' else ''}
 <script src="{self.asset('race-notifications.js')}" defer></script>
 <script src="{self.asset('pwa.js')}" defer></script>
 <script src="{self.asset('freshness.js')}" defer></script>
@@ -1234,13 +1247,8 @@ class Site:
 {self.result_block(d, race, p, res, page) or '<section class="panel"><p class="sub" style="margin:0">レースが終わると、着順・払戻・本番のスタートをここに表示します（締切の15分後ごろ）。</p></section>'}
 </div>
 {'' if not PREMIUM_TAB else f'''<div class="tabp" data-p="premium" hidden>
-<section class="panel premium-panel" data-premium-race data-date="{e(d)}" data-venue="{e(jcd)}" data-race="{int(rno)}">
-<h2>モーター評価</h2>
-<div class="premium-content" aria-live="polite">
-<div class="premium-sample" aria-hidden="true">{''.join(f'<span>{label}<b>—</b></span>' for label in ('展示', '伸び', 'まわり足'))}</div>
-<p>直近3節をもとに、6艇のモーター評価と場内での順位と秒差が見られます。</p>
-<a class="premium-link" href="{page.u('premium.html')}">プレミアムを見る</a>
-</div></section>
+{premium_gate('race', 'モーター評価', f' data-date="{e(d)}" data-venue="{e(jcd)}" data-race="{int(rno)}"')}
+<p class="premium-about"><a href="{page.u('premium.html')}">プレミアムについて →</a></p>
 </div>'''}
 <script>(function(){{var bs=document.querySelectorAll('.rtabs button'),ps=document.querySelectorAll('.tabp');
 function sh(t){{bs.forEach(function(b){{b.classList.toggle('on',b.dataset.t===t);b.setAttribute('aria-selected',b.dataset.t===t)}});ps.forEach(function(x){{x.hidden=x.dataset.p!==t}});try{{history.replaceState(null,'','#'+t)}}catch(e){{}}}}
@@ -2695,20 +2703,11 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
 <p class="sub">舟券は余裕のあるお金の範囲で。予算を決めて、超えたらその月はやめるのがおすすめです。20歳未満の方は舟券を購入できません。</p>"""
         self.put(page.path, page.render(f"マイノート（収支表・選手メモ）｜{SITE_NAME}", "舟券の収支表と、選手・モーターのメモ。登録せずにも使えます。", body, [("", "マイノート")], noindex=True))
         page = Page("premium.html")
+        vj = e(json.dumps({j: VENUES[j]["name"] for j in sorted(VENUES)}, ensure_ascii=False))
         body = f"""<div class="premium-hero"><div><span class="guide-label">PREMIUM</span><h1>艇ろぐ プレミアム</h1>
-<p class="premium-lead">モーターの力を、6艇ならべてひと目で。展示・伸び・まわり足・立ち上がり・総評を S〜D の5段階で見られます。</p></div>
+<p class="premium-lead">モーターの力を S〜D の5段階で。全場のモーター相場と、各レースの6艇の評価が見られます。</p></div>
 <img src="{page.u('img/boat-gold.webp')}" width="560" height="334" alt="" aria-hidden="true"></div>
-<section class="panel premium-panel guide-block">
-<span class="guide-label">FREE</span><h2>無料会員登録</h2>
-<p>Googleでログインすると、そのまま登録できます。マイノートの収支・メモ・お気に入りを、スマホとパソコンで共有できます。</p>
-<a class="premium-action premium-signup" href="{page.u('mynote.html')}#note-account">無料で会員登録</a>
-</section>
-<section class="panel premium-panel guide-block" data-premium-plan>
-<span class="guide-label">PREMIUM</span><h2>プレミアム</h2>
-<p class="guide-price"><b>月額500円</b></p>
-<p>自動更新。支払い方法の変更と解約は、いつでも会員ページからできます。</p>
-<div class="premium-content" aria-live="polite"><p class="premium-closed">プレミアムの申し込みは、現在受付を中止しています（準備中）</p><button class="premium-action" type="button" disabled>プレミアムに申し込む（受付中止中）</button></div>
-</section>
+{premium_gate('motors', 'プレミアム版モーター相場', f' id="motor-market" data-venues="{vj}"')}
 <section class="panel premium-feature">
 <div><span class="guide-label">MOTOR</span><h2>モーター評価</h2>
 <p>各レースの「プレミアム」タブに、6艇のモーター評価がならびます。</p>
@@ -2723,29 +2722,20 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
 <figure><img src="{page.u('img/premium-motor.webp')}" width="784" height="976" loading="lazy" alt="モーター評価の見本。6艇それぞれに、展示・伸び・まわり足・立ち上がり・総評の評価が S から D でならんでいる">
 <figcaption>画面の見本（数字は例です）</figcaption></figure>
 </section>
-<section class="panel premium-feature">
-<div><span class="guide-label">CHART</span><h2>収支グラフ</h2>
-<p>マイノートに記録した舟券の収支を、グラフでふり返れます。</p>
-<ul><li>週・月・年で切りかえ</li>
-<li>日ごとの増減と、期間の累計をいっしょに表示</li>
-<li>購入・払戻・記録の件数もひと目で</li></ul></div>
-<figure><img src="{page.u('img/premium-chart.webp')}" width="784" height="1068" loading="lazy" alt="収支グラフの見本。月ごとの日別の増減と累計の線、購入・払戻・記録件数がならんでいる">
-<figcaption>画面の見本（金額は例です）</figcaption></figure>
-</section>
 <section class="panel premium-panel">
 <span class="guide-label">GRADES</span><h2>評価の見方</h2>
 <div class="premium-grades premium-table"><span><strong data-grade="S">S</strong>とくに良い</span><span><strong data-grade="A">A</strong>良い</span><span><strong data-grade="B">B</strong>ふつうより上</span><span><strong data-grade="C">C</strong>ふつうより下</span><span><strong data-grade="D">D</strong>下位</span><span><b>—</b>評価保留</span></div>
 <p class="sub">評価は、同じ場のモーターの中での位置です。データが少ない項目や、その場が公式に出していない項目は「—」（評価保留）になります。節の初日は「—」が多くなります。</p>
 </section>
 <section class="panel premium-panel">
-<span class="guide-label">PRICE</span><h2>料金と解約</h2>
-<ul><li>月額500円。申し込んだ日から1か月ごとに自動で更新します</li>
-<li>支払いはクレジットカード。カード番号は艇ろぐには保存されません</li>
-<li>解約は会員ページからいつでもできます。解約しても、支払いずみの期間の終わりまでは見られます</li>
-<li>申し込みには、<a href="{page.u('mynote.html')}#note-account">マイノートの会員登録（無料）</a>が必要です</li></ul>
+<span class="guide-label">PRICE</span><h2>料金</h2>
+<ul><li>月額500円。お支払いは noteメンバーシップで受け付けています</li>
+<li>メンバー限定記事で、今月のパスワードが確認できます（毎月かわります）</li>
+<li>一度パスワードを入れると、その月の末日まではこの端末で開いたままです</li>
+<li>解約は note のメンバーシップから。艇ろぐにカード番号などは届きません</li></ul>
 </section>
 <p class="sub">モーター評価は過去の公式データにもとづく参考情報で、的中や利益を保証するものではありません。20歳未満の方は舟券を購入できません。のめり込みに注意し、無理のない範囲でお楽しみください。</p>"""
-        self.put(page.path, page.render(f"プレミアム｜{SITE_NAME}", "モーター評価とマイノートの収支グラフ。", body, [("", "プレミアム")], noindex=True))
+        self.put(page.path, page.render(f"プレミアム｜{SITE_NAME}", "全場のモーター相場と、各レースのモーター評価（S〜D）。", body, [("", "プレミアム")], noindex=True))
         page = Page("tools/composite.html")
         body = """<h1>合成オッズ計算ツール</h1>
 <p>複数の買い目のオッズを入れると、合成オッズと「どれが当たっても払戻がほぼ同じになる配分（100円単位）」を計算します。</p>

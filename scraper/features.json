@@ -1,4 +1,5 @@
 {
-  "premium_tab": false,
-  "_note": "premium_tab: レースページの「プレミアム」タブを出すか。false の間もモーター評価の生成・夜間の計測・蓄積は続く。公開はオーナーが決める（目安 2026年12月中旬）。カバレッジは python -m scraper.premium_coverage で確認"
+  "premium_tab": true,
+  "premium_note_url": "",
+  "_note": "premium_tab: レースページの「プレミアム」タブを出すか（パスワードゲートつき。2026-12-07 オーナー決定で開始）。premium_note_url: ロック画面の「noteメンバーシップのご案内」のリンク先（https:// で始まるURL）。空ならリンクを出さない。パスワードはここに書かない（Cloudflare Pages の TEILOG_PREMIUM_PASSWORD）"
 }
