@@ -78,7 +78,7 @@ export async function premiumData(env, body) {
   let r;
   try {
     r = await fetch(env.TEILOG_PREMIUM_FUNCTION_URL || DEFAULT_FUNCTION, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15000),
+      method: 'POST', redirect: 'follow', signal: AbortSignal.timeout(15000),
       headers: { 'Content-Type': 'application/json', 'x-premium-gate-key': key },
       body: JSON.stringify(body),
     });
