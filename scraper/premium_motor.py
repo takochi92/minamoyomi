@@ -56,6 +56,9 @@ VIDEO_VENUES = {"02", "03", "04", "05", "08", "09", "10", "11", "12", "13", "16"
 VIDEO_METRICS = ("straight", "turn")
 VIDEO_MIN_BOATS = 4
 VIDEO_DIR = ROOT / "research" / "boatcast-measure"
+# まわり足・総合（号機×選手）の引き継ぎ：前節の最終値を、この走数ぶんの重みの事前値として今節へ持ち越す。
+# 今節の走数 n が増えるほど今節の比重 n/(n+2) が上がる（初日の前＝前節値そのまま、6走で75%、10走で83%）。
+PAIRING_PRIOR_RUNS = 2
 
 
 def day(value):
@@ -171,6 +174,7 @@ def pairing_ratings(meets, venue, items=None):
                     samples[key, meet[0][0], title, motor, rider].append((d, value))
 
     output = {}
+    meetings = [(meet[0][0], meet[0][1]) for meet in meets if meet]
     for metric in ("turn", "acceleration", "overall"):
         eligible = {k: v for k, v in samples.items() if k[0] == metric and len(v) >= 3
                     and len({d for d, _ in v}) >= 2}
@@ -179,28 +183,54 @@ def pairing_ratings(meets, venue, items=None):
         if len(values) < MIN_FIELD:
             continue
         center = median(values)
-        for (_, start, title, motor, rider), xs in eligible.items():
-            # Older pairings are reference samples only. A meeting title can repeat.
-            if start != meets[-1][0][0]:
-                continue
-            mean_delta = sum(x for _, x in xs) / len(xs)
-            percentile = (sum(x < mean_delta for x in values) + (values.count(mean_delta) - 1) / 2) / (len(values) - 1)
-            grade = "A" if percentile <= .20 else "B" if percentile <= .50 else "C" if percentile <= .80 else "D"
-            if grade == "C" and venue in MIDDLE_BAND_VENUES.get(metric, ()):
-                grade = "B"
-            score = {"grade": grade, "runs": len(xs), "field": len(values), "meetings": 1,
-                     "delta": round(mean_delta, 4), "venue_delta": round(mean_delta - center, 4),
-                     "through": max(d for d, _ in xs)}
-            if metric in ("acceleration", "overall"):
-                score["index"] = round((center - mean_delta) * (50 if metric == "acceleration" else 100))
-            if items is not None:
-                c = cuts[metric, start, title, motor, rider]
-                score["rider_deduction"] = round(sum(c) / len(c), 4)
-            if metric == "acceleration" and venue in UNCONFIRMED_EXIT_VENUES:
-                score["source"] = "unconfirmed_section"
-            if (metric, start, title, motor, rider) in video_samples:
-                score["source"] = "video"
-            output.setdefault(motor, {}).setdefault(rider, {})[metric] = {**score, "start": start, "title": title}
+        # Carry each motor's score from meeting to meeting within the period (the scores already
+        # take off what the rider brings). The previous meeting's final value is the prior, worth
+        # PAIRING_PRIOR_RUNS runs; each run in this meeting moves the score toward this meeting.
+        carry = {}
+        latest = {}
+        for start, title in meetings:
+            riders_by_motor = defaultdict(dict)
+            for (key, s, t, motor, rider), xs in samples.items():
+                if key == metric and s == start and t == title:
+                    riders_by_motor[motor][rider] = xs
+            for motor, riders in riders_by_motor.items():
+                xs = [x for r in riders.values() for x in r]
+                runs = len(xs)
+                mean_delta = sum(x for _, x in xs) / runs
+                prior = carry.get(motor)
+                if prior is None:
+                    if runs < 3 or len({d for d, _ in xs}) < 2:
+                        continue
+                    value = mean_delta
+                else:
+                    value = (PAIRING_PRIOR_RUNS * prior["delta"] + runs * mean_delta) / (PAIRING_PRIOR_RUNS + runs)
+                rider = max(riders, key=lambda r: (len(riders[r]), max(d for d, _ in riders[r]), r))
+                below, same = sum(x < value for x in values), values.count(value)
+                # A blended score is usually not one of the reference values itself.
+                percentile = (below + (same - 1) / 2) / (len(values) - 1) if same else below / len(values)
+                grade = "A" if percentile <= .20 else "B" if percentile <= .50 else "C" if percentile <= .80 else "D"
+                if grade == "C" and venue in MIDDLE_BAND_VENUES.get(metric, ()):
+                    grade = "B"
+                score = {"grade": grade, "runs": runs, "field": len(values), "meetings": 1,
+                         "delta": round(value, 4), "venue_delta": round(value - center, 4),
+                         "through": max(d for d, _ in xs)}
+                if metric in ("acceleration", "overall"):
+                    score["index"] = round((center - value) * (50 if metric == "acceleration" else 100))
+                if items is not None:
+                    c = [x for r in riders for x in cuts[metric, start, title, motor, r]]
+                    score["rider_deduction"] = round(sum(c) / len(c), 4) if c else 0.0
+                if metric == "acceleration" and venue in UNCONFIRMED_EXIT_VENUES:
+                    score["source"] = "unconfirmed_section"
+                if any((metric, start, title, motor, r) in video_samples for r in riders):
+                    score["source"] = "video"
+                if prior is not None:
+                    score["carried"] = {"start": prior["start"], "title": prior["title"], "delta": round(prior["delta"], 4)}
+                carry[motor] = {"delta": value, "start": start, "title": title}
+                latest[motor] = (rider, {**score, "start": start, "title": title})
+        # Each motor keeps its latest meeting's score. A motor not yet raced in this meeting
+        # keeps the previous meeting's final value.
+        for motor, (rider, score) in latest.items():
+            output.setdefault(motor, {}).setdefault(rider, {})[metric] = score
     return output
 
 

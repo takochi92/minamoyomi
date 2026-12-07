@@ -117,8 +117,64 @@ def test_pairing_requires_same_meeting_and_multiple_dates(monkeypatch):
     assert premium_motor.pairing_ratings([two_days], "22")["12"]["1234"]["overall"]["grade"] == "A"
     grades = {r["1234"]["turn"]["grade"] for r in premium_motor.pairing_ratings([two_days], "09").values()}
     assert grades == {"A", "B", "D"}
+    # 次の節：前節の値を引き継ぎ、今節の1走ぶんを混ぜる（1走から出す）
     next_meeting = [("20261114", "Test", {})]
-    assert premium_motor.pairing_ratings([two_days, next_meeting], "04") == {}
+    carried = premium_motor.pairing_ratings([two_days, next_meeting], "04")["12"]["1234"]["turn"]
+    assert carried["runs"] == 1 and carried["start"] == "20261114" and carried["through"] == "20261114"
+    assert carried["carried"] == {"start": "20261111", "title": "Test", "delta": -0.12}
+    assert carried["grade"] == "A"
+
+
+def test_pairing_carries_the_last_meeting_and_this_meeting_takes_over(monkeypatch):
+    from scraper import premium_motor
+
+    # 前節：号機1は速い（いちばん良い）。今節：号機1は遅い（-0.00）。ほかの11機は前節と同じ
+    def observations(race, venue):
+        for motor in range(1, 13):
+            if race.get("now") and motor == 1:
+                value = .05
+            elif race.get("now") and motor == 2:
+                continue   # 号機2は今節まだ走っていない
+            else:
+                value = -.10 if motor == 1 else -motor / 1000
+            yield "turn", str(motor), "9999" if race.get("now") else "1234", value
+            yield "overall", str(motor), "9999" if race.get("now") else "1234", value
+
+    monkeypatch.setattr(premium_motor, "observations", observations)
+    last = [("20261101", "Last", {}), ("20261101", "Last", {}), ("20261102", "Last", {})]
+    now = lambda runs: [("20261105", "Now", {"now": True})] * min(runs, 1) + [("20261106", "Now", {"now": True})] * max(runs - 1, 0)
+
+    start = premium_motor.pairing_ratings([last], "04")["1"]["1234"]["turn"]
+    assert start["grade"] == "A" and "carried" not in start
+    # 今節まだ走っていない号機は、前節の最終値のまま（乗り手が変わっても）
+    assert premium_motor.pairing_ratings([last, now(2)], "04")["2"]["1234"]["turn"]["start"] == "20261101"
+
+    shares = []
+    for runs in (1, 2, 4, 10):
+        score = premium_motor.pairing_ratings([last, now(runs)], "04")["1"]["9999"]["turn"]
+        assert score["carried"]["start"] == "20261101" and score["runs"] == runs
+        shares.append((score["delta"] - -.10) / (.05 - -.10))   # 今節分の比重
+    assert shares == sorted(shares) and shares[0] < .5 and shares[-1] > .8
+    late = premium_motor.pairing_ratings([last, now(10)], "04")["1"]["9999"]
+    assert late["turn"]["grade"] == "D" and late["overall"]["grade"] == "D"   # 節の後半はほぼ今節の実測
+    assert "S" not in {late["overall"]["grade"]}
+
+
+def test_pairing_without_any_earlier_meeting_stays_blank_until_three_runs(monkeypatch):
+    from scraper import premium_motor
+
+    def observations(race, venue):
+        for motor in range(1, 14):
+            if motor == 13 and not race.get("new"):
+                continue
+            yield "turn", str(motor), "1234", -motor / 100
+
+    monkeypatch.setattr(premium_motor, "observations", observations)
+    last = [("20261101", "Last", {}), ("20261101", "Last", {}), ("20261102", "Last", {})]
+    # 号機13は前節を走っていない：今節2走では空欄のまま（従来どおり3走・2日で出る）
+    ratings = premium_motor.pairing_ratings([last, [("20261105", "Now", {"new": True}), ("20261106", "Now", {"new": True})]], "04")
+    assert "13" not in ratings
+    assert ratings["1"]["1234"]["turn"]["carried"]["start"] == "20261101"
 
 def test_overall_uses_only_three_official_intervals():
     from scraper.premium_motor import observations

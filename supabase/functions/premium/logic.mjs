@@ -41,9 +41,14 @@ export function validSnapshot(snapshot, today) {
       /^[1-9]\d{0,2}$/.test(motor) && Object.entries(riders || {}).every(([rider, scores]) =>
         /^\d{4}$/.test(rider) && Object.entries(scores || {}).every(([key, m]) => {
           const start = calendarDay(m?.start);
+          // 前節から引き継いだ値（carried）は、今節の走数が1走からでも出す
+          const from = m?.carried === undefined ? null : calendarDay(m.carried?.start);
+          const carried = m?.carried === undefined ? false : from !== null && start !== null && from >= period && from < start &&
+            Number.isFinite(m.carried.delta) && typeof m.carried.title === "string" && m.carried.title.length <= 200;
+          if (m?.carried !== undefined && !carried) return false;
           return (key === "turn" ||
             ((key === "overall" || (key === "acceleration" && ["02", "04", "05", "07", "08", "09", "10", "14", "15", "16", "17", "19", "20", "21", "22", "23", "24"].includes(venue))) && Number.isInteger(m?.index))) &&
-            /^[ABCD]$/.test(m?.grade) && validScore(m, 3) && m.meetings === 1 &&
+            /^[ABCD]$/.test(m?.grade) && validScore(m, carried ? 1 : 3) && m.meetings === 1 &&
             start !== null && start >= period && start <= calendarDay(m.through) &&
             typeof m.title === "string" && m.title.length > 0 && m.title.length <= 200;
         })));
@@ -67,21 +72,28 @@ export function raceEvaluation(snapshot, date, venue, frames, title = "") {
   if (raceDay === null || cutoff === null || raceDay <= cutoff || raceDay - cutoff > 3 * 86400000) return null;
   const field = snapshot.venues?.[venue];
   if (!field?.motors) return null;
-  return { through: snapshot.through, rows: frames.map(({ frame, motor, rider }) => {
-    const metrics = { ...field.motors[String(motor)] };
-    const pair = /^\d{4}$/.test(rider || "") ? field.pairings?.[motor]?.[rider] : undefined;
-    for (const [key, score] of Object.entries(pair || {})) {
-      const observed = calendarDay(score.through);
-      if (title && title === score.title && observed !== null && raceDay - observed <= 3 * 86400000) {
-        metrics[key] = score;
-      }
-    }
+  return { through: snapshot.through, rows: frames.map(({ frame, motor }) => {
+    // まわり足・総合は号機ごとの最新の値（今節の走りで更新したもの。今節まだ走っていなければ前節の最終値）
+    const metrics = { ...field.motors[String(motor)], ...latestPairing(field.pairings?.[motor]) };
     return { frame, motor, metrics };
   }) };
 }
 
+// 号機の まわり足・立ち上がり・総合 を、いちばん新しい節の値で1つにまとめる（選手の点数は差し引き済み）
+function latestPairing(riders) {
+  const out = {};
+  for (const scores of Object.values(riders || {})) {
+    for (const [key, score] of Object.entries(scores || {})) {
+      if (calendarDay(score?.through) === null) continue;
+      const seen = out[key];
+      if (!seen || seen.start < score.start || (seen.start === score.start && seen.through < score.through)) out[key] = score;
+    }
+  }
+  return out;
+}
+
 // プレミアム版モーター相場：場ごとに、モーターの展示・直線（モーター単位）と、
-// いまの節のまわり足・総合（モーター×選手。3日以内のものだけ）を S〜D の評価だけで返す。
+// まわり足・総合（前節の値を引き継ぎ、今節の走りで更新した最新の値）を S〜D の評価だけで返す。
 // モーターの入れ替え中・入れ替え直後の場は出さない（古いモーターの評価を引きつがない）。
 export function motorTable(snapshot, ledger, today) {
   const day = calendarDay(today);
@@ -99,18 +111,11 @@ export function motorTable(snapshot, ledger, today) {
       }
     }
     for (const [motor, riders] of Object.entries(field.pairings || {})) {
-      for (const scores of Object.values(riders || {})) {
-        for (const key of ["turn", "overall"]) {
-          const score = scores?.[key], seen = calendarDay(score?.through);
-          if (!/^[ABCD]$/.test(score?.grade || "") || seen === null || day - seen > 3 * 86400000) continue;
-          const row = (motors[motor] ||= {});
-          if (!row[key + "_through"] || row[key + "_through"] < score.through) {
-            row[key] = score.grade; row[key + "_through"] = score.through;
-          }
-        }
+      const latest = latestPairing(riders);
+      for (const key of ["turn", "overall"]) {
+        if (/^[ABCD]$/.test(latest[key]?.grade || "")) (motors[motor] ||= {})[key] = latest[key].grade;
       }
     }
-    for (const row of Object.values(motors)) { delete row.turn_through; delete row.overall_through; }
     if (Object.keys(motors).length) venues[venue] = { period: field.period, motors };
   }
   return { through: snapshot.through, venues };
