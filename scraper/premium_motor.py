@@ -451,6 +451,15 @@ def write_private(out, payload):
         temporary.unlink(missing_ok=True)
 
 
+def _server_error(err):
+    """The function's short error code ({"error": "invalid snapshot"}). Nothing else from the body is shown."""
+    try:
+        reason = json.loads(err.read(2048) or b"{}").get("error")
+    except (ValueError, AttributeError, OSError, TypeError):
+        return ""
+    return reason if isinstance(reason, str) and re.fullmatch(r"[a-z_ ]{1,40}", reason) else ""
+
+
 def publish_snapshot(payload, base, secret, opener=None, sleep=time.sleep):
     url = urlsplit(base)
     if (url.scheme != "https" or not re.fullmatch(r"[a-z0-9]+\.supabase\.co", url.netloc)
@@ -468,7 +477,10 @@ def publish_snapshot(payload, base, secret, opener=None, sleep=time.sleep):
                 return
         except HTTPError as err:
             if err.code not in (429, 500, 502, 503, 504) or attempt == 2:
-                raise RuntimeError(f"premium publish failed (HTTP {err.code})") from None
+                reason = _server_error(err)
+                hint = " (the deployed premium function may be older than this snapshot format; run supabase-deploy)" \
+                    if reason == "invalid snapshot" else ""
+                raise RuntimeError(f"premium publish failed (HTTP {err.code}{': ' + reason if reason else ''}){hint}") from None
         except (URLError, TimeoutError):
             if attempt == 2:
                 raise RuntimeError("premium publish timed out") from None

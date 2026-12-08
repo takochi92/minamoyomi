@@ -92,6 +92,10 @@ def test_publish_retries_transient_errors_and_rejects_redirects():
         raise HTTPError(req.full_url, 307, "redirect", {}, None)
     with pytest.raises(RuntimeError, match="HTTP 307"):
         publish_snapshot("{}", url, "a" * 64, redirect)
+    def rejected(req, timeout):
+        raise HTTPError(req.full_url, 400, "bad", {}, io.BytesIO(b'{"error":"invalid snapshot"}'))
+    with pytest.raises(RuntimeError, match=r"HTTP 400: invalid snapshot\).*supabase-deploy"):
+        publish_snapshot("{}", url, "a" * 64, rejected)
     with pytest.raises(ValueError, match="invalid premium function URL"):
         publish_snapshot("{}", "https://elsewhere.example/a.supabase.co/functions/v1/premium", "a" * 64, opener)
 
@@ -401,3 +405,13 @@ def test_video_fills_only_missing_items_and_only_those_carry_the_video_label():
     no_official = {k: v for k, v in with_official.items() if k != "oriten"}
     marked = video_keys(no_official, "11")
     assert {k for k, _, _ in marked} == {"straight", "turn", "overall"} and len(marked) == 18
+
+
+def test_premium_function_is_deployed_when_it_changes_on_main():
+    # PR #115 で関数の検証を変えたのに本番へ入れておらず、夜間の反映が HTTP 400 で止まった
+    from pathlib import Path
+    text = (Path(__file__).resolve().parents[1] / ".github/workflows/supabase-deploy.yml").read_text(encoding="utf-8")
+    on = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0]
+    assert "  push:\n    branches: [main]\n    paths:\n" in on
+    assert '"supabase/functions/premium/**"' in on and "  workflow_dispatch:" in on
+    assert "node tests/test_premium_api.cjs" in text
