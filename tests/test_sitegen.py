@@ -563,3 +563,21 @@ def test_result_table_column_never_grows_past_panel_on_mobile():
     assert mobile and 'grid-template-columns:minmax(0,1fr)' in mobile.group(1)
     assert '.rpay>span:last-child{grid-column:1/-1' in mobile.group(2)
     assert '.rpay>span:last-child:empty{display:none}' in mobile.group(2)
+
+
+def test_venue_page_shows_the_next_meeting_from_the_saved_schedule(tmp_path):
+    # 開催の無い場は next_meetings.json の次回開催を出す。終わった節は「日程確認中」。開催日の場は今日のレース
+    entrants = [{'toban': '4001', 'name': '選手 A', 'class': 'A1', 'win': 6.5}]
+    data = {'schema': 1, 'as_of': '20260925', 'win_source': 'fan2604.lzh', 'venues': {
+        '24': {'jcd': '24', 'from': '20261001', 'through': '20261006', 'title': '次の大会', 'entrants': entrants,
+               'source': 'https://www.boatrace.jp/owpc/pc/race/assen?jcd=24&hd=20261001'},
+        '23': {'jcd': '23', 'from': '20260920', 'through': '20260925', 'title': '終わった大会', 'entrants': entrants,
+               'source': 'https://www.boatrace.jp/owpc/pc/race/assen?jcd=23&hd=20260920'}}}
+    (tmp_path / 'data').mkdir()
+    (tmp_path / 'data' / 'next_meetings.json').write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+    _, files = _site(tmp_path)
+    omura = files['venue/omura.html']
+    assert '<h2>次回 10/1〜10/6</h2>' in omura and '次の大会' in omura and '4001' in omura
+    assert '日程確認中' in files['venue/karatsu.html'] and '終わった大会' not in files['venue/karatsu.html']
+    assert '日程確認中' in files['venue/kojima.html']
+    assert 'id="next-meeting"' not in files['venue/kiryu.html']   # 開催日は今日のレースを出す
