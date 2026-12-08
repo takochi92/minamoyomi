@@ -1,9 +1,16 @@
-# Supabase の関数 premium（プレミアムの会員確認・決済）を本番に入れる。手動でだけ動く
+# Supabase の関数 premium（プレミアムの会員確認・決済）を本番に入れる
+#  - main で supabase/functions/premium が変わったら自動で入れる。手動でも動かせる
+#    （関数の検証は夜間のスナップショットと同じ形を前提にしている。入れ忘れると夜間の反映が HTTP 400 で止まる）
 #  - Secrets の SUPABASE_ACCESS_TOKEN が必要（Supabase の Account → Access Tokens で作る）
 #  - 決済のキーや受付フラグは Supabase 側の Secrets に置く。ここでは扱わない
 name: supabase-deploy
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/premium/**"
+      - ".github/workflows/supabase-deploy.yml"
   workflow_dispatch:
 
 permissions:
