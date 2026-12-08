@@ -14,6 +14,37 @@ def calendar(date='20261102', title='次回大会'):
         for j in range(1, 25)) + '</table>'
 
 
+def test_calendar_accepts_zero_padded_month_but_still_checks_it():
+    # 2026/11 以降の公式ページは月の値を "01" のように2桁で持つ
+    january = calendar('20270105').replace('value="2026" selected>2026', 'value="2027" selected>2027') \
+        .replace('value="11" selected>11', 'value="01" selected>1')
+    events = nm.parse_calendar(january, '20261208', '202701')
+    assert len(events) == 24 and events['05']['from'] == '20270105'
+    with pytest.raises(ValueError, match='month mismatch'):
+        nm.parse_calendar(january, '20261208', '202702')
+    with pytest.raises(ValueError, match='month mismatch'):
+        nm.parse_calendar(january, '20261208', '202601')
+    with pytest.raises(ValueError, match='month mismatch'):
+        nm.parse_calendar(january.replace('value="01" selected', 'value="" selected'), '20261208', '202701')
+
+
+def test_requests_send_accept_language_like_the_race_fetcher(monkeypatch):
+    # 公式は Accept-Language の無いリクエストに 403 を返す（2026/11/18 から）
+    sent = {}
+
+    class Response:
+        text = '<html></html>'
+        def raise_for_status(self): pass
+
+    def fake_get(url, headers, timeout):
+        sent.update(headers)
+        return Response()
+
+    monkeypatch.setattr(nm.requests, 'get', fake_get)
+    nm.get(nm.BASE + 'monthlyschedule?ym=202612')
+    assert sent['Accept-Language'] == 'ja' and sent['User-Agent'] == nm.UA
+
+
 def entrant_html(date='2026/11/02-2026/11/07'):
     return ('<div class="heading2"><img src="/static_extra/pc/images/text_place2_02.png">'
             '<h2 class="heading2_titleName">次回大会</h2></div>'

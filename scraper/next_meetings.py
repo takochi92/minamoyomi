@@ -24,8 +24,10 @@ def parse_calendar(html, today, ym=None):
         selected = []
         for field in ('TTRMP010A_4', 'TTRMP010A_5'):
             option = soup.select_one(f'select[name="{field}"] option[selected]')
-            selected.append(option.get('value', '') if option else '')
-        if selected != [ym[:4], str(int(ym[4:]))]:
+            value = option.get('value', '') if option else ''
+            # The month value is "1" or "01" depending on the page version; compare as numbers.
+            selected.append(int(value) if value.isdigit() else None)
+        if selected != [int(ym[:4]), int(ym[4:])]:
             raise ValueError('Calendar month mismatch')
     venues, events = set(), {}
     for tr in soup.select('tr'):
@@ -90,7 +92,9 @@ def parse_entrants(html, event):
 
 
 def get(url):
-    response = requests.get(url, headers={'User-Agent': UA}, timeout=(10, 35))
+    # Same headers as scraper.fetch.Fetcher. Since 2026-11-18 the official site answers 403
+    # to requests without Accept-Language.
+    response = requests.get(url, headers={'User-Agent': UA, 'Accept-Language': 'ja'}, timeout=(10, 35))
     response.raise_for_status()
     response.encoding = 'utf-8'
     return response.text
@@ -117,7 +121,9 @@ def refresh(today=None, fetch=get, path=PATH):
                 if jcd not in candidates or event['from'] < candidates[jcd]['from']:
                     candidates[jcd] = event
         except Exception as exc:
-            errors.append(f'calendar {ym}: {type(exc).__name__}')
+            status = getattr(getattr(exc, 'response', None), 'status_code', None)
+            errors.append(f'calendar {ym}: {type(exc).__name__}' + (f' {status}' if status else ''))
+            print(f'calendar {ym}: {type(exc).__name__}: {exc}', flush=True)
     if not calendars:
         raise RuntimeError('No official calendar available; previous data retained')
     candidates = {j: ev for j, ev in candidates.items()
