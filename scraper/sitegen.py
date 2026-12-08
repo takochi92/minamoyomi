@@ -2884,7 +2884,7 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
         from .database_sources import BASE, read_json
         from .season_watch import calendars
         from .fl_leave import published_records
-        from .player_info import hub, build_f_report, f_page, prize_page, programme_snapshots
+        from .player_info import hub, build_f_report, f_page, prize_page, prize_final, programme_snapshots
         today=self.now.strftime('%Y%m%d')
         prizes=read_json(BASE/'prizes/latest.json',{}) or {}
         women=read_json(BASE/'prizes/women.json',{}) or {}
@@ -2892,7 +2892,8 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
         races=(race for rows in getattr(self,'day_races',{}).values() for race in rows)
         fdata=build_f_report(report,programme_snapshots(races,today),published_records(today),today,self.racers)
         for path,title,body in (
-            ('players.html','選手情報',lambda p:hub(p,prizes)),
+            ('players.html','選手情報',lambda p:hub(p,prizes,prize_final(prizes,calendars(),today),
+                                                 women,prize_final(women,calendars(),today,True))),
             ('players-f.html','F・休みの確認',lambda p:f_page(p,fdata)),
             ('players-prizes.html','賞金ランキング・グランプリ',lambda p:prize_page(p,prizes,today,calendars())),
             ('players-prizes-women.html','女子賞金・クイーンズクライマックス',lambda p:prize_page(p,women,today,calendars(),women=True))):

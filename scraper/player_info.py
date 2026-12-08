@@ -104,14 +104,41 @@ def build_f_report(report, snapshots, leaves, today, racers):
             'new_start':report.get('new_start',''),'preparing':report.get('f_preparing',True),'rows':rows}
 
 
-def hub(page, prizes):
-    stamp=f'公式掲載 {date(prizes.get("through"))}まで' if prizes else '公式データを確認中'
+CLOSING_EVENT={False:'チャレンジカップ',True:'レディースチャレンジカップ'}
+
+
+def prize_final(report, events, today, women=False):
+    """公式の集計期間が終わった最終データか。
+
+    公式の掲載期間の終わりが、選出を締め切る大会（公式日程のチャレンジカップ／レディースチャレンジカップ）の
+    最終日と同じで、その日が過ぎていること。加えて、直近3日以内に公式ページを確認できていること
+    （確認のたびに checked_at が新しくなる。公式が変わっていない＝最新、を確かめ続けている間だけ）。"""
+    through=(report or {}).get('through','')
+    close=next((x['through'] for doc in events or [] for x in doc.get('events',[])
+                if x.get('title')==CLOSING_EVENT[women] and x.get('through','')[:4]==str(report.get('year',''))),None) if report else None
+    if not close or through!=close or today<=close:
+        return False
+    try:
+        checked=datetime.fromisoformat(report.get('checked_at','')).strftime('%Y%m%d')
+    except ValueError:
+        return False
+    return (datetime.strptime(today,'%Y%m%d')-datetime.strptime(checked,'%Y%m%d')).days<=3
+
+
+def closed_label(report):
+    t=report['through']
+    return f'{report.get("year",t[:4])}年の獲得賞金は{int(t[4:6])}/{int(t[6:])}分で集計終了'
+
+
+def hub(page, prizes, final=False, women=None, women_final=False):
+    stamp=(closed_label(prizes) if final else f'公式掲載 {date(prizes.get("through"))}まで') if prizes else '公式データを確認中'
+    women_stamp=closed_label(women) if women and women_final else '女子の賞金争いを見る'
     return f'''<h1>選手情報</h1><p class="sub">F・休み、期末勝率、年末の賞金争いをまとめて確認。</p>
 <div class="pi-hub">
 <a href="{page.u('players-f.html')}"><h2>F・休みの確認</h2><p>出走表のF本数・F2以上、公式記載の未消化休み、期またぎFの確認。</p><span>選手名・登録番号で検索 →</span></a>
 <a href="{page.u('database/season.html')}"><h2>期末勝率・A1/A2ボーダー</h2><p>現在の参考勝率、あと何走で何点・何着が必要かを確認。</p><span>期末の条件を見る →</span></a>
 <a href="{page.u('players-prizes.html')}"><h2>賞金・グランプリ</h2><p>総合ランキングと18位ライン。</p><span>{e(stamp)} →</span></a>
-<a href="{page.u('players-prizes-women.html')}"><h2>女子賞金・クイーンズクライマックス</h2><p>女子ランキングと12位ライン。</p><span>女子の賞金争いを見る →</span></a>
+<a href="{page.u('players-prizes-women.html')}"><h2>女子賞金・クイーンズクライマックス</h2><p>女子ランキングと12位ライン。</p><span>{e(women_stamp)} →</span></a>
 </div><p class="sub"><a href="{page.u('racer/index.html')}">通常の選手・モーター検索 →</a></p>'''
 
 
@@ -157,7 +184,13 @@ def prize_page(page, report, today, events, women=False):
     venue={'24':'大村','12':'住之江'}.get((event or {}).get('jcd'),'')
     schedule=(f'<p class="sub">{date(event["from"])}〜{date(event["through"])} ／ {venue}</p>' if event else '')
     age=(datetime.strptime(today,'%Y%m%d')-datetime.strptime(report['through'],'%Y%m%d')).days
-    warning='<p class="pi-note">公式掲載日から7日以上経過しています。最新の選出発表も確認してください。</p>' if age>7 else ''
+    final=prize_final(report,events,today,women)
+    # 集計が終わった最終データは古さの警告ではなく、集計終了の事実を出す
+    warning='' if final or age<=7 else '<p class="pi-note">公式掲載日から7日以上経過しています。最新の選出発表も確認してください。</p>'
+    period=(f'{e(closed_label(report))}（{CLOSING_EVENT[women]}最終日まで・{date(report["from"])}〜{date(report["through"])}の公式掲載分）。' if final else
+            f'{report["year"]}年 ／ {date(report["from"])}〜{date(report["through"])}の公式掲載分。日次で確認します。')
+    now_label='最終集計' if final else '現在順位'
+    line_label=f'集計終了時の{cutoff}位ライン' if final else f'現在の{cutoff}位ライン'
     source=(f'<a href="{e(report["source"],quote=True)}" target="_blank" rel="noopener">公式賞金ランキング ↗</a>' if official_url(report.get('source')) else '出典確認中')
     selection=(f'<details class="more pi-selection"><summary>{event_name}の出場条件</summary>'
                f'<p>本戦はチャレンジカップ・レディースチャレンジカップ終了時点の女子賞金上位12人です。重賞優勝による優先枠ではありません。併設のシリーズ戦は別にあります。</p>' if women else
@@ -166,15 +199,15 @@ def prize_page(page, report, today, events, women=False):
                 '<p><a href="https://www.boatrace.jp/owpc/pc/data/record/list?category=3000" target="_blank" rel="noopener">公式クイーンズ基準</a> ／ '
                 f'<a href="{GP_GUIDE}" target="_blank" rel="noopener">公式グランプリ基準</a> ／ '
                 '<a href="https://www.boatrace.jp/owpc/pc/extra/enjoy/guide/jiten/30/y_143.html" target="_blank" rel="noopener">公式クラシック基準</a></p></details>')
-    podium=('<section class="pi-leaders"><div class="pi-leaders-heading"><h2>賞金ランキング TOP 3</h2><span>現在順位</span></div><div class="pi-podium">'
+    podium=('<section class="pi-leaders"><div class="pi-leaders-heading"><h2>賞金ランキング TOP 3</h2><span>'+now_label+'</span></div><div class="pi-podium">'
             +''.join(f'<a class="pi-medal pi-medal-{r["rank"]}" href="{page.u("racer/"+r["toban"]+".html")}" aria-label="賞金{r["rank"]}位 {e(r["name"])} {r["amount"]:,}円">'
                      f'<span class="pi-rank-metal pi-metal-{r["rank"]}" aria-hidden="true"><span>{r["rank"]}</span></span>'
                      f'<small class="pi-leader-label">{("GOLD","SILVER","BRONZE")[r["rank"]-1]} <span>／ {r["rank"]}位</span></small>'
                      f'<strong>{e(r["name"])}</strong><b class="num">{r["amount"]:,}<small>円</small></b></a>' for r in rows if r['rank']<=3)
             +'</div></section>')
     border=by_rank.get(cutoff);next_player=by_rank.get(cutoff+1)
-    border_card=(f'<section class="pi-border-summary"><span>{event_name}・現在の{cutoff}位ライン</span><strong>{border["amount"]:,}円</strong><p>{e(border["name"])} ／ {cutoff+1}位との差 {border["amount"]-next_player["amount"]:,}円</p><small>賞金順の参考ライン・出場確定ではありません</small>{schedule}</section>' if border and next_player else '')
-    return intro+f'''<p class="sub">{report['year']}年 ／ {date(report['from'])}〜{date(report['through'])}の公式掲載分。日次で確認します。</p>{warning}
+    border_card=(f'<section class="pi-border-summary"><span>{event_name}・{line_label}</span><strong>{border["amount"]:,}円</strong><p>{e(border["name"])} ／ {cutoff+1}位との差 {border["amount"]-next_player["amount"]:,}円</p><small>賞金順の参考ライン・出場確定ではありません</small>{schedule}</section>' if border and next_player else '')
+    return intro+f'''<p class="sub">{period}</p>{warning}
 {podium}{border_card}<p class="pi-line-legend">賞金順で現在ライン内か、ラインまでいくらかを表示します。</p>{selection}
 <div class="pi-controls"><input id="pi-q" type="search" placeholder="選手名・登録番号" aria-label="賞金ランキングの選手を検索"><select id="pi-filter" aria-label="賞金順位の絞り込み"><option value="all">掲載順位すべて</option><option value="border">{cutoff}位前後（{cutoff-5}〜{cutoff+6}位）</option><option value="top18">上位{cutoff}位</option>{'' if women else '<option value="top6">上位6位</option>'}</select></div>
 <details class="more"><summary>集計・出典</summary><p>差額は同じ掲載時点の{cutoff}位との比較です。最終ボーダーの予測額ではありません。掲載順位だけで出場確定とは判断しません。出場資格・欠場を含む正式発表を優先します。</p><p class="sub">{source}</p></details>
