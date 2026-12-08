@@ -126,3 +126,11 @@ def test_new_period_values_are_not_overwritten_by_prediction_roster(monkeypatch)
     page=s.files['racer/4001.html']
     assert '最新名簿' in page and '7.00' in page and '2027-1' in page
     assert s.racers['4001']['class']=='A1'
+
+
+def test_official_download_session_sends_accept_language():
+    # 2026/11/18 から、公式は Accept-Language の無いリクエストに 403 を返す（賞金・期末ボーダー・F休みも同じ session）
+    from scraper.database_sources import session
+    s = session()
+    assert s.headers['Accept-Language'] == 'ja'
+    assert 'TeilogData' in s.headers['User-Agent']

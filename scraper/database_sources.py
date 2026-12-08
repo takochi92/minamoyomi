@@ -52,6 +52,8 @@ def write_json(path, value, compression=9):
 def session():
     s=requests.Session();s.trust_env=False
     s.headers['User-Agent']='Mozilla/5.0 (compatible; TeilogData/1.0; official-download archive)'
+    # Since 2026-11-18 boatrace.jp answers 403 to requests without Accept-Language (as in scraper.fetch).
+    s.headers['Accept-Language']='ja'
     return s
 
 

@@ -47,6 +47,35 @@ def test_prize_page_compares_same_snapshot_and_does_not_declare_qualification():
     assert '出場確定とは判断しません' in text and '2026/10/26' in text
 
 
+def test_final_tally_replaces_the_age_warning_only_while_the_official_page_is_still_checked():
+    # 公式の集計期間がチャレンジカップ最終日で終わった最終データ：古さの警告ではなく「集計終了」を出す
+    from scraper.player_info import prize_final, hub
+    data=parse_omura(ranking_html(),2026)
+    data.update(source='https://omurakyotei.jp/special/2026grandprix/prize_ranking/',through='20261129',checked_at='2026-12-08T06:50:00+09:00')
+    events=[{'events':[{'title':'チャレンジカップ','from':'20261124','through':'20261129','jcd':'08'},
+                       {'title':'レディースチャレンジカップ','from':'20261124','through':'20261129','jcd':'08'}]}]
+    assert prize_final(data,events,'20261208')
+    text=prize_page(Page('players-prizes.html'),data,'20261208',events)
+    assert '2026年の獲得賞金は11/29分で集計終了' in text and '7日以上経過' not in text
+    assert '最終集計' in text and '集計終了時の18位ライン' in text and '現在順位' not in text
+    assert '2026年の獲得賞金は11/29分で集計終了 →' in hub(Page('players.html'),data,True)
+    # 集計が続いている（期間がチャレンジカップより前で止まっている）なら従来の警告のまま
+    running={**data,'through':'20261120'}
+    assert not prize_final(running,events,'20261208')
+    text=prize_page(Page('players-prizes.html'),running,'20261208',events)
+    assert '7日以上経過' in text and '集計終了' not in text and '現在順位' in text
+    assert '公式掲載 2026/11/20まで →' in hub(Page('players.html'),running,False)
+    # 公式ページを確認できなくなったら（確認が3日より前）、最終とは言わない
+    assert not prize_final({**data,'checked_at':'2026-12-01T06:50:00+09:00'},events,'20261208')
+    # 締切の当日はまだ最終とは言わない／公式日程に締切の大会が無い年も言わない
+    assert not prize_final(data,events,'20261129') and not prize_final(data,[],'20261208')
+    # 女子：レディースチャレンジカップより後まで公式が集計している間は最終ではない
+    women={**data,'through':'20261207'}
+    assert not prize_final(women,events,'20261208',True)
+    assert prize_final(data,events,'20261208',True)
+    assert '2026年の獲得賞金は11/29分で集計終了 →' in hub(Page('players.html'),running,False,data,True)
+
+
 def test_f_snapshots_never_treat_missing_or_previous_period_f_as_zero():
     rows=[{'date':'20261027','jcd':'04','rno':1,'racelist':{'boats':[
         {'toban':'4001','f':2,'f_known':True},{'toban':'4002','f':0,'f_known':False}]}}]
