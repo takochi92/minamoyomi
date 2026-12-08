@@ -105,7 +105,8 @@ def latest_urls(today=None):
 
 def main():
     s = requests.Session()
-    s.headers["User-Agent"] = UA
+    # 2026-11-17以降、公式は Accept-Language の無い取得に 403 を返す（scraper.fetch と同じ）
+    s.headers.update({"User-Agent": UA, "Accept-Language": "ja"})
     for url in latest_urls():
         r = s.get(url, timeout=30)
         if r.status_code == 200 and r.content[2:7] == b"-lh5-":
