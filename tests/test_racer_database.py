@@ -134,3 +134,26 @@ def test_official_download_session_sends_accept_language():
     s = session()
     assert s.headers['Accept-Language'] == 'ja'
     assert 'TeilogData' in s.headers['User-Agent']
+
+
+def test_results_and_fan_downloads_send_accept_language(monkeypatch):
+    # 公式は Accept-Language の無い取得に 403 を返す。history は失敗を skip で流すので、気づかず止まる
+    from scraper import fan, history
+    assert history.session().headers['Accept-Language'] == 'ja'
+    seen = []
+
+    class Resp:
+        status_code = 404
+        content = b''
+
+    class FakeSession:
+        def __init__(self):
+            self.headers = {}
+
+        def get(self, url, timeout):
+            seen.append(dict(self.headers))
+            return Resp()
+
+    monkeypatch.setattr(fan.requests, 'Session', FakeSession)
+    fan.main()
+    assert seen and all(h.get('Accept-Language') == 'ja' for h in seen)
