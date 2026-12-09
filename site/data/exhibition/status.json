@@ -1,13 +1,14 @@
 {
   "schema": 1,
-  "date": "20261122",
-  "checked_at": "2026-11-22T23:49:54+09:00",
+  "date": "20261209",
+  "checked_at": "2026-12-09T15:18:42+09:00",
   "venue": "04",
-  "source_registered_races": 12,
-  "source_state": "checked",
+  "source_registered_races": 0,
+  "source_state": "waiting",
   "automatic_video_analysis_enabled": false,
   "automatic_video_analysis_state": "not_implemented",
   "prediction_used": false,
-  "registry_changed": true,
+  "error": "not_available",
+  "registry_changed": false,
   "reviewed_races": 0
 }
