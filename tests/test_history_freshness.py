@@ -4,7 +4,6 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-import yaml
 
 from scraper import history
 
@@ -31,10 +30,12 @@ def test_check_fresh_fails_when_history_stops_growing(tmp_path, monkeypatch):
 
 
 def test_daily_history_run_catches_up_gaps_and_checks_freshness_last():
-    flow = yaml.safe_load((ROOT / '.github/workflows/history.yml').read_text(encoding='utf-8'))
-    steps = flow['jobs']['history']['steps']
-    fetch = next(s['run'] for s in steps if 'scraper.history --days' in s.get('run', ''))
+    # Read as text: CI does not install PyYAML.
+    text = (ROOT / '.github/workflows/history.yml').read_text(encoding='utf-8')
+    runs = [line.split('run:', 1)[1].strip() for line in text.splitlines()
+            if line.strip().startswith(('run:', '- run:'))]
+    fetch = next(r for r in runs if 'scraper.history --days' in r)
     # A 3-day window never refills a longer outage; saved days are skipped, so 35 is cheap.
     assert "|| '35'" in fetch
-    assert 'scraper.history --check-fresh' in steps[-1]['run']
-    assert any('git commit' in s.get('run', '') for s in steps[:-1])
+    assert 'scraper.history --check-fresh' in runs[-1]
+    assert text.index('git commit') < text.index('scraper.history --check-fresh')
