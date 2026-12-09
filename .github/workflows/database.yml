@@ -3,6 +3,9 @@ name: update-player-database
 on:
   schedule:
     - cron: '45 21 * * *' # JST 6:45, after the history collection
+    # JST 13:45 fallback. GitHub sometimes skips a scheduled slot (12/09 6:45 never ran).
+    # The job is idempotent: it refetches the last 3 days and only fills missing archive days.
+    - cron: '45 4 * * *'
   workflow_dispatch:
     inputs:
       start:

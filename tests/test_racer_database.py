@@ -157,3 +157,22 @@ def test_results_and_fan_downloads_send_accept_language(monkeypatch):
     monkeypatch.setattr(fan.requests, 'Session', FakeSession)
     fan.main()
     assert seen and all(h.get('Accept-Language') == 'ja' for h in seen)
+
+
+def test_every_official_downloader_sends_accept_language():
+    # 2026-11-18以降、公式（boatrace.jp・mbrace）は Accept-Language の無い取得に 403 を返す。
+    # database.yml はこれで 11/18〜12/08 毎日止まり、全選手の全出走結果が 11/16 分で止まった
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / 'scraper'
+    missing = [p.name for p in sorted(root.glob('*.py'))
+               if ('requests.Session(' in (s := p.read_text(encoding='utf-8')) or 'requests.get(' in s)
+               and 'Accept-Language' not in s]
+    assert missing == []
+
+
+def test_player_database_has_a_fallback_daily_run():
+    from pathlib import Path
+    flow = (Path(__file__).resolve().parents[1] / '.github/workflows/database.yml').read_text(encoding='utf-8')
+    crons = [l.split("'")[1] for l in flow.splitlines() if l.strip().startswith('- cron:')]
+    assert len(crons) >= 2 and len(set(crons)) == len(crons)
+    assert 'cancel-in-progress: false' in flow and 'group: player-database' in flow
