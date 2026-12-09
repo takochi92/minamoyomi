@@ -88,10 +88,16 @@ def _get(s, kind, date):
     return unlzh(r.content).decode("cp932", errors="replace")
 
 
+def session() -> requests.Session:
+    s = requests.Session()
+    # 2026-11-17以降、公式は Accept-Language の無い取得に 403 を返す（scraper.fetch と同じ）
+    s.headers.update({"User-Agent": UA, "Accept-Language": "ja"})
+    return s
+
+
 def download(days: int, today: datetime | None = None):
     today = today or datetime.now(JST)
-    s = requests.Session()
-    s.headers["User-Agent"] = UA
+    s = session()
     months = {}
     for d in range(days, 0, -1):
         date = (today - timedelta(days=d)).strftime("%Y%m%d")
