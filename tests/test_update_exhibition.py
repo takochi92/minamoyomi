@@ -79,3 +79,18 @@ def test_setting_download_is_bounded_and_does_not_call_media_api():
         return Response()
     assert fetch_setting('20261026',opener)['races']
     assert calls==['https://front.player.boatrace-cdn.jp/setting/vod/20261026/04heiwajima/exhibition/setting.json']
+
+
+def _http(code, body):
+    import io
+    return HTTPError('https://example', code, 'x', None, io.BytesIO(body))
+
+
+def test_s3_access_denied_on_a_non_race_day_is_waiting_not_failure(tmp_path):
+    # 2026-11-23..12-25 Heiwajima has no meeting; the CDN answers 403 AccessDenied (S3 missing key).
+    denied=b'<?xml version="1.0" encoding="UTF-8"?>\n<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>'
+    def missing(day):raise _http(403, denied)
+    result=run('20261209',tmp_path/'r.json',tmp_path/'s.json',fetcher=missing)
+    assert result['source_state']=='waiting' and result['error']=='not_available'
+    def blocked(day):raise _http(403, b'<html>Request blocked</html>')
+    assert run('20261209',tmp_path/'r.json',tmp_path/'s.json',fetcher=blocked)['source_state']=='fetch_error'

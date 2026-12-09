@@ -114,7 +114,9 @@ def main():
             PATH.write_text(json.dumps({"source": url.rsplit("/", 1)[-1], "racers": data}, ensure_ascii=False), encoding="utf-8")
             print("racers", len(data), url)
             return
-    print("fan file not found")
+    # Exit non-zero: from 2026-11-18 every candidate was a 403 and the monthly job
+    # stayed green while racers.json kept the old period (fan2604) until 12/09.
+    raise SystemExit("fan file not found (all candidates failed)")
 
 
 if __name__ == "__main__":

@@ -201,11 +201,40 @@ def load_exstats(full: bool = False) -> dict:
     return j if full else j.get("r", {})
 
 
+def latest_date() -> str:
+    """Newest race day in the saved monthly history ('' if none)."""
+    for p in sorted(HIST.glob("*.jsonl.gz"), reverse=True):
+        with gzip.open(p, "rt", encoding="utf-8") as f:
+            days = [json.loads(line)[0] for line in f]
+        if days:
+            return max(days)
+    return ""
+
+
+def check_fresh(max_age_days: int, today: datetime | None = None) -> str:
+    """Fail loudly when the history stopped growing.
+
+    download() skips days it cannot fetch (so one bad day does not stop the job). In
+    2026-11 that hid a 403 for three weeks while the workflow stayed green.
+    """
+    today = today or datetime.now(JST)
+    latest = latest_date()
+    oldest_ok = (today - timedelta(days=max_age_days)).strftime("%Y%m%d")
+    if latest < oldest_ok:
+        raise SystemExit(f"history is stale: latest race day {latest or 'none'}, expected {oldest_ok} or later")
+    return latest
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=3)
     ap.add_argument("--stats-only", action="store_true")
+    ap.add_argument("--check-fresh", type=int, metavar="DAYS",
+                    help="only check that the newest saved race day is at most DAYS old")
     a = ap.parse_args(argv)
+    if a.check_fresh is not None:
+        print("history latest race day", check_fresh(a.check_fresh))
+        return
     if not a.stats_only:
         download(a.days)
     build_stats()
