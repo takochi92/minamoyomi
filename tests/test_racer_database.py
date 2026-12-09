@@ -1,3 +1,4 @@
+import pytest
 from datetime import datetime
 from scraper import history, racer_database as rd, sitegen
 
@@ -155,7 +156,9 @@ def test_results_and_fan_downloads_send_accept_language(monkeypatch):
             return Resp()
 
     monkeypatch.setattr(fan.requests, 'Session', FakeSession)
-    fan.main()
+    # No candidate downloaded: the monthly job must fail instead of keeping the old period silently.
+    with pytest.raises(SystemExit, match='fan file not found'):
+        fan.main()
     assert seen and all(h.get('Accept-Language') == 'ja' for h in seen)
 
 

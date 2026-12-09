@@ -64,6 +64,20 @@ def fetch_setting(day, opener=urlopen):
     return json.loads(data)
 
 
+def missing_object(error):
+    """The CDN is S3 behind CloudFront: a date with no registration (no race at
+    Heiwajima that day) answers 403 with an S3 AccessDenied XML body, not 404."""
+    if error.code==404:
+        return True
+    if error.code!=403:
+        return False
+    try:
+        body=error.read(2048) or b''
+    except Exception:
+        return False
+    return b'<Code>AccessDenied</Code>' in body
+
+
 def merge_records(previous, fresh, day):
     """Keep reviewed evidence immutable and never carry it into another race/day."""
     existing = {(r.get('date'),r.get('jcd'),r.get('rno')):r for r in previous.get('records',[]) if isinstance(r,dict)}
@@ -110,8 +124,9 @@ def run(day, registry, status, *, fetcher=fetch_setting, now=None):
         health.update(source_state='checked',source_registered_races=len(fresh))
         changed=write_json(registry,merge_records(previous,fresh,day))
     except HTTPError as error:
-        health['source_state']='waiting' if error.code==404 else 'fetch_error'
-        health['error']='not_available' if error.code==404 else 'http_'+str(error.code)
+        missing=missing_object(error)
+        health['source_state']='waiting' if missing else 'fetch_error'
+        health['error']='not_available' if missing else 'http_'+str(error.code)
     except (URLError,TimeoutError,OSError,ValueError,KeyError,TypeError):
         # Response bodies, headers, signed URLs and credentials never go to logs.
         health.update(source_state='fetch_error',error='source_unavailable_or_invalid')
