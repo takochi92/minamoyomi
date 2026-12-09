@@ -26,8 +26,8 @@
   "simulation": true,
   "period": {
     "first_date": "20261130",
-    "last_date": "20261208",
-    "days": 9,
+    "last_date": "20261209",
+    "days": 10,
     "target_days": 14,
     "status": "収集中"
   },
@@ -896,7 +896,7 @@
     }
   },
   "excluded_reason_counts": {
-    "no_scenario": 434,
+    "no_scenario": 437,
     "unsettled_result": 1
   },
   "limits": [
