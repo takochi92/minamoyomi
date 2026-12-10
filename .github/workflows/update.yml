@@ -74,6 +74,7 @@ on:
       - 'site/install_body.html'
       - 'site/pwa.js'
       - 'site/freshness.js'
+      - 'site/dwell.js'
       - 'site/sw.js'
       - 'site/manifest.webmanifest'
       - 'site/offline.html'

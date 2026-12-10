@@ -104,6 +104,9 @@ def test_pages_and_links(tmp_path):
     top = files['index.html']
     assert '<h2>本日の開催</h2>' in top and '<span>🌄 モーニング</span><span>🌆 ナイター</span><span>🌃 ミッドナイト</span>' in top
     assert 'class="vpills"' in top and 'vp-wide" href="/racer/"' in top
+    # 直帰・滞在ビーコンはトップだけ（defer で表示を遅くしない）
+    assert re.search(r'<script src="/?dwell\.js\?v=[^"]+" defer></script>', top)
+    assert all('dwell.js' not in files[p] for p in ('race/20260925/kiryu-12.html', 'venue/kiryu.html', 'stats.html', 'mynote.html'))
     stats=files['stats.html']; logic=files['logic.html']
     assert 'id="logic-details" class="evidence-fold"' in stats
     assert '<summary>締切前に固定した研究券の成績</summary>' in stats
