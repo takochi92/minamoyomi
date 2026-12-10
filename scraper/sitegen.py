@@ -224,6 +224,7 @@ class Page:
 <script src="{self.asset('race-notifications.js')}" defer></script>
 <script src="{self.asset('pwa.js')}" defer></script>
 <script src="{self.asset('freshness.js')}" defer></script>
+{f'<script src="{self.asset("dwell.js")}" defer></script>' if self.path == 'index.html' else ''}
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
 </head><body{' class="guide"' if self.path in ('premium.html', 'mynote.html') else ''}>
 <header class="top"><div class="wrap">
