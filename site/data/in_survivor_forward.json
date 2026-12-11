@@ -9132,15 +9132,15 @@
   },
   "excluded_reason_counts": {
     "missing_fixed_decision": 2163,
-    "missing_or_invalid_timestamps": 2297,
     "missing_exhibition_model_decision": 2163,
     "unverified_inputs": 2163,
-    "entry_mismatch": 2426,
     "no_research_tickets": 10941,
     "no_tickets": 2163,
+    "missing_or_invalid_timestamps": 2297,
+    "entry_mismatch": 2426,
     "missing_or_changed_protocol": 2426,
-    "fixed_tickets_mismatch": 2426,
     "fingerprint_mismatch": 2426,
+    "fixed_tickets_mismatch": 2426,
     "incomplete_odds": 221
   },
   "limits": [
