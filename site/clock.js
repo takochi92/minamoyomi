@@ -13,7 +13,7 @@
       var list = (el.getAttribute("data-next") || "").split(",").filter(Boolean).map(function (x) { var p = x.split("@"); return { r: p[0], hm: p[1] }; });
       var nx = list.filter(function (x) { var d = at(date, x.hm); return d && d > n; })[0];
       if (!nx) {
-        el.textContent = "本日終了";
+        el.textContent = el.getAttribute("data-end") || "本日終了";
         el.removeAttribute("data-dl");
         var a = el.closest(".vt"); if (a) a.classList.add("done");
         return;
@@ -33,7 +33,8 @@
     });
     var shown = 0;
     document.querySelectorAll("[data-soon]").forEach(function (el) {
-      var hide = el.classList.contains("closed") || shown >= 4;
+      var box = el.closest("[data-soon-max]"), max = box ? +box.getAttribute("data-soon-max") : 4;
+      var hide = el.classList.contains("closed") || shown >= max;
       el.hidden = hide;
       if (!hide) shown++;
     });

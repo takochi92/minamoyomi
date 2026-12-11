@@ -226,16 +226,16 @@ class Page:
 <script src="{self.asset('freshness.js')}" defer></script>
 {f'<script src="{self.asset("dwell.js")}" defer></script>' if self.path == 'index.html' else ''}
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
-</head><body{' class="guide"' if self.path in ('premium.html', 'mynote.html') else ''}>
+</head><body{' class="guide"' if self.path in ('premium.html', 'mynote.html') else ' class="home"' if self.path == 'index.html' else ''}>
 <header class="top"><div class="wrap">
   <a class="brand" href="{self.u('index.html')}"><img src="{self.u('img/boat-v2.webp')}" width="58" height="34" alt=""><span>{SITE_NAME}</span></a>
   {f'<span class="tagline">{e(TAGLINE)}</span>' if TAGLINE else ''}
   <nav class="nav">{navh}<a class="nav-login" href="{self.u('mynote.html')}#note-account"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5"/></svg><span class="l" data-login-link>ログイン</span><span class="s" data-login-link>ログイン</span></a></nav>
 </div></header>
 <main class="wrap">
-<p class="crumbs">{bc}</p>
+{'' if self.path == 'index.html' else f'<p class="crumbs">{bc}</p>'}
 {body}
-{f'<p class="sub"><a href="{self.u("install.html")}">ホーム画面に追加 →</a></p>' if self.path in ('index.html', 'mynote.html') else ''}
+{f'<p class="sub"><a href="{self.u("install.html")}">ホーム画面に追加 →</a></p>' if self.path == 'mynote.html' else ''}
 </main>
 <footer><div class="wrap">
   <p>掲載している買い目・データは過去の公式データと直前情報にもとづく参考情報で、的中や利益を保証するものではありません。舟券の購入はご自身の判断と責任でお願いします。</p>
@@ -1335,31 +1335,33 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         return bool(r.get("result")) and r["deadline"] <= self.now.strftime("%H:%M")
 
     def venue_tile(self, page, jcd, v):
+        """トップの24場グリッドの1マス。開催中＝点・場名・○日目・次の締切。休み＝グレーで次回の開始日。格はG1以上だけ"""
         name = VENUES[jcd]["name"]
         href = page.u(f"venue/{SLUG[jcd]}.html")
         if not v:
             from .next_meetings import upcoming, short_date
             event = upcoming(getattr(self, 'next_meetings', {}), jcd, self.idx.get('date') or self.now.strftime('%Y%m%d'))
-            label = f'次回 {short_date(event["from"])}〜' if event else '日程確認中'
-            detail = '出場予定' if event and event.get('entrants') else '選手発表待ち' if event else '&nbsp;'
-            return f'<a class="vt off upcoming" href="{href}#next-meeting"><b>{e(name)}</b><span>{label}</span><span class="st">{detail}</span><span class="bd"></span></a>'
+            label = f'{short_date(event["from"])}〜' if event else '—'
+            return (f'<a class="vt off" href="{href}#next-meeting"><b>{e(name)}</b>'
+                    f'<span class="vt-d">次回</span><span class="st">{label}</span></a>')
         import re as _re
         dd = v.get("day", "")
         m = _re.search(r"(\d)日目$", dd)
-        day = "初日" if dd.endswith("初日") else "最終日" if dd.endswith("最終日") else (f"{m.group(1)}日目" if m else "")
+        last = dd.endswith("最終日")
+        day = "初日" if dd.endswith("初日") else "最終日" if last else (f"{m.group(1)}日目" if m else "")
+        end = "開催終了" if last else "本日終了"
         if v.get("cancelled"):
             st = "中止"
         else:
             hm = self.now.strftime("%H:%M")
             nxt = next((r for r in v["races"] if r["deadline"] > hm and not r.get("result")), None)
             rest = ",".join(f'{r["rno"]}@{r["deadline"]}' for r in v["races"] if r["deadline"] > hm and not r.get("result"))
-            st = (f'<span data-dl="{self.idx.get("date")} {nxt["deadline"]}" data-next="{rest}">{nxt["rno"]}R <span class="num">{nxt["deadline"]}</span></span>'
-                  if nxt else "本日終了")
-        # 時間帯は絵文字1つにして、「一般」などと同じ行に収める（長押し・読み上げで名前が分かるよう title と aria-label）
-        tz = {"モーニング": ("🌄", "モーニング"), "サマータイム": ("☀️", "サマータイム"), "ナイター": ("🌆", "ナイター"), "ミッドナイト": ("🌃", "ミッドナイト")}.get(v.get("timezone", ""))
+            st = (f'<span data-dl="{self.idx.get("date")} {nxt["deadline"]}" data-next="{rest}" data-end="{end}">{nxt["rno"]}R <span class="num">{nxt["deadline"]}</span></span>'
+                  if nxt else end)
         g = v.get("grade", "")
-        badges = (f'<i class="g g-{e(g)}">{e(g)}</i>' if g else "") + (f'<i class="tz" title="{tz[1]}" aria-label="{tz[1]}">{tz[0]}</i>' if tz else "")
-        return f'<a class="vt on{" done" if st == "本日終了" else ""}" href="{href}"><b>{e(name)}</b><span>{e(day)}</span><span class="st">{st}</span><span class="bd">{badges}</span></a>'
+        badge = f'<i class="g g-{e(g)}">{e(g)}</i>' if g in ("SG", "PG1", "G1") else ""
+        return (f'<a class="vt on{" done" if st in ("本日終了", "開催終了") else ""}" href="{href}"><b>{e(name)}</b>{badge}'
+                f'<span class="vt-d{" fin" if last else ""}">{e(day)}</span><span class="st">{st}</span></a>')
 
     def freshness_block(self, page, revision, key=''):
         return (f'<div hidden id="page-freshness" data-revision="{e(revision)}" '
@@ -1383,21 +1385,45 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         self.put('freshness.json', json.dumps({'date': date, 'updated_at': self.idx.get('updated_at', ''),
                                              'races': revisions}, separators=(',', ':')))
 
+    HOME_ROWS = 3
+
+    def home_more(self, rows, label):
+        """4件目以降は「ほか◯件」のピルで開く"""
+        head, rest = rows[:self.HOME_ROWS], rows[self.HOME_ROWS:]
+        more = (f'<details class="hl-more"><summary class="pill">ほか{len(rest)}{label}</summary>{"".join(rest)}</details>') if rest else ''
+        return "".join(head) + more
+
+    def home_buffs(self, page):
+        """トップ左列：金・銀バフ（締切前）。1件2行：レース・締切／艇・金銀"""
+        d = self.idx.get("date")
+        hm = self.now.strftime("%H:%M")
+        items = [x for x in self.buff_all_today() if not x[2].get("result") and x[0] > hm]
+        items.sort(key=lambda x: (x[5] != "gold", x[0]))
+        rows = [f'<a class="hl" data-dl="{d} {dl}" href="{self.race_link(page, d, v["jcd"], r["rno"])}"><span class="hl-1"><b>{e(v["name"])} {r["rno"]}R</b><span class="num">{dl}</span></span>'
+                f'<span class="hl-2">{bt(b["frame"])} {e(b["name"].split(" ")[0])}<i class="tier-tag tier-{tr}">{"金" if tr == "gold" else "銀"}</i></span></a>'
+                for dl, v, r, b, bf, tr in items]
+        body = self.home_more(rows, "件") if rows else '<p class="hl-none">まだなし</p>'
+        return f'<section class="home-col"><h2>金・銀バフ</h2><div class="hl-list">{body}</div></section>'
+
+    def home_targets(self, page):
+        """トップ右列：今日の狙い目レーサー（スコア順）。1件2行：レース・締切／艇・コース・スコア"""
+        d = self.idx.get("date")
+        items = self.target_items()
+        hm = self.now.strftime("%H:%M")
+        rows = [f'<a class="hl" data-dl="{d} {r["deadline"]}" href="{self.race_link(page, d, v["jcd"], r["rno"])}"><span class="hl-1"><b>{e(v["name"])} {r["rno"]}R</b><span class="num">{r["deadline"]}</span></span>'
+                f'<span class="hl-2">{bt(b["frame"])} {e(b["name"].split(" ")[0])}<span class="hl-c">{c}コース</span><b class="num hl-s">{sc:.2f}</b></span></a>'
+                for sc, v, r, b, c, op in items if not r.get("result") and r["deadline"] > hm][:self.HOME_ROWS]
+        pill = f' <a class="pill pill-s" href="{page.u("targets.html")}">{len(items)}人</a>' if items else ''
+        return f'<section class="home-col"><h2>狙い目レーサー{pill}</h2><div class="hl-list">{"".join(rows) or "<p class=hl-none>まだなし</p>"}</div></section>'
+
     def index_page(self):
         from .day_browser import date_picker
         page = Page("index.html")
         d = self.idx.get("date", self.now.strftime("%Y%m%d"))
-        conf, gachi, checked = [], 0, 0
         held = {v["jcd"]: v for v in self.idx.get("venues", [])}
         soon = []
         for v in self.idx.get("venues", []):
             for r in v["races"]:
-                rc = r.get("reco")
-                if rc:
-                    checked += 1
-                    gachi += rc["verdict"] == "購入非推奨"
-                    if rc["verdict"] == "自信あり":
-                        conf.append((v, r))
                 if not r.get("result") and r["deadline"] > self.now.strftime("%H:%M") and not v.get("cancelled"):
                     soon.append((r["deadline"], v, r))
         soon.sort(key=lambda x: x[0])
@@ -1405,8 +1431,8 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         tiles = "".join(self.venue_tile(page, jcd, held.get(jcd)) for jcd in sorted(VENUES))
         soonh = []
         for k, (_, v, r) in enumerate(soon[:8]):
-            soonh.append(f'<a data-dl="{d} {r["deadline"]}" data-soon="1"{" hidden" if k >= 4 else ""} href="{self.race_link(page, d, v["jcd"], r["rno"])}"><strong>{e(v["name"])} {r["rno"]}R</strong>'
-                         f'<span class="num">{r["deadline"]}<small>締切</small></span></a>')
+            soonh.append(f'<a class="sc" data-dl="{d} {r["deadline"]}" data-soon="1"{" hidden" if k >= 3 else ""} href="{self.race_link(page, d, v["jcd"], r["rno"])}">'
+                         f'<b>{e(v["name"])} {r["rno"]}R</b><span class="num">{r["deadline"]}</span></a>')
         soonh = "".join(soonh)
         hon_cards, hon_done = [], []
         for v in self.idx.get("venues", []):
@@ -1441,24 +1467,18 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                     ana_cards.append((0, r["deadline"], f'<a class="home-race-row" data-dl="{d} {r["deadline"]}" href="{href}"><span>{e(v["name"])} {r["rno"]}R</span><span class="sub num">{r["deadline"]}締切</span></a>'))
         ana_cards.sort(key=lambda x: (x[0], x[1]))
         anah = self.home_race_group('条件に合うレース', '検証中・高配当を示すものではありません', [c for _, _, c in ana_cards], ana_done)
-        targets = self.today_targets(page)
-        body = f"""<section class="insight-hero"><div><span class="eyebrow">BOAT RACE / DATA &amp; INSIGHT</span><h1>水面の変化を、<br>穴の根拠へ。</h1><p>機力、本人比展示、選手のコース成績。<br>買い目の理由を、ひとつの画面で。</p><div class="insight-links"><a class="pill-link" href="{page.u('motor.html')}">モーター相場を見る →</a><a class="pill-link" href="{page.u('targets.html')}">コース巧者を探す →</a></div></div><img src="{page.u('img/boat-v2.webp')}" width="960" height="640" alt="水面を走る白と青のボート" fetchpriority="high"></section>
-<section style="display:grid;gap:6px"><span class="eyebrow">{jdate(d)}のボートレース予想</span>
-<h2>今日のレースと予想の根拠</h2>
-{self.freshness_block(page, self.idx.get('updated_at', ''))}
-<details class="more"><summary>この予想について</summary><p>公式の出走表・展示・オッズからAIが着順を予想し、全レースに本線・押さえを出しています。その中から合成オッズ5倍以上に絞れて見込みも高いレースは「自信あり」、本命が売れすぎているレースは「購入非推奨」です。</p></details></section>
-{f'<section style="display:grid;gap:10px"><h2>まもなく締切</h2><div class="soon">{soonh}</div></section>' if soonh else ''}
+        pickup = self.arechu_top(page)
+        body = f"""<section class="home-head"><h1>水面の変化を、穴の根拠へ。</h1><span class="home-date">{jdate(d)}</span>{self.freshness_block(page, self.idx.get('updated_at', ''))}</section>
+{f'<section class="home-sec"><h2>まもなく締切</h2><div class="soon3" data-soon-max="3">{soonh}</div></section>' if soonh else ''}
+<section id="held-races" class="home-sec"><h2>本日の開催 <small>{len(held)}場</small></h2><div class="vtiles">{tiles}</div></section>
+<div class="home-pair">{self.home_buffs(page)}{self.home_targets(page)}</div>
+<nav class="home-entry" aria-label="ほかのページ"><a class="hbtn" href="{page.u('results.html')}">払戻金一覧</a><a class="hbtn" href="{page.u('motor.html')}">モーター相場</a><a class="hbtn" href="{page.u('targets.html')}">コース巧者</a><a class="hbtn" href="{page.u('racer/index.html')}">選手・モーター検索</a></nav>
 {self.grade_banner(page)}
-{self.buff_all_block(page)}
-{self.arechu_top(page)}
+{pickup if 'pu-row' in pickup else ''}
 {anah}
-<section id="held-races" style="display:grid;gap:10px"><div class="vhead"><h2>本日の開催</h2><p class="vsub"><span>{len(held)}場・タップでレース一覧</span><span>🌄 モーニング</span><span>🌆 ナイター</span><span>🌃 ミッドナイト</span></p></div><div class="vpills"><a class="pill-link pill-link-sm" href="{page.u('results.html')}">払戻金一覧 →</a><a class="pill-link pill-link-sm" href="{page.u('motor.html')}">モーター一覧 →</a><a class="pill-link pill-link-sm vp-wide" href="{page.u('racer/index.html')}">選手・モーター検索 →</a></div>{date_picker(page, d, d)}<div class="vtiles">{tiles}</div></section>
-{f'<p class="sub">判定済み {checked}レース：購入非推奨（ガチガチ） {gachi}・{"自信あり " + str(len(conf)) + "・" if conf else ""}残りは通常の推奨</p>' if checked else ''}
+<section class="home-sec home-past"><h2>過去の開催</h2>{date_picker(page, d, d)}</section>
 <div class="ad-slot" data-slot="home_mid"></div>
-{targets}
-<section class="panel" style="display:grid;gap:8px"><h2>はじめての方へ <a class="h2link" href="{page.u('guide/index.html')}">読みもの一覧 →</a></h2>
-<ul class="comments"><li><a href="{page.u('guide/kaikata.html')}">舟券の種類と買い方</a></li><li><a href="{page.u('guide/tenji.html')}">展示タイムの見方（展示1位は本当に勝つ？）</a></li>
-<li><a href="{page.u('guide/wind.html')}">風と波でどう変わる？</a></li><li><a href="{page.u('tools/composite.html')}">合成オッズの計算ツール</a></li></ul></section>"""
+<nav class="home-pills" aria-label="読みもの"><a class="pill" href="{page.u('guide/index.html')}">はじめての方へ</a><a class="pill" href="{page.u('tools/composite.html')}">合成オッズ計算</a><a class="pill" href="{page.u('about.html')}#yoso">予想の仕組み</a><a class="pill" href="{page.u('install.html')}">ホーム画面に追加</a></nav>"""
         self.put("index.html", page.render(f"今日のボートレース予想｜全場の推奨買い目・合成オッズ｜{SITE_NAME}",
                                            "ボートレース全場の今日の予想。公式データと展示・オッズから、合成オッズ5倍以上の推奨買い目、購入非推奨レース、選手のコース別成績を毎日自動更新。", body, script=f'<script src="{page.asset("day-browser.js")}" defer></script>'))
 
@@ -1699,7 +1719,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             rows += f'<a class="pu-more" href="{page.u("index.html")}#held-races">ほか{len(up) - self.PICKUP_MAX}件 →</a>'
         if not rows:
             rows = '<p class="pu-none">まだなし</p>'
-        return (f'<section class="pickup"><div class="pu-band"><b>PICK UP</b><small>本命が崩れる根拠のあるレース</small></div>'
+        return (f'<section class="pickup"><div class="pu-band"><b>PICK UP</b></div>'
                 f'<div class="pu-list">{rows}</div></section>')
 
     def today_targets(self, page):
@@ -1714,10 +1734,9 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             f'<td class="r num">{c}コース</td><td class="r num">{pct(op[1] / op[0])}<span class="sub">/{op[0]}走</span></td><td class="r num sub">{pct(op[2] / op[0])}</td>'
             f'<td class="r num best">{sc:.2f}</td><td>{"<span class=sub>買われすぎ注意</span>" if self.caution(b, c) else ""}</td></tr>'
             for sc, v, r, b, c, op in items[:5])
-        return (f'<section style="display:grid;gap:8px"><h2>今日の狙い目レーサー <small>今日のコースで、実力のわりに勝てている選手（スコア{OP_MARK}以上）</small></h2>'
+        return (f'<section style="display:grid;gap:8px"><h2>今日の狙い目レーサー</h2>'
                 f'<div class="panel tbl-wrap" style="padding:4px 8px"><table class="t-today"><thead><tr><th>レース</th><th>選手</th><th class="r">コース</th><th class="r">実際の1着率</th><th class="r">実力どおりなら</th><th class="r">スコア</th><th></th></tr></thead><tbody>{rows}</tbody></table></div>'
-                f'<p style="margin:0"><a href="{page.u("targets.html")}">ほかの狙い目レーサーも見る（{len(items)}人）→</a></p>'
-                f'<details class="more"><summary>くわしく</summary><p>展示前は枠番のコースで判定。「買われすぎ注意」は、過去の検証でそのコース・級別の巧者がオッズの見立てより勝てていなかった組み合わせです。</p></details></section>')
+                f'<p style="margin:0"><a href="{page.u("targets.html")}">ほかの狙い目レーサーも見る（{len(items)}人）→</a></p></section>')
 
     def targets_page(self):
         page = Page("targets.html")
@@ -2488,7 +2507,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         li = "".join(f'<a class="cfc bfc tier-{tr}" data-dl="{d} {dl}" href="{self.race_link(page, d, v["jcd"], r["rno"])}"><div class="row"><strong>{e(v["name"])} {r["rno"]}R</strong><span class="num">{dl}締切</span></div>'
                      f'<div class="row"><span>{bt(b["frame"])} {e(b["name"].split(" ")[0])} <span class="tier-tag">{"金バフ" if tr == "gold" else "銀バフ"}</span></span><span class="num">1着 {b["p_win"] * 100:.0f}%</span></div><div style="display:flex;flex-wrap:wrap;gap:4px">{self.buff_chips(bf)}</div></a>'
                      for dl, v, r, b, bf, tr in items)
-        return (f'<section style="display:grid;gap:10px"><h2>今日の金・銀バフ <small>金＝強みが4つ以上（全部のせ）・銀＝モーターに展示か得意コースが重なった艇（検証中）</small></h2>'
+        return (f'<section style="display:grid;gap:10px"><h2>今日の金・銀バフ</h2>'
                 f'<div class="strip">{li}</div></section>')
 
     def grade_banner(self, page):

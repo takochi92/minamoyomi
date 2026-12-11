@@ -1121,3 +1121,82 @@ body{background:var(--bg)}
 .vtiles .vt .bd{margin-top:auto;flex-wrap:nowrap;padding:0 4px 7px;min-height:24px;align-items:center}
 
 .premium-about{margin:0;font-size:13px}
+
+/* ===== 2026-12-11 トップ v4：淡い地60／深紺30／朱10。ティールは開催中の点・見出し・線。角2px、罫線と余白、箱・影なし ===== */
+body.home{--h-bg:#F2F5F6;--h-navy:#0F2539;--h-teal:#59D8C7;--h-teal-ink:#127A6E;--h-red:#D9442A;--h-gold:#C99A16;
+  --h-ink:#0F2539;--h-ink2:#5D6E7D;--h-line:#D6DEE3;background:var(--h-bg)}
+body.home .top{background:var(--h-navy)}
+body.home footer{background:var(--h-navy);border-top:0}
+body.home main{--bg:var(--h-bg);--surface:#fff;--surface2:#E7EDF0;--ink:var(--h-ink);--ink2:var(--h-ink2);--line:var(--h-line);--accent:var(--h-teal-ink);--accent-ink:#fff;
+  color:var(--h-ink);color-scheme:light;display:grid;gap:14px;padding-top:10px;padding-bottom:18px}
+body.home main a{color:var(--h-ink)}
+body.home main h2{margin:0;font-size:15px;font-weight:800;letter-spacing:.04em;color:var(--h-navy);display:flex;align-items:center;gap:8px;padding-left:8px;border-left:3px solid var(--h-teal);line-height:1.3}
+body.home main h2 small{display:inline;margin:0;font-size:11px;font-weight:500;color:var(--h-ink2)}
+body.home .urgent,body.home .urgent .num,body.home .urgent b{color:var(--h-navy)!important;font-weight:800}
+body.home .closed[data-soon],body.home .hl.closed{display:none}
+.home-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.home-head h1{margin:0;font-family:var(--body);font-size:15px;font-weight:800;letter-spacing:.04em;line-height:1.4;color:var(--h-navy)}
+.home-date{font-size:12px;color:var(--h-ink2);white-space:nowrap}
+.home-sec{display:grid;gap:6px}
+/* まもなく締切：3枚横並び */
+.soon3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.soon3 .sc{display:grid;gap:1px;padding:6px 8px;border:1px solid var(--h-line);border-top:2px solid var(--h-teal);border-radius:2px;background:#fff;text-decoration:none;min-width:0}
+.soon3 .sc[hidden]{display:none}
+.soon3 .sc b{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.soon3 .sc .num{font-size:16px;font-weight:700;color:var(--h-navy)}
+/* 24場グリッド：セルの枠なし、行の罫線だけ */
+.vtiles,.vtiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;border:0;border-top:1px solid var(--h-line)}
+.vtiles .vt,.vtiles .vt:hover{position:relative;display:flex;flex-direction:column;gap:0;height:auto;min-height:0;padding:6px 4px 6px 6px;
+  border:0;border-bottom:1px solid var(--h-line);border-radius:0;background:none;box-shadow:none;transform:none;opacity:1;text-align:left;color:var(--h-ink);min-width:0;overflow:hidden}
+.vtiles .vt>:not(i){padding:0;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.vtiles .vt b{display:flex;align-items:center;gap:4px;padding:0;background:none;color:var(--h-ink);font-family:var(--body);font-weight:700;font-size:14px;letter-spacing:0}
+.vtiles .vt.on b::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--h-teal)}
+.vtiles .vt.on.done b::before{background:var(--h-line)}
+.vtiles .vt i.g{position:absolute;top:7px;right:4px;font-style:normal;font-size:9px;font-weight:700;line-height:1.4;padding:0 3px;border-radius:2px;background:var(--h-red);color:#fff;border:0}
+.vtiles .vt .vt-d{font-size:10px;color:var(--h-ink2)}
+.vtiles .vt .vt-d.fin{color:var(--h-red);font-weight:700}
+.vtiles .vt .st{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--h-teal-ink);border:0}
+.vtiles .vt .st span:not(.urgent){color:inherit}
+.vtiles .vt.done .st{color:var(--h-ink2);font-family:var(--body);font-size:10px;font-weight:500}
+.vtiles .vt.off b{color:#98A6B2;font-weight:500}
+.vtiles .vt.off .vt-d,.vtiles .vt.off .st{color:#98A6B2;font-weight:400;font-family:var(--body);font-size:10px}
+.vtiles .vt:hover,.vtiles .vt:focus-visible{background:#E9F6F4;outline:none}
+@media (max-width:720px){.vtiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* バフ・狙い目：左右2列の罫線リスト */
+.home-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.home-col{display:grid;gap:4px;align-content:start;min-width:0}
+.hl-list{border-top:1px solid var(--h-line)}
+.hl{display:grid;gap:1px;padding:5px 2px;border-bottom:1px solid var(--h-line);text-decoration:none;min-width:0}
+.hl:hover{background:#E9F6F4}
+.hl-1{display:flex;justify-content:space-between;gap:6px;font-size:12px}.hl-1 b{font-weight:700;white-space:nowrap}.hl-1 .num{color:var(--h-ink2)}
+.hl-2{display:flex;align-items:center;gap:4px;font-size:12px;min-width:0;white-space:nowrap;overflow:hidden}
+.hl-2 .bt{width:17px;height:17px;font-size:11px;border-radius:2px;flex:none}
+.hl-c{color:var(--h-ink2);font-size:11px}.hl-s{margin-left:auto;color:var(--h-navy)}
+body.home .hl .tier-tag{font-style:normal;font-size:9px;font-weight:700;padding:0 4px;border-radius:2px;margin-left:auto}
+body.home .hl .tier-gold{background:var(--h-navy);color:#F2C230}
+body.home .hl .tier-silver{background:#E7EDF0;color:var(--h-navy)}
+.hl-none{margin:0;padding:6px 2px;font-size:12px;color:var(--h-ink2)}
+.hl-more>summary{list-style:none;cursor:pointer;margin:6px 0 2px;width:max-content}.hl-more>summary::-webkit-details-marker{display:none}
+/* ピル・ボタン（下線リンクの代わり） */
+body.home .pill{display:inline-flex;align-items:center;padding:3px 10px;border:1px solid var(--h-navy);border-radius:999px;font-size:11px;font-weight:700;color:var(--h-navy);background:#fff;text-decoration:none;white-space:nowrap;line-height:1.4}
+body.home .pill:hover{background:var(--h-navy);color:#fff}
+body.home .pill-s{padding:1px 8px;font-size:10px;margin-left:auto;letter-spacing:0}
+.home-entry{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.home-entry .hbtn{display:flex;align-items:center;justify-content:center;min-height:40px;padding:6px;border-radius:2px;background:var(--h-navy);color:#fff!important;font-size:13px;font-weight:700;text-decoration:none;letter-spacing:.04em}
+.home-entry .hbtn:hover{background:#1A3A57}
+.home-pills{display:flex;flex-wrap:wrap;gap:6px}
+/* 下の段：重賞・PICK UP・条件に合うレース・過去の開催も同じ罫線リストに */
+body.home .grade-brief{border-top:1px solid var(--h-line)}
+body.home .grade-brief-row{min-height:40px;padding:5px 0}
+body.home .pu-band{background:var(--h-navy);border-radius:2px;padding:4px 10px}
+body.home .pu-band b{font-size:14px}
+body.home .pu-row{min-height:44px}
+body.home .home-race-group{display:grid;gap:4px}
+body.home .home-race-group>.sub{margin:0;font-size:11px}
+body.home .home-race-row{text-decoration:none}
+body.home .home-race-history>summary{font-size:12px;color:var(--h-ink2)}
+body.home .day-picker{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12px}
+body.home .day-picker input,body.home .day-picker button,body.home .day-picker a{min-height:32px;padding:4px 10px;border:1px solid var(--h-line);border-radius:2px;background:#fff;color:var(--h-navy);font-size:12px;text-decoration:none;box-shadow:none}
+body.home .day-picker label{font-weight:700}
+@media (min-width:721px){body.home main{gap:18px}.soon3{grid-template-columns:repeat(3,minmax(0,220px))}.home-pair{gap:28px}.home-entry{grid-template-columns:repeat(4,1fr)}.vtiles .vt b{font-size:15px}}
+body.home .soon3 .sc.urgent{border-color:var(--h-line)!important;border-top-color:var(--h-navy)!important}
