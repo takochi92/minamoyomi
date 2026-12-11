@@ -100,10 +100,21 @@ def test_pages_and_links(tmp_path):
     assert 'id="page-freshness"' in files['venue/kiryu.html']
     assert 'data-revision="2026-09-25T20:00"' in files['venue/kiryu.html']
     assert 'id="page-freshness"' not in files['venue/omura.html']
-    # 本日の開催：凡例とボタンは見出し（h2）の外。凡例は1項目ずつ、ボタンは2列＋全幅
+    # トップ：見出し1行のすぐ下に締切と24場グリッド。説明文・ヒーロー画像は置かない
     top = files['index.html']
-    assert '<h2>本日の開催</h2>' in top and '<span>🌄 モーニング</span><span>🌆 ナイター</span><span>🌃 ミッドナイト</span>' in top
-    assert 'class="vpills"' in top and 'vp-wide" href="/racer/"' in top
+    main = top[top.index('<main'):top.index('</main>')]
+    assert '<h1>水面の変化を、穴の根拠へ。</h1>' in main
+    assert 'insight-hero' not in main and 'この予想について' not in main and '判定済み' not in main
+    assert main.index('<h2>まもなく締切</h2>') < main.index('id="held-races"') < main.index('<h2>ほかのページ</h2>')
+    assert main.count('class="vt ') == 24 and main.count('class="vt off"') == 23
+    tile = re.search(r'<a class="vt on[^"]*" href="/venue/kiryu">.*?</a>', main)[0]
+    assert '<i class="g g-一般">一般</i><b>桐生</b>' in tile and '12R <span class="num">20:35</span>' in tile
+    assert 'data-end="本日終了"' in tile
+    assert re.search(r'<a class="vt off" href="/venue/omura#next-meeting">.*?<span class="vt-d">次回</span>', main)
+    assert 'href="/about#yoso"' in main and 'href="/racer/"' in main
+    # まもなく締切は /race/… へ（dwell.js の clicked_race の対象）
+    soon = main[main.index('<div class="soon">'):main.index('id="held-races"')]
+    assert re.search(r'<a data-dl="20260925 20:35" data-soon="1" href="/race/20260925/kiryu-12">', soon)
     # 直帰・滞在ビーコンはトップだけ（defer で表示を遅くしない）
     assert re.search(r'<script src="/?dwell\.js\?v=[^"]+" defer></script>', top)
     assert all('dwell.js' not in files[p] for p in ('race/20260925/kiryu-12.html', 'venue/kiryu.html', 'stats.html', 'mynote.html'))
