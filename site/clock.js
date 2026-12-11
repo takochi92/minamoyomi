@@ -33,7 +33,8 @@
     });
     var shown = 0;
     document.querySelectorAll("[data-soon]").forEach(function (el) {
-      var hide = el.classList.contains("closed") || shown >= 4;
+      var box = el.closest("[data-soon-max]"), max = box ? +box.getAttribute("data-soon-max") : 4;
+      var hide = el.classList.contains("closed") || shown >= max;
       el.hidden = hide;
       if (!hide) shown++;
     });
