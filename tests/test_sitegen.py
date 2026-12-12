@@ -598,3 +598,42 @@ def test_result_table_column_never_grows_past_panel_on_mobile():
     assert mobile and 'grid-template-columns:minmax(0,1fr)' in mobile.group(1)
     assert '.rpay>span:last-child{grid-column:1/-1' in mobile.group(2)
     assert '.rpay>span:last-child:empty{display:none}' in mobile.group(2)
+
+
+def _absent_5(html, tag):
+    """5つ目の選手の行（5号艇）に、公式と同じ is-miss を付ける"""
+    parts = html.split(tag)   # parts[5] が5号艇の行
+    return tag.join(parts[:5]) + tag.replace('class="', 'class="is-miss ') + tag.join(parts[5:])
+
+
+def test_absent_boat_is_marked_and_left_out_of_the_prediction(tmp_path):
+    rl_html = _absent_5(fx.racelist_html(), '<tbody class=" is-fs12">')
+    bi_html = _absent_5(fx.beforeinfo_html(), '<tbody class="is-fs12 ">')
+    rl, bi = parse.parse_racelist(rl_html), parse.parse_beforeinfo(bi_html)
+    # 公式の行の is-miss だけで決める。ほかの艇には何も付かない
+    assert [b["frame"] for b in rl["boats"] if b.get("absent")] == [5]
+    assert [b["frame"] for b in bi["boats"] if b.get("absent")] == [5]
+    assert all("absent" not in b for b in parse.parse_racelist(fx.racelist_html())["boats"])
+    p = P.predict("01", {"boats": rl["boats"]}, bi)
+    b5 = next(b for b in p["boats"] if b["frame"] == 5)
+    assert b5["absent"] and b5["p_win"] == 0 and b5["p_top3"] == 0
+    assert abs(sum(b["p_win"] for b in p["boats"]) - 1) < 0.01
+    from scraper import odds as O
+    assert all(v == 0 for k, v in zip(O.COMBOS, p["p3"]) if "5" in k)
+    bets = [x["combo"] for k in ("main", "sub", "ana") for x in (p.get("bets") or {}).get(k) or []]
+    assert bets and not any("5" in c for c in bets)
+    assert "5" not in p["marks"]
+    assert not any(s["frame"] == 5 for s in p.get("specialists") or [])
+    # 欠場の無いレースは今までどおり
+    q = P.predict("01", {"boats": parse.parse_racelist(fx.racelist_html())["boats"]}, parse.parse_beforeinfo(fx.beforeinfo_html()))
+    assert all("absent" not in b for b in q["boats"]) and next(b for b in q["boats"] if b["frame"] == 5)["p_win"] > 0
+    # レースページ：行を薄く・打ち消し線・欠場バッジ。ほかの行はそのまま
+    race = {"date": "20260925", "jcd": "01", "venue": "桐生", "rno": 12, "deadline": "20:35", "racelist": {"boats": rl["boats"]}, "before": bi, "prediction": p}
+    s, files = _site(tmp_path)
+    s.race_page("20260925", "01", race)
+    html = s.files["race/20260925/kiryu-12.html"]
+    assert html.count('class="is-absent"') == 1 and html.count('absent-tag">欠場') >= 1 and "<s>" in html
+    assert sitegen.absent_frames(race) == {5}
+    assert sitegen.absent_frames({"result": {"order": [{"place": "欠", "frame": 3}]}}) == {3}
+    ai = s.ai_block(p, {b["frame"]: b["name"] for b in rl["boats"]})
+    assert ai.count("is-absent") == 1 and "欠場" in ai

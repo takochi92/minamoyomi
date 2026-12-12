@@ -1208,3 +1208,9 @@ body.home .day-picker input,body.home .day-picker button,body.home .day-picker a
 body.home .day-picker label{font-weight:700}
 @media (min-width:721px){body.home main{gap:18px}.soon3{grid-template-columns:repeat(3,minmax(0,220px))}.home-pair{gap:28px}.home-entry{grid-template-columns:repeat(4,1fr)}.vtiles .vt b{font-size:15px}}
 body.home .soon3 .sc.urgent{border-color:var(--h-line)!important;border-top-color:var(--h-head)!important}
+/* 欠場（2026-12-12）：行を薄く・名前に打ち消し線・赤枠の「欠場」・艇番の色を落とす。ダークでも分かるように */
+.is-absent>td:not(.race-person),.is-absent .race-name,.is-absent .race-meta>span:not(.absent-tag),.ai-r.is-absent :is(.ai-t,.ai-v,.ai-b,.ai-n>span){opacity:.45}
+.is-absent .bt{filter:saturate(.25);opacity:.6}
+.is-absent .race-name s{text-decoration-thickness:2px}
+.absent-tag{color:var(--bad);border-color:var(--bad)}
+

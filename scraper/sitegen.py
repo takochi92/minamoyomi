@@ -74,6 +74,14 @@ def buff_tier(bf, course=None, cls=None) -> str | None:
     return None
 
 
+def absent_frames(race) -> set:
+    """欠場の艇（公式データだけ：出走表・直前情報の行の is-miss、結果の「欠」）。推測では決めない"""
+    out = {b["frame"] for b in ((race.get("racelist") or {}).get("boats") or []) if b.get("absent")}
+    out |= {b["frame"] for b in ((race.get("before") or {}).get("boats") or []) if b.get("absent")}
+    out |= {x["frame"] for x in ((race.get("result") or {}).get("order") or []) if str(x.get("place")) == "欠"}
+    return out
+
+
 def buffs(parts: dict) -> list[tuple[str, int]]:
     """[(名前, +2/+1/-1)]。強い順"""
     out = []
@@ -464,11 +472,13 @@ class Site:
         for b in boats:
             w1, w2, w3 = (round((b.get(k) or 0) * 100) for k in ("p_win", "p_top2", "p_top3"))
             bf = buffs(b.get("parts"))
-            if sum(1 for _, lv in bf if lv > 0) >= BUFF_ALL:
+            if sum(1 for _, lv in bf if lv > 0) >= BUFF_ALL and not b.get("absent"):
                 full.append((b, bf))
-            tr = buff_tier(bf, b.get("course"), b.get("class"))
+            tr = None if b.get("absent") else buff_tier(bf, b.get("course"), b.get("class"))
             tag = {"gold": '<span class="tier-tag">金バフ</span>', "silver": '<span class="tier-tag">銀バフ</span>'}.get(tr, "")
-            rows.append(f'<div class="ai-r{" tier-" + tr if tr else ""}"><div class="ai-n">{bt(b["frame"])}<span>{e(names.get(b["frame"], "").split(" ")[0])}</span>{tag}</div>'
+            if b.get("absent"):
+                tag = '<span class="pill absent-tag">欠場</span>'
+            rows.append(f'<div class="ai-r{" tier-" + tr if tr else ""}{" is-absent" if b.get("absent") else ""}"><div class="ai-n">{bt(b["frame"])}<span>{e(names.get(b["frame"], "").split(" ")[0])}</span>{tag}</div>'
                         f'<div class="ai-t" title="1着{w1}%・2着以内{w2}%・3着以内{w3}%"><i class="ai3" style="width:{w3}%"></i><i class="ai2" style="width:{w2}%"></i><i class="ai1" style="width:{w1}%"></i></div>'
                         f'<div class="ai-v num"><b>{w1}%</b></div>'
                         + f'<div class="ai-b">{self.buff_slots(bf)}</div>' + "</div>")
@@ -1146,20 +1156,24 @@ class Site:
         res = race["result"] if race.get("result", {}).get("finished") else None
         bmap = {b["frame"]: b for b in rl["boats"]}
         pb = {b["frame"]: b for b in p.get("boats", [])}
+        absent = absent_frames(race)
         rows = []
         for f in range(1, 7):
             b, q = bmap.get(f, {}), pb.get(f, {})
             name = b.get("name", "")
             link = self.racer_link(page, b.get("toban", ""))
             nm = f'<a href="{link}">{e(name)}</a>' if link else e(name)
-            fl = f' <span class="pill lv1">F{b["f"]}</span>' if b.get("f") else ""
+            if f in absent:
+                nm = f'<s>{nm}</s>'
+            fl = ' <span class="pill absent-tag">欠場</span>' if f in absent else ""
+            fl += f' <span class="pill lv1">F{b["f"]}</span>' if b.get("f") else ""
             nk = next((x for x in p.get("nokoshi") or [] if x["frame"] == f), None)
             if nk:
                 fl += f' <span class="pill noko" title="{nk["course"]}コースでイン逃げのとき2・3着に残った率（{nk["n"]}走・平均{nk["base"] * 100:.0f}%）">逃げ残し{nk["rate"] * 100:.0f}%</span>'
             mot = b.get("motor_2") or "-"
             mcell = (f'<a href="{page.u("venue/" + SLUG[jcd] + "-motor.html")}#m{b["motor_no"]}">{mot}<span class="sub">／{b["motor_no"]}号</span></a>'
                      if b.get("motor_no") is not None else mot)
-            rows.append(f'<tr data-frame="{f}" data-toban="{e(b.get("toban", ""))}" data-name="{e(name)}" data-motor="{jcd}-{b.get("motor_no") if b.get("motor_no") is not None else ""}"><td>{bt(f)}</td><td class="race-person"><strong class="race-name">{nm}</strong><span class="race-meta sub"><span>{e(b.get("class", ""))}</span><span class="race-region">{e(b.get("branch", ""))}</span>{fl}</span></td>'
+            rows.append(f'<tr{' class="is-absent"' if f in absent else ""} data-frame="{f}" data-toban="{e(b.get("toban", ""))}" data-name="{e(name)}" data-motor="{jcd}-{b.get("motor_no") if b.get("motor_no") is not None else ""}"><td>{bt(f)}</td><td class="race-person"><strong class="race-name">{nm}</strong><span class="race-meta sub"><span>{e(b.get("class", ""))}</span><span class="race-region">{e(b.get("branch", ""))}</span>{fl}</span></td>'
                         f'<td class="r num" data-label="コース">{q.get("course", f)}</td><td class="r num" data-label="全国勝率">{b.get("nat_win") or "-"}</td><td class="r num" data-label="当地勝率">{b.get("loc_win") or "-"}</td><td class="r num" data-label="モーター2連率">{mcell}</td></tr>')
         w = bi.get("weather") or {}
         wind = p.get("wind") or {}
@@ -2490,7 +2504,10 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         for v in self.idx.get("venues", []):
             for r in v.get("races", []):
                 race = load_json(DATA / "races" / d / f"{v['jcd']}{r['rno']:02d}.json", {}) or {}
+                gone = absent_frames(race)
                 for b in (race.get("prediction") or {}).get("boats", []):
+                    if b["frame"] in gone or b.get("absent"):
+                        continue
                     bf = [x for x in buffs(b.get("parts")) if x[1] > 0]
                     tr = buff_tier(bf, b.get("course"), b.get("class"))
                     if tr:

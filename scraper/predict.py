@@ -211,14 +211,21 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
         pb = e2[b] / (e2.sum() - e2[a])
         pc = e3[c] / (e3.sum() - e3[a] - e3[b])
         combos.append((f"{frames[a]}-{frames[b]}-{frames[c]}", float(p1[a] * pb * pc)))
+    # 欠場（公式の出走表・直前情報で行に is-miss）の艇を含む組は 0 にして、残りで割り直す。欠場が無ければ何も変わらない
+    absent = {b["frame"] for b in boats if b.get("absent")} | {f for f, x in bb.items() if x.get("absent")}
+    if absent and len(absent) <= 3:
+        combos = [(k, 0.0 if absent & set(map(int, k.split("-"))) else p) for k, p in combos]
+    racing = [b for b in boats if b["frame"] not in absent]   # 欠場の艇はコメント・展開・狙いに出さない
     tot = sum(p for _, p in combos)
     p3 = [round(p / tot, 6) for _, p in combos]   # 1-2-3, 1-2-4 … の順（odds.COMBOS と同じ）
     combos = sorted(((k, p / tot) for k, p in combos), key=lambda x: -x[1])
 
+    win = {f: 0.0 for f in frames}
     top2 = {f: 0.0 for f in frames}
     top3 = {f: 0.0 for f in frames}
     for k, p in combos:
         a, b, c = map(int, k.split("-"))
+        win[a] += p
         top2[a] += p; top2[b] += p
         top3[a] += p; top3[b] += p; top3[c] += p
 
@@ -232,7 +239,8 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
             parts[lab] = parts.get(lab, 0.0) + float(v)
         rows.append({
             "frame": f, "course": course_of[f], "name": b["name"], "class": b.get("class", ""),
-            "p_win": round(float(p1[i]), 4), "p_top2": round(top2[f], 4), "p_top3": round(top3[f], 4),
+            "p_win": round(float(win[f] if absent else p1[i]), 4), "p_top2": round(top2[f], 4), "p_top3": round(top3[f], 4),
+            **({"absent": True} if f in absent else {}),
             "parts": {k: round(v, 3) for k, v in parts.items()},
             "exhibit_time": ex[f], "exhibit_rank": ex_rank.get(f),
             "ex_st": st_ex.get(f, {}).get("st"), "ex_st_flag": st_ex.get(f, {}).get("flag", ""),
@@ -257,28 +265,30 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
         ex2[k[:3]] = ex2.get(k[:3], 0) + p
     exacta = [{"combo": k, "p": round(p, 4)} for k, p in sorted(ex2.items(), key=lambda x: -x[1])[:3]]
 
-    pmax = float(p1.max())
+    pmax = max(win.values()) if absent else float(p1.max())
     conf = ("鉄板", 4) if pmax >= 0.65 else ("本命", 3) if pmax >= 0.5 else ("やや混戦", 2) if pmax >= 0.38 else ("混戦・荒れ注意", 1)
 
     spec = []
     rcw = X[:, FEATS.index("rc_win")]
     for i, b in enumerate(boats):
         c = course_of[b["frame"]]
+        if b["frame"] in absent:
+            continue
         if b.get("class") in SPECIALIST_RULE["classes"] and c in SPECIALIST_RULE["courses"] and rcw[i] >= SPECIALIST_RULE["rc_win_min"]:
             me = S.rc[b.get("toban", "")][c]
             spec.append({"frame": b["frame"], "course": c, "name": b["name"], "class": b.get("class"),
                          "starts": int(me[0]), "wins": int(me[1]), "ratio": round(float(math.exp(rcw[i])), 2)})
 
     cs_view, cs_comments = coursestats.view(S, jcd, [{"frame": b["frame"], "course": course_of[b["frame"]],
-                                                       "toban": b.get("toban", ""), "name": b["name"]} for b in boats])
-    comments = cs_comments + _comments(venue, rows, wind, wave, entry_changed, course_of, has_ex, boats) + _local_notes(S, jcd, boats, venue, entry_changed)
+                                                       "toban": b.get("toban", ""), "name": b["name"], "absent": b["frame"] in absent} for b in boats])
+    comments = cs_comments + _comments(venue, rows, wind, wave, entry_changed, course_of, has_ex, racing) + _local_notes(S, jcd, racing, venue, entry_changed)
     research_signals=signals(boats,before,oriten,refs,course_of)
     comments += [f"{s['frame']}号艇："+'／'.join(s['facts'])+'。' for s in research_signals]
 
     # F持ち選手の「F後のスタート」（同じコースでの平均STとスタート順）
     fs_all = fstart.load()
     fs = []
-    for b in boats:
+    for b in racing:
         if not b.get("f"):
             continue
         j = fstart.judge(fs_all.get(b.get("toban", "")), course_of[b["frame"]])
@@ -291,7 +301,7 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
         walld = fstart.load_wall()
     except Exception:
         walld = {}
-    byc = {course_of[b["frame"]]: b for b in boats}
+    byc = {course_of[b["frame"]]: b for b in racing}
     fsd = {j["frame"]: j for j in fs}
     tenkai = []
     for att in (3, 4):
@@ -315,7 +325,7 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
                 tenkai[-1]["style"] = "まくり" if mk / (mk + ms) >= 0.65 else ("まくり差し" if ms / (mk + ms) >= 0.65 else "両方")
                 tenkai[-1]["style_n"] = [mk, ms]
     # チルトを跳ねた伸び型（4〜6コースでチルト1.0以上）
-    for b in boats:
+    for b in racing:
         t = bb.get(b["frame"], {}).get("tilt")
         c = course_of[b["frame"]]
         if t is not None and t >= 1.0 and c >= 4:
@@ -334,7 +344,7 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
                            "att": a["frame"], "att_name": a["name"], "att_course": ac, **RESIST_STATS[(ac, ityp)]})
 
     # モーターの機歴（場・モーター番号ごと）：展示タイムが場の中で上位、または前節のオリジナル展示が抜けている
-    for b in boats:
+    for b in racing:
         ms = mstat.get(str(b.get("motor_no")))
         if not ms or ms.get("n", 0) < 10 or ms.get("ex") is None or "rank" not in ms:
             continue
@@ -529,7 +539,7 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
     except Exception:
         nkd = {}
     nokoshi = []
-    for b in boats:
+    for b in racing:
         cc = course_of[b["frame"]]
         v = nkd.get(f"{b.get('toban', '')}-{cc}") if cc >= 4 else None
         if v and v[0] >= 25 and v[1] / v[0] >= NOKO_BASE[cc] + 0.15:
@@ -539,7 +549,7 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
     if bet_mode != "honmei" and byc.get(1):
         I = byc[1]["frame"]
         have = {b["combo"] for b in main + sub}
-        for b in boats:
+        for b in racing:
             cc = course_of[b["frame"]]
             v = nkd.get(f"{b.get('toban', '')}-{cc}") if cc in (3, 4, 6) else None   # 5コースはオッズどおりで妙味なし
             if not v or v[0] < 20 or b.get("class") not in ("B1", "B2") or v[1] / v[0] < NOKO_BASE[cc] + 0.10:
