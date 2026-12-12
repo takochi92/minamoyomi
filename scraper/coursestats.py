@@ -65,6 +65,6 @@ def _comments(inb, inp, boats, prof):
         if nr and r >= nr * 1.3 and r >= 0.06:
             line = f"{inb['name']}は{loss}率{r*100:.0f}%（全国{nr*100:.0f}%）"
             hits = [f"{b['course']}コース{b['name']}（このコースで{kim}勝ち{prof[b['frame']]['kimarite'][kim]}回）"
-                    for b in boats if b["course"] in courses and prof[b["frame"]]["kimarite"].get(kim, 0) >= 2]
+                    for b in boats if b["course"] in courses and not b.get("absent") and prof[b["frame"]]["kimarite"].get(kim, 0) >= 2]
             out.append(line + ("。" + "、".join(hits) + "の" + kim + "に警戒。" if hits else "。"))
     return out
