@@ -396,8 +396,17 @@ def test_buffs_and_ai_block(tmp_path):
     assert "AIの見立て" in page and 'class="ai1"' in page
     p = {"stage": "直前", "boats": [{"frame": 1, "course": 1, "p_win": 0.5, "p_top2": 0.7, "p_top3": 0.8, "parts": parts}]}
     html = s.ai_block(p, {1: "山田 太郎"})
-    assert "金バフ・全部のせ" in html and "tier-gold" in html
-    assert sitegen.buff_tier([("モーター", 1), ("展示", 2)]) == "silver" and sitegen.buff_tier([("モーター", 1), ("得意コース", 1)]) == "silver" and sitegen.buff_tier([("展示", 2)]) is None
+    # ▲4つ以上は「全部のせ」の表示のまま。金・銀とは別（2026-12-12 から金・銀は ▲モーター＋▲展示 だけで決める）
+    assert "全部のせ（▲4つ以上）" in html and "金バフ・全部のせ" not in html
+    assert 'tier-tag">銀バフ' in html    # ▲モーター＋▲▲展示、級が分からない1コース
+    p["boats"][0]["class"] = "A1"
+    assert "銀バフ" not in s.ai_block(p, {1: "山田 太郎"}).split("<p class=")[0]    # 1コースのA1には付けない
+    T = sitegen.buff_tier
+    assert T([("モーター", 2), ("展示", 1)]) == "gold" and T([("モーター", 1), ("展示", 2)]) == "silver"
+    assert T([("モーター", 1), ("得意コース", 2)]) is None and T([("展示", 2)]) is None
+    assert T([("モーター", 2), ("得意コース", 2), ("得意場", 2), ("スタート", 2)]) is None    # 得意コース・得意場・スタートは数えない
+    assert T([("モーター", 2), ("展示", 2)], 1, "A1") is None and T([("モーター", 2), ("展示", 2)], 1, "A2") == "gold" and T([("モーター", 2), ("展示", 2)], 2, "A1") == "gold"
+    assert T([("モーター", 1), ("展示", 1), ("スタート", -1)], 3, "B1") == "silver"
     from scraper import share
     t = share.buff_all([("桐生", 1, "10:00", 1, 1, ["展示", "モーター", "得意コース", "得意場"])], "u")
     assert share.weight(t) <= 280 and "1号艇" in t
