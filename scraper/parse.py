@@ -144,6 +144,7 @@ def parse_racelist(html: str) -> dict:
         mot = trio(tds[6])
         bt = trio(tds[7])
         boats.append({
+            **({"absent": True} if "is-miss" in (tbody.get("class") or []) else {}),   # 公式の出走表で欠場（行に is-miss）
             "frame": frame,
             "toban": toban.group() if toban else "",
             "name": name,
@@ -206,6 +207,7 @@ def parse_beforeinfo(html: str) -> dict:
                 if t2:
                     adj = _num(_t(t2[0]))
             boats.append({
+                **({"absent": True} if "is-miss" in (tbody.get("class") or []) else {}),   # 公式の直前情報で欠場（行に is-miss）
                 "frame": frame,
                 "name": _t(tds[2]),
                 "weight": _num(_t(tds[3])),

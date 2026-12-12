@@ -1217,3 +1217,10 @@ body.home .soon3 .sc.urgent{border-color:var(--h-line)!important;border-top-colo
 .t-vc .vc-kim span{white-space:nowrap}
 .t-vc .vc-kim b{margin-left:3px;font-weight:700}
 .vc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+
+/* 欠場（2026-12-12）：行を薄く・名前に打ち消し線・赤枠の「欠場」・艇番の色を落とす。ダークでも分かるように */
+.is-absent>td:not(.race-person),.is-absent .race-name,.is-absent .race-meta>span:not(.absent-tag),.ai-r.is-absent :is(.ai-t,.ai-v,.ai-b,.ai-n>span){opacity:.45}
+.is-absent .bt{filter:saturate(.25);opacity:.6}
+.is-absent .race-name s{text-decoration-thickness:2px}
+.absent-tag{color:var(--bad);border-color:var(--bad)}
+
