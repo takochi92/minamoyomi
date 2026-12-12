@@ -106,6 +106,12 @@ def test_pages_and_links(tmp_path):
     main = top[top.index('<main'):top.index('</main>')]
     assert '<h1>水面の変化を、穴の根拠へ。</h1>' in main
     assert 'insight-hero' not in main and 'この予想について' not in main and '判定済み' not in main
+    # 旧ヒーローのボートは見出しの横に小さく（縮小版 boat-sm.webp）
+    assert 'class="home-boat" src="img/boat-sm.webp"' in main
+    assert (Path(__file__).resolve().parent.parent / 'site/img/boat-sm.webp').stat().st_size < 20000
+    # トップの専用パレットにダーク版がある（両方の仕組み）
+    css = (Path(__file__).resolve().parent.parent / 'site/style.css').read_text(encoding='utf-8')
+    assert ':root:not([data-theme="light"]) body.home{--h-bg:#0A141C' in css and ':root[data-theme="dark"] body.home{--h-bg:#0A141C' in css
     assert (main.index('<h2>まもなく締切</h2>') < main.index('id="held-races"') < main.index('class="home-pair"')
             < main.index('class="home-entry"'))
     assert 'data-soon-max="3"' in main and main.count('class="hbtn"') == 4
