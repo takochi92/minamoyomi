@@ -55,18 +55,22 @@ BUFF = {"展示": (["展示タイム", "展示のいつもとの差", "展示で
         "得意場": (["当地勝率", "選手のこの場の得意・苦手", "選手のこの場でのイン"], 0.084, 0.130),
         "スタート": (["平均ST", "壁よりスタートが早い", "F持ち", "壁がF持ち", "壁の叩かれやすさ"], 0.146, 0.267)}
 BUFF_ALL = 4
-# 金・銀（tools/buff_eval.py → scraper/buff_report.json、確定オッズのある 2025/9〜2026/10 の約1.1万レース）
-#   金：▲4つ以上。1着 44.3%（▲なしは11.5%）、オッズの見込み 39.2% の1.13倍。期間の前半・後半どちらも1.13倍
-#   銀：▲モーター＋（▲展示か▲得意コース）で金でない。1着 28.9%、オッズの見込みの1.08倍。前半1.11倍・後半1.04倍で、まだ検証中
-BUFF_STATS = {"gold": (0.443, 0.392, 508), "silver": (0.289, 0.268, 2943), "none": 0.115}
+# 金・銀（2026-12-12 の検証で見直し。作り方は tools/buff_eval.py と同じ。確定オッズのある 2025/9/25〜2026/12/10 の約5.2万レース）
+#   市場（オッズ）より上乗せがあったのは ▲モーター と ▲展示 だけ。得意コース・得意場・スタートは強い選手に付きやすいだけで、
+#   市場が織り込み済み（得意コースは A1 が67%、1コースA1を除くと上乗せ0）。1コースのA1はバフが無くても強く、新しい情報にならない
+#   金：▲▲モーター＋▲展示（1コースA1を除く）。1着 26.0%、オッズの見込み 23.3% の1.12倍（前半1.15倍・後半1.08倍）。n=1,686
+#   銀：▲モーター＋▲展示で金でない（1コースA1を除く）。1着 21.5%、オッズの見込み 21.0% の1.02倍。n=5,160
+#   ▲なしの艇の1着は11.7%
+BUFF_STATS = {"gold": (0.260, 0.233, 1686), "silver": (0.215, 0.210, 5160), "none": 0.117}
 
 
-def buff_tier(bf) -> str | None:
-    up = {k for k, lv in bf if lv > 0}
-    if len(up) >= BUFF_ALL:
-        return "gold"
-    if "モーター" in up and up & {"展示", "得意コース"}:
-        return "silver"
+def buff_tier(bf, course=None, cls=None) -> str | None:
+    """金・銀。bf は buffs() の結果。1コースのA1選手には付けない"""
+    if course == 1 and cls == "A1":
+        return None
+    lv = {k: v for k, v in bf if v > 0}
+    if "モーター" in lv and "展示" in lv:
+        return "gold" if lv["モーター"] >= 2 else "silver"
     return None
 
 
@@ -462,7 +466,7 @@ class Site:
             bf = buffs(b.get("parts"))
             if sum(1 for _, lv in bf if lv > 0) >= BUFF_ALL:
                 full.append((b, bf))
-            tr = buff_tier(bf)
+            tr = buff_tier(bf, b.get("course"), b.get("class"))
             tag = {"gold": '<span class="tier-tag">金バフ</span>', "silver": '<span class="tier-tag">銀バフ</span>'}.get(tr, "")
             rows.append(f'<div class="ai-r{" tier-" + tr if tr else ""}"><div class="ai-n">{bt(b["frame"])}<span>{e(names.get(b["frame"], "").split(" ")[0])}</span>{tag}</div>'
                         f'<div class="ai-t" title="1着{w1}%・2着以内{w2}%・3着以内{w3}%"><i class="ai3" style="width:{w3}%"></i><i class="ai2" style="width:{w2}%"></i><i class="ai1" style="width:{w1}%"></i></div>'
@@ -470,15 +474,15 @@ class Site:
                         + f'<div class="ai-b">{self.buff_slots(bf)}</div>' + "</div>")
         top = ""
         for b, bf in full:
-            top += (f'<div class="buffall tier-gold"><p style="margin:0"><b class="tl">金バフ・全部のせ</b><br>{bt(b["frame"])} {e(names.get(b["frame"], ""))}（{b["course"]}コース）</p>'
+            top += (f'<div class="buffall"><p style="margin:0"><b class="tl">全部のせ（▲4つ以上）</b><br>{bt(b["frame"])} {e(names.get(b["frame"], ""))}（{b["course"]}コース）</p>'
                     f'<div>{self.buff_chips([x for x in bf if x[1] > 0])}</div><small>AIの見込み：1着 {b["p_win"] * 100:.0f}%・3着以内 {(b.get("p_top3") or 0) * 100:.0f}%</small></div>')
         return (f'<section class="panel" style="display:grid;gap:10px"><h2>AIの見立て <small>{e(p.get("stage", ""))}予想</small></h2>{top}'
                 f'<div class="ai-lg"><span><i class="ai1"></i>1着</span><span><i class="ai2"></i>2着以内</span><span><i class="ai3"></i>3着以内</span></div>'
                 f'<div class="ai-rows">{"".join(rows)}</div>'
                 '<p class="sub">棒の濃い部分が1着、だんだんうすくなって2着以内・3着以内の確率（右の数字は1着。棒をタップすると全部の数字）。下の5つの枠は、AIがその艇を見ている理由（得意コース・得意場・スタート・展示・モーター）。'
-                '緑の枠が▲（強み）、緑でぬったものが▲▲（とくに強い）、灰色の枠が▼（弱み）、うすい文字は該当なし。<b>金バフ</b>は▲が4つ以上（全部のせ）、<b>銀バフ</b>は▲モーターに▲展示か▲得意コースが重なったとき。'
-                '過去1年（確定オッズのある約1.1万レース）では、▲なしの艇の1着が12%に対し、金バフは44%で、オッズの見込み（39%）の1.13倍。期間を前半・後半に分けてもどちらも1.13倍でした。'
-                '銀バフは1着29%でオッズの見込みの1.08倍ですが、後半は1.04倍と小さく、まだ検証中です。控除率があるので、これだけで儲かるわけではありません。</p></section>')
+                '緑の枠が▲（強み）、緑でぬったものが▲▲（とくに強い）、灰色の枠が▼（弱み）、うすい文字は該当なし。<b>金バフ</b>は▲▲モーターと▲展示、<b>銀バフ</b>は▲モーターと▲展示がそろったとき（1コースのA1選手には付けない）。'
+                '過去（確定オッズのある約5.2万レース）では、▲なしの艇の1着が12%に対し、金バフは26%で、オッズの見込み（23%）の1.12倍。'
+                '銀バフは1着22%で、オッズの見込みとほぼ同じ（1.02倍）。控除率があるので、これだけで儲かるわけではありません。</p></section>')
 
     def cond_block(self, jcd, p, boats):
         """各艇の「今日のコース」での直近2年の成績を、全体・この場・今日の風・今日の波に分けて出す"""
@@ -2482,7 +2486,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                       key=lambda v: self.GRADE_ORDER.index(v["grade"]))
 
     def buff_all_today(self):
-        """今日の「バフ全部のせ」：[(締切, 場, レース, 艇, バフ)]。締切順"""
+        """今日の金・銀バフ：[(締切, 場, レース, 艇, バフ, 金/銀)]。締切順"""
         if getattr(self, "_ball", None) is not None:
             return self._ball
         out, d = [], self.idx.get("date")
@@ -2491,7 +2495,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 race = load_json(DATA / "races" / d / f"{v['jcd']}{r['rno']:02d}.json", {}) or {}
                 for b in (race.get("prediction") or {}).get("boats", []):
                     bf = [x for x in buffs(b.get("parts")) if x[1] > 0]
-                    tr = buff_tier(bf)
+                    tr = buff_tier(bf, b.get("course"), b.get("class"))
                     if tr:
                         out.append((r.get("deadline", ""), v, r, {**b, "name": b.get("name", "")}, bf, tr))
         out.sort(key=lambda x: x[0])
@@ -2576,8 +2580,8 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                                          "レースのリンクを貼ると、本線と1着の本命が入った画像が出ます。"))
         ba = [x for x in self.buff_all_today() if not x[2].get("result") and x[5] == "gold"]
         if ba:
-            cards.append(self.share_card("バフ全部のせ（金バフ）", share.buff_all([(v["name"], r["rno"], dl, b["frame"], b["course"], [k for k, _ in bf]) for dl, v, r, b, bf, _ in ba], SITE_URL + "/"),
-                                         "4つ以上の強みがそろった艇。締切前のものだけ。"))
+            cards.append(self.share_card("金バフ", share.buff_all([(v["name"], r["rno"], dl, b["frame"], b["course"], [k for k, _ in bf]) for dl, v, r, b, bf, _ in ba], SITE_URL + "/"),
+                                         "▲▲モーターと▲展示がそろった艇。締切前のものだけ。"))
         hist = load_json(DATA / "history.json", {}) or {}
         if hist.get(d, {}).get("races"):
             cards.append(self.share_card("今日の結果（夜に）", share.day_result(d, hist[d], f"{SITE_URL}/stats"), "ここまでに終わったレースの集計です。"))

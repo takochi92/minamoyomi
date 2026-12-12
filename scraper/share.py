@@ -71,9 +71,9 @@ def confident(venue: str, rno: int, deadline: str, n: int, comp: float, url: str
 
 
 def buff_all(items: list[tuple], url: str) -> str:
-    """バフ全部のせ：items = [(場, R, 締切, 艇番, コース, [バフ名])]"""
+    """金バフ：items = [(場, R, 締切, 艇番, コース, [バフ名])]"""
     rows = [f"・{v}{rno}R（{dl}）{f}号艇 {c}コース：{'・'.join(bf)}" for v, rno, dl, f, c, bf in items[:4]]
-    return fit("【バフ全部のせ】\n展示・モーター・得意コース・得意場・スタートの強みが4つ以上そろった艇", rows, f"{url}\n{TAGS}")
+    return fit("【金バフ】\nモーター（とくに強い）と展示の強みがそろった艇", rows, f"{url}\n{TAGS}")
 
 
 def day_result(d: str, h: dict, url: str) -> str:
