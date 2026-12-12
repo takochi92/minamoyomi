@@ -2283,8 +2283,10 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 a, n = vc[c], self.S.nc[c]
                 if not a[0]:
                     continue
-                kim = "・".join(f"{k}{a[4 + i] / a[1] * 100:.0f}%" for i, k in enumerate(KIM) if a[1] and a[4 + i] / a[1] >= 0.05)
-                rows.append(f'<tr><td>{bt(c)} {c}コース</td><td class="r num"><b>{pct(a[1] / a[0], 1)}</b></td><td class="r num sub">{pct(n[1] / n[0], 1)}</td><td class="r num">{pct((a[1] + a[2]) / a[0], 1)}</td><td class="r num">{pct((a[1] + a[2] + a[3]) / a[0], 1)}</td><td>{e(kim)}</td></tr>')
+                # 決まり手は1つずつ折り返さない小さな並びに（%は列見出しに）
+                kim = "".join(f'<span>{e(k)}<b class="num">{a[4 + i] / a[1] * 100:.0f}</b></span>' for i, k in enumerate(KIM) if a[1] and a[4 + i] / a[1] >= 0.05)
+                rows.append(f'<tr><td>{bt(c)}<span class="vc-c">{c}コース</span></td><td class="r num"><b>{pct(a[1] / a[0], 1)}</b><small class="vc-nat">全国 {pct(n[1] / n[0], 1)}</small></td>'
+                            f'<td class="r num">{pct((a[1] + a[2]) / a[0], 1)}</td><td class="r num">{pct((a[1] + a[2] + a[3]) / a[0], 1)}</td><td><span class="vc-kim">{kim}</span></td></tr>')
             mx = max(c["win"] for c in v["courses"])
             bars = "".join(f'<div><small>{c["win"]:.1f}%</small><i style="height:{c["win"] / mx * 76:.0f}px"></i>{bt(c["course"])}</div>' for c in v["courses"])
             c1 = vc[1][1] / vc[1][0] if vc[1][0] else None
@@ -2312,9 +2314,9 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
 {todayh}
 <h2 style="margin-top:8px">{e(v['name'])}の水面の特徴とコース別成績</h2>
 <p>{e(lead)}{e(v.get('note', ''))}</p>
-<p class="sub">水質：{e(v.get('water', ''))}・干満差：{'あり' if v.get('tide') else 'なし'}　<a href="{page.u('venue/' + SLUG[jcd] + '-motor.html')}">モーター一覧 →</a></p>
+<p class="sub vc-meta"><span>水質：{e(v.get('water', ''))}・干満差：{'あり' if v.get('tide') else 'なし'}</span><a class="pill-link pill-link-sm" href="{page.u('venue/' + SLUG[jcd] + '-motor.html')}">モーター一覧</a></p>
 <section class="panel"><h2>コース別1着率 <small>公式・{e((load_json(Path(__file__).parent / 'venues.json', {}) or {}).get('period', ''))}</small></h2><div class="courses">{bars}</div></section>
-<section class="panel"><h2>コース別成績と決まり手 <small>直近1年・{int(vn):,}レース</small></h2><div class="tbl-wrap"><table class="t-vc"><thead><tr><th>コース</th><th class="r">1着率</th><th class="r">全国</th><th class="r">2連対率</th><th class="r">3連対率</th><th>1着の決まり手</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
+<section class="panel"><h2>コース別成績と決まり手 <small>直近1年・{int(vn):,}レース</small></h2><div class="tbl-wrap"><table class="t-vc"><thead><tr><th>コース</th><th class="r">1着率</th><th class="r">2連対率</th><th class="r">3連対率</th><th>決まり手（%）</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 {f'<p class="sub">1コースの負け方（全レースに対する割合）：{e(loss)}</p>' if loss else ''}</section>
 {self.venue_extra(jcd)}"""
             self.put(page.path, page.render(f"{v['name']}競艇場（ボートレース{v['name']}）の今日の予想・特徴・コース別1着率｜{SITE_NAME}",

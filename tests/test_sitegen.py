@@ -99,6 +99,10 @@ def test_pages_and_links(tmp_path):
     assert len([p for p in files if p.startswith("racer/")]) > 1000
     assert 'id="page-freshness"' in files['venue/kiryu.html']
     assert 'data-revision="2026-09-25T20:00"' in files['venue/kiryu.html']
+    # 場ページ：決まり手は1つずつの並び（%は見出し）、全国は1着率の下。モーター一覧は下線リンクではなくボタン
+    vk = files['venue/shimonoseki.html']
+    assert '<th>決まり手（%）</th>' in vk and 'class="vc-kim"' in vk and 'class="vc-nat">全国 ' in vk and '<th class="r">全国</th>' not in vk
+    assert 'class="pill-link pill-link-sm" href="/venue/shimonoseki-motor">モーター一覧</a>' in vk and 'モーター一覧 →' not in vk
     assert 'id="page-freshness"' not in files['venue/omura.html']
     # トップ v4：見出し1行→締切3枚→24場グリッド→バフ・狙い目の2列→入口ボタン2×2。説明文・ヒーロー画像は置かない
     top = files['index.html']
