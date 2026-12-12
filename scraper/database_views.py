@@ -52,7 +52,7 @@ def titles_panel(events,toban,venues):
     for ev in events:
         f=ev['final'];win=toban in f['winners']
         rows.append([rd.date(f['date'])+'<small>'+e(venues.get(ev['venue'],{}).get('name',ev['venue']))+(' '+str(f['race'])+'R' if f.get('race') else '')+'</small>',e(ev['grade'] or '格付未確認'),('<b class="db-gold">優勝</b>' if win else '優出')+'<small>'+e(ev['title'])+'</small>'])
-    return rd.section('保存結果から確認できた優勝・優出',matrix(['日付・場','格付','結果・開催名'],rows),'公式Kファイルで「優勝戦」を確認できたレースのみ。準優勝戦は含めません。格付の記載が確認できない開催は未確認と表示します。生涯の優勝回数やSG出場回数の一覧ではありません。公式期別の優出・優勝回数も参照してください。')
+    return rd.section('保存結果から確認できた優勝・優出',matrix(['日付・場','格付','結果・開催名'],rows),'公式Kファイルで「優勝戦」と確認できたレースだけ（生涯の優勝回数ではありません）。')
 
 
 def official_finals_panel(records):
@@ -62,7 +62,7 @@ def official_finals_panel(records):
         place=str(r.get('place') or '')
         result='優勝' if place=='1' else place+'着' if place.isdigit() else place or '記載なし'
         rows.append([rd.date(r['date'])+'<small>'+e(r['venue'])+'</small>',e(r['name'])+'<small>'+e(r['group'])+'</small>',f'<a href="{url}">'+e(result)+'</a>'])
-    return rd.section('公式SG・PG1・G1記録集の決勝履歴',matrix(['日付・場','大会・記録集区分','結果'],rows),'公式記録集の決勝出走表で登番を照合した記録です。大会の記録集区分は、過去の開催当時の格付と異なる場合があります。全SG出場回数とは異なり、予選のみの出場は含みません。未取得の大会を0回とは扱いません。')
+    return rd.section('公式SG・PG1・G1記録集の決勝履歴',matrix(['日付・場','大会・記録集区分','結果'],rows),'公式記録集の決勝出走表で照合した分（全SG出場回数とは異なり、予選だけの出場は含みません）。')
 
 
 def catalog_pages(site,Page,venues):

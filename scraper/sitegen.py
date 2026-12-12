@@ -508,7 +508,7 @@ class Site:
         head = "".join(f'<th class="r">{e(lab)}</th>' for _, lab in cols)
         return (f'<section class="panel"><h2>このコースの成績 <small>直近2年・上から1着率・平均ST・走数</small></h2>'
                 f'<div class="tbl-wrap"><table class="cond"><thead><tr><th>艇</th>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
-                f'<p class="sub">今日のコース（展示後は進入）での成績を、全体・この場・今日の風・今日の波高に分けたもの。1着率の緑は同じコース・同じ条件の全選手の平均よりはっきり良い（1.3倍以上）、赤は悪い（0.7倍以下）。風は2m以下を「風2m以下」にまとめ、それより強いときは追い風・向かい風・横風に分けています。5走未満は「-」。</p></section>')
+                f'<p class="sub">今日のコース（展示後は進入）での成績。1着率の緑は同じ条件の平均の1.3倍以上、赤は0.7倍以下。5走未満は「-」。</p></section>')
 
     def meeting_block(self, d, jcd, race, page):
         from .meeting_views import block
@@ -536,7 +536,7 @@ class Site:
         if rows:
             reference = (f'<details class="panel ex-reference ex-compact" id="ex-reference"><summary>普段との比較／チルト</summary>'
                          f'<div class="tbl-wrap"><table class="t-ex"><thead><tr><th>艇</th><th class="r">通常の<br>展示1位率</th><th class="r">チルト</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
-                         '<p class="sub">今節平均は「節間」タブへ。通常の展示1位率は、過去2年で展示タイムが6艇中1位だった割合（25％以上は緑）。同タイム1位を含み、今回の1着確率ではありません。</p></details>')
+                         '<p class="sub">展示1位率は、過去2年で展示タイムが1位だった割合（25％以上は緑）。今節平均は「節間」タブへ。</p></details>')
         times = self.oriten_block(race, p)
         from .parts_view import block as parts_block
         parts = parts_block(race, bt)
@@ -586,7 +586,7 @@ class Site:
         if late:
             note += "詳細展示は締切後に補完した公式掲載値です（締切前の予想には未使用）。"
         return (f'<section class="panel ex-compact ex-primary"><h2>展示タイム・足の比較</h2>'
-                + ('' if ot else '<p class="ex-data-status">一周・まわり足・直線などの詳細展示は未取得です。現在は展示タイムのみ表示しています。</p>')
+                + ('' if ot else '<p class="ex-data-status">詳細展示は未取得（一周・まわり足・直線）。展示タイムだけ表示しています。</p>')
                 +
                 f'<div class="tbl-wrap"><table class="t-ori{" ex-many" if len(items) > 4 else ""}{" ex-dense" if len(items) > 5 else ""}"><thead><tr><th>艇</th>{head}</tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
                 f'<details class="ex-explain"><summary>順位の見方</summary><p class="sub">{e("・".join(tops))}</p><p class="sub">{note}</p></details></section>')
@@ -634,7 +634,7 @@ class Site:
             li.append(f"<li>{head}：{base}{tail}</li>")
         return f"""<section class="panel"><h2>F持ちのスタート <small>フライング後、同じコースでのスタートの変化</small></h2>
 <ul class="comments">{"".join(li)}</ul>
-<p class="sub">過去2年の検証：F後のスタート順が平均4番目以降の選手が2・3コースにいると、すぐ外の艇の1着率が同じ級別の平均より1〜2ポイント高くなっていました。</p></section>"""
+<p class="sub">過去2年：F後のスタート順が平均4番目以降の選手が2・3コースにいると、すぐ外の艇の1着率が同じ級の平均より1〜2ポイント高い。</p></section>"""
 
     # ------------------------------------------------------------ スタート展示（スリット図）
     BOAT = {1: ("#F4F6F8", "#1B1B1B"), 2: ("#23272B", "#FFFFFF"), 3: ("#E0362C", "#FFFFFF"),
@@ -743,7 +743,7 @@ class Site:
 <h2>予想スリット動画 <small>目安ST＋行き足＋伸び</small></h2>
 <canvas width="1280" height="720" role="img" aria-label="展示タイム換算によるスタートから1マークまでの隊形予想"></canvas>
 <div class="slit-controls"><button type="button" class="btn" disabled>再生</button><button type="button" class="btn slit-zoom" aria-pressed="false" disabled>到達差を拡大</button></div><p class="slit-view-note sub" aria-live="polite">全体表示は0〜150m。拡大表示は位置の見やすさだけを変えます。</p><p class="slit-status sub" role="status">表示すると、このレースの記録だけを読み込みます。</p>
-<div class="slit-chips"></div><p class="sub">実時間約7秒を5秒で再生。展示進入を仮定した直線換算で、1マークの攻防・実測距離ではありません。まわり足の独自補正は加えていません。</p></section>'''
+<div class="slit-chips"></div><p class="sub">実時間約7秒を5秒で再生。展示の進入での直線換算です（実際の距離ではありません）。</p></section>'''
         return f'<div class="slit-pair">{static}{animation}</div><script src="{page.u("slit.js")}" defer></script>'
 
     # ------------------------------------------------------------ 進入の入れ替え（出走表の下・押したときだけ開く）
@@ -953,7 +953,7 @@ class Site:
 <li>✅ 逃げたときの2着の軸：{bt(hp["axis"])} {e(hp["axis_name"])}（{hp["axis_course"]}コース）が {pct(hp["p_axis"])}</li>
 <li>✅ 3着は上位{len(hp["thirds"])}艇に絞り、{cut}は切り</li></ul>
 <p>{comp}</p><div class="bets">{cells}</div>{hit}
-<p class="sub">過去診断では、強いインと3コース巧者を組み合わせた1-3-相手4点は回収率80.8%でした（2026年4月以降、展示進入一致の961レース・確定配当）。この予想3点の成績ではありません。イン優勢でも高配当の相手を別に検証します。</p></section>"""
+<p class="sub">参考：強いイン×3コース巧者の1-3-相手4点は回収率80.8%（2026/4以降・961レース）。この3点の成績ではありません。</p></section>"""
 
     def tsuke_block(self, race, p, res):
         tp = p.get("tsuke_pick")
@@ -1097,9 +1097,9 @@ class Site:
                 tickets=''.join(f'<span class="bet">{combo(t["combo"])}<b class="odds">{t["odds"]:g}倍</b><small>固定時AI {pct(t["probability"],1)}</small></span>' for t in shadow['tickets'])
                 shadow_note='<p class="primary-note">別の穴券を研究用に締切前記録していますが、採用券に追加しません。</p>'
         return ('<section class="evidence-panel" id="evidence"><div class="evidence-title"><div><span class="eyebrow">RACE INSIGHT</span><h2>機力・本人比展示・穴の根拠</h2></div><span class="pill">予想時の保存情報</span></div>'
-                f'<div class="evidence-reason"><b>穴・攻めの材料</b><p>{e(reason)}</p><small>的中しやすさと、オッズに対して狙う価値は別に確認します。高配当だけを理由に買い目を増やしません。</small></div>'
+                f'<div class="evidence-reason"><b>穴・攻めの材料</b><p>{e(reason)}</p></div>'
                 f'{shadow_note}<div class="evidence-grid">{"".join(cards)}</div>'
-                '<p class="sub">円はAIの1着確率。基礎は場とコースの学習スコア、補正は保存済みスコアを「選手→機力→展示→スタート→展開・水面」の順に6艇へ加えたときの確率差（pt）の概算です。順序と相手の補正に依存し、独立した効果や実測勝率ではありません。丸め誤差があります。複合展示は事実メモで重複加点せず、未保存値は後日の機歴で補いません。攻め方や意図は数値だけで断定できません。</p></section>')
+                '<p class="sub">円はAIの1着確率。内訳は「選手→機力→展示→スタート→展開・水面」の順に足したときの差の目安です（それぞれ独立した効果ではありません）。</p></section>')
 
     @staticmethod
     def in_survivor_block(race):
@@ -1544,7 +1544,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         body = f"""<section style="display:grid;gap:6px"><span class="eyebrow">{jdate(d)}</span>
 <h1>{jdate(d)}のボートレース 払戻金一覧</h1>
 <p class="sub">{summary}{'　最終更新 ' + e((self.idx.get('updated_at') or '')[11:]) + '（5分ごとに自動更新）' if is_today else ''}</p>
-<p class="sub">3連単の組番・払戻金・人気。1万円以上（万舟）は赤字。「的中」は採用した予想券に入っていたレースです。一本化導入前は本線・押さえを対象とした旧判定を保持しています。組番をタップすると予想と結果へ。</p>
+<p class="sub">3連単の組番・払戻金・人気。1万円以上（万舟）は赤字。「的中」は採用した予想券に入っていたレース。組番をタップすると予想と結果へ。</p>
 {f'<p class="rnav">{nav}</p>' if nav else ''}</section>
 <div class="rgrid">{''.join(cards)}</div>
 {f'<p class="sub" style="margin:0">外れたレースの検証も含めて、夜にXへ投稿しています。 {X_PROFILE_LINK}</p>' if is_today else ''}"""
@@ -1741,7 +1741,9 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
     def targets_page(self):
         page = Page("targets.html")
         cour, (p1, esc), (nat_mk, mk) = self.rankings()
-        op_note = (self.report.get("overperf") or {}).get("note", "")
+        o16 = ((self.report.get("overperf") or {}).get("overall") or {}).get("1.6") or {}
+        op_note = (f'スコア{OP_MARK}以上の艇：実際の1着 {pct(o16["win"], 1)}／オッズの見立て {pct(o16["market"], 1)}／実力からの見込み {pct(o16["base"], 1)}（{o16["n"]:,}艇）。'
+                   '市場もかなり織り込んでいます。') if o16.get("n") else ""
         method_date = lambda d: f'{d[:4]}/{d[4:6]}/{d[6:]}' if len(d) == 8 and d.isdigit() else '未確認'
 
         def rname(t):
@@ -1775,17 +1777,15 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         warn = ""
         body = f"""<section style="display:grid;gap:6px"><h1>狙い目レーサーまとめ｜実力以上にコースで勝てる選手・捲られやすいイン</h1>
 <div class="panel" style="display:grid;gap:6px"><b>ただ強い選手ではなく「実力のわりに、そのコースで勝てる選手」</b>
-<p style="margin:0">A1の選手はどのコースでもよく勝つので、コース別1着率の順位ではA1が並ぶだけです。ここでは全国勝率・級別・コースから「実力どおりなら何%勝てるか」を出し、実際の1着率がそれを何倍上回っているか（<b>スコア</b>）で並べています。スコア1.6＝実力から見込まれるより6割多く勝っている。</p>
+<p style="margin:0">全国勝率・級別から見込む1着率に対して、そのコースで実際に何倍勝っているか（<b>スコア</b>）の順。1.6＝見込みより6割多く勝っている。</p>
 <p class="sub" style="margin:0">{e(op_note)}</p></div>
-<p class="sub">公式の競走成績（直近1年）から毎日自動で集計。出走が少ない選手ほどスコアを1に寄せています。</p>
-<p class="sub tm-period">決まり手集計：{method_date(self.op_since)}〜{method_date(self.op_through)}。横棒全体は巧者スコアと同じ対象出走の100％です。</p>
-<details class="more"><summary>横棒の集計条件</summary><p>6艇・進入・番組情報などを確認できる、巧者スコアと同じ走だけを集計しています。固定進入や欠損等は同じ条件で除外。「その他」は逃げ・抜き・恵まれ。決まり手が不明の1着は「未確認」として区別します。決まり手は1着になった結果の内訳で、攻めを試みた全回数に対する成功率ではありません。</p></details>
+<details class="more"><summary>集計の条件</summary><p class="tm-period">公式の競走成績（直近1年）。出走が少ない選手ほどスコアを1に寄せています。決まり手：{method_date(self.op_since)}〜{method_date(self.op_through)}、巧者スコアと同じ走だけ。「その他」は逃げ・抜き・恵まれ、不明は「未確認」。</p></details>
 <p class="toc">{' '.join(f'<a href="#c{c}">{c}コース</a>' for c in range(2, 7))} <a href="#esc">逃げ</a> <a href="#mk">捲られやすいイン</a></p></section>
 {self.today_targets(page)}
 {''.join(secs)}
 <section class="panel" id="esc"><h2>実力以上にインで逃げる選手 <small>1コース{OP_MIN}走以上・全国の1コース1着率 {pct(p1, 1)}</small></h2><div class="tbl-wrap"><table class="t-esc"><thead><tr><th class="r">#</th><th>選手</th><th class="r">1コース出走</th><th class="r">実際の1着率</th><th class="r">実力どおりなら</th><th class="r">スコア</th></tr></thead><tbody>{esc_rows}</tbody></table></div></section>
 <section class="panel" id="mk"><h2>捲られやすいイン <small>1コースで他艇の捲りに負けた割合・全国 {pct(nat_mk, 1)}</small></h2><div class="tbl-wrap"><table class="t-mk"><thead><tr><th class="r">#</th><th>選手</th><th class="r">1コース出走</th><th class="r">捲られ率</th><th class="r">逃げ率</th></tr></thead><tbody>{mk_rows}</tbody></table></div>
-<p class="sub">この選手がインのときは、3・4コースの捲りが決まりやすい傾向があります（過去2年の検証で、捲られやすいイン×捲りの多い3コースの組み合わせは捲り勝ち率が約6倍）。</p></section>
+<p class="sub">捲られやすいイン×捲りの多い3コースは、捲り勝ち率が約6倍（過去2年）。</p></section>
 {warn}"""
         self.put("targets.html", page.render(f"狙い目レーサーまとめ｜コース別巧者ランキング・捲られやすいイン｜{SITE_NAME}",
                                              "ボートレースの狙い目レーサー。2〜6コースのコース巧者ランキング、インの逃げが強い選手、捲られやすいインを公式データから毎日集計。", body, [("", "狙い目レーサー")]))
@@ -1900,9 +1900,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                         f'<p class="sub">点1つが1走。横が展示のスタートタイミング、縦が本番のスタートタイミング。黄色い点線より上なら「本番の方が遅い」。色はコース（今回のコースを濃く表示）、オレンジの縦線が今回の展示ST。</p>'
                         f'<p><a href="{back}">← {e(v["name"])} {r["rno"]}R の予想に戻る</a></p></section>'
                         + "".join(cards) +
-                        '<section class="panel"><h2>本番STの目安の見方</h2><p>展示STの散布図と本番STの目安は参照対象が異なります。新しい目安は、展示と本番が両方保存された走だけに限定せず、前日までの本番STを使います。'
-                        '当地同コースの平均を走数に応じて普段のコース平均へ寄せ、今節平均は分けて表示します。締切前に保存した新しい目安がないレースでは、従来の展示・本番対応データの平均を表示します。'
-                        '展示STの数値そのものは新しい目安に混ぜません。目安の改善が、舟券の的中率や回収率の改善を意味するわけではありません。</p></section>')
+                        '<section class="panel"><h2>本番STの目安の見方</h2><p>本番STの目安は、前日までの本番STの平均（当地の同じコース。走数が少ないときは普段のコース平均に寄せる）。展示STの数字は混ぜていません。</p></section>')
                 self.put(page.path, page.render(f"{v['name']}{r['rno']}R 展示STと本番ST｜{SITE_NAME}",
                                                 f"{jdate(d)} {v['name']}{r['rno']}Rの出走選手6人の、展示スタートと本番スタートの関係。", body,
                                                 [(f"venue/{SLUG[v['jcd']]}.html", v["name"]), (f"race/{d}/{SLUG[v['jcd']]}-{r['rno']}.html", f"{r['rno']}R"), ("", "展示STと本番ST")], noindex=True))
@@ -2336,7 +2334,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             cards.append(f'<a class="vt on{"" if jcd in held else " off"}" href="{page.u("venue/" + SLUG[jcd] + "-motor.html")}"><b>{e(VENUES[jcd]["name"])}</b>'
                          f'<span>{"本日開催" if jcd in held else "&nbsp;"}</span><span class="st" style="font-size:12px">{sub}</span>{top}</a>')
         body = f"""<h1>モーター一覧</h1>
-<p class="sub">場を選ぶと、各モーターの2連対率・3連対率と、保存されている全使用履歴が見られます。公式確認済みの場以外は交換日を推定しています。使用者ごとに期間と着順をまとめ、古い履歴は折りたたんでいます。登録せずに使うメモはこの端末に保存します。</p>
+<p class="sub">場を選ぶと、各モーターの2連対率・3連対率と使用履歴が見られます。交換日は、公式で確認できた場以外は推定です。</p>
 <div class="vtiles">{''.join(cards)}</div>"""
         self.put(page.path, page.render(f"ボートレース全24場のモーター一覧（2連対率・前節の使用者）｜{SITE_NAME}",
                                         "全24場のモーターを場ごとに一覧。2連対率・3連対率と、保存済みの全使用者・期間・レースごとの着順。", body, [("", "モーター一覧")]))
@@ -2409,7 +2407,6 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                                  f'<span class="mt-period-stat">{len(rows)}記録 <span>2着以内 {top2}回</span></span>'
                                  f'</summary><div class="mt-period-body"><a href="{self.racer_link(page, t) or "#"}">選手データ →</a>'
                                  f'<div class="mt-finishes">{res}</div></div></details>')
-                parts.append('<p class="sub mt-history-note">新しい順。同じ使用者の記録が2日以内で続く期間をまとめています。公式の節区分ではありません。節途中の交代も分けて表示します。記録件数には欠場・事故も含みます。着順を押すと公式結果を確認できます。保存データの欠落は補完していません。</p>')
                 return ''.join(parts)
 
             cards = []
@@ -2431,17 +2428,17 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             official = period.get("source") == "official_confirmed" or any(
                 m.get("history_boundary_source") == "official_confirmed" for m in ms.values())
             boundary_note = (f'現モーターの使用開始は{sh}（公式確認済み）。' if official else
-                             f'交換推定日は{sh}。番組表の2連率0％から判定しており、公式の初卸日とは未照合です。' if sh else '交換日は未確認です。')
+                             f'交換推定日は{sh}（番組表から推定。公式の初卸日は未確認）。' if sh else '交換日は未確認です。')
             if jcd in getattr(self, "motor_periods", {}).get("pending", {}):
                 boundary_note = "新モーターへの切り替えを確認中です。"
             empty = "新モーターの使用履歴を集計中です。" if period else "モーターのデータを集めているところです。"
             body = f"""<h1>{e(v['name'])}のモーター一覧</h1>
-<p class="sub">号機をタップすると、初回保存から最終使用記録までの履歴が開きます。各使用期間を開くとレースごとの着順を確認できます。{boundary_note}登録せずに使うメモはこの端末に保存します。</p>
-<p class="sub mt-award-legend">{award_badge('finalist')} 優勝戦出走　{award_badge('champion')} 優勝戦1着。公式のレース名・進入・結果で確認できた記録に表示します。</p>
+<p class="sub">号機をタップすると使用履歴が開きます（新しい順。同じ使用者の記録が2日以内で続く期間を1つにまとめたもので、公式の節区分ではありません）。{boundary_note}</p>
+<p class="sub mt-award-legend">{award_badge('finalist')} 優勝戦出走　{award_badge('champion')} 優勝戦1着</p>
 <div class="mt-sort"><label for="motor-sort">並び順</label><select id="motor-sort"><option value="top2">2連対率が高い順</option><option value="top3">3連対率が高い順</option><option value="finals">優出が多い順</option><option value="wins">優勝が多い順</option><option value="starts">出走が多い順</option><option value="number">号機順</option></select><span class="sub" id="motor-sort-status" role="status" aria-live="polite"></span></div>
-<p class="sub mt-count-note">優出・優勝回数は保存済み機歴で確認できた回数です。優出回数には優勝も含みます。</p>
+<p class="sub mt-count-note">優出回数には優勝も含みます。</p>
 <div class="mt-list">{''.join(cards) or f'<p class="empty">{empty}</p>'}</div>
-<p class="sub">データ：BOAT RACE公式の競走成績・番組表から独自集計。一覧の出走回数・連対率は選手責任外の失格・欠場（S0・L0・K0）を除外します。全使用履歴の記録件数にはこれらも含めます。取得期間や欠落により公式表示と異なる場合があります。展示の順位は、展示タイムが6艇平均より速い順です。<a href="{page.u('venue/' + SLUG[jcd] + '.html')}">{e(v['name'])}の水面の特徴 →</a></p>"""
+<p class="sub">データ：BOAT RACE公式の競走成績・番組表から独自集計（出走回数・連対率は S0・L0・K0 を除く）。展示の順位は、展示タイムが6艇平均より速い順。<a href="{page.u('venue/' + SLUG[jcd] + '.html')}">{e(v['name'])}の水面の特徴 →</a></p>"""
             self.put(page.path, page.render(f"{v['name']}ボートレース場のモーター一覧（2連対率・3連対率・前節の使用者）｜{SITE_NAME}",
                                             f"{v['name']}のモーターを2連対率・3連対率の順に一覧。保存済みの全使用者・使用期間・着順と、展示タイムの順位。", body,
                                             [("motor.html", "モーター一覧"), ("", v["name"])], script=f'<script src="{page.asset("motor.js")}" defer></script>'))
@@ -2731,21 +2728,16 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
 <section class="panel premium-feature">
 <div><span class="guide-label">MOTOR</span><h2>モーター評価</h2>
 <p>各レースの「プレミアム」タブに、6艇のモーター評価がならびます。</p>
-<ul><li>公式の計測データ（展示タイム・直線タイム・まわり足・一周タイムなど）を全場ぶん集めて、独自の計算で数値化</li>
-<li>同じレースの6艇とくらべた差に直すので、その日の水面や風のちがいに左右されにくい</li>
-<li>直近3節の走りを、新しいものほど重く見て集計</li>
-<li>選手の腕のぶんは差し引き。速い選手が乗ったぶんだけ減点して、モーターだけの力に近づけています（加点はしません）</li>
-<li>公式の数字が無い項目は、公式の別の数字から算出。その評価には「算」の印を付けます</li>
-<li>公式の数字が少ない場（江戸川など）は、展示リプレイの映像から艇ろぐが独自に計測する仕組みを準備中。入ったら「独」の印で分かるようにします</li>
-<li>同じ場の全モーターの中での順位を S・A・B・C・D で表示。毎晩、自動で更新</li>
-<li>モーターが入れかわったら、古いモーターの成績は引きつぎません</li></ul></div>
+<ul><li>公式の計測データ（展示・直線・まわり足・一周など）を、同じレースの6艇との差にして集計（直近3節、新しいほど重く）</li>
+<li>速い選手が乗ったぶんは差し引き。公式の数字が無い項目は別の数字から算出し「算」の印</li>
+<li>同じ場の全モーターの中での順位を S〜D で表示。毎晩更新。モーターが入れかわったら引きつがない</li></ul></div>
 <figure><img src="{page.u('img/premium-motor.webp')}" width="784" height="976" loading="lazy" alt="モーター評価の見本。6艇それぞれに、展示・伸び・まわり足・立ち上がり・総評の評価が S から D でならんでいる">
 <figcaption>画面の見本（数字は例です）</figcaption></figure>
 </section>
 <section class="panel premium-panel">
 <span class="guide-label">GRADES</span><h2>評価の見方</h2>
 <div class="premium-grades premium-table"><span><strong data-grade="S">S</strong>とくに良い</span><span><strong data-grade="A">A</strong>良い</span><span><strong data-grade="B">B</strong>ふつうより上</span><span><strong data-grade="C">C</strong>ふつうより下</span><span><strong data-grade="D">D</strong>下位</span><span><b>—</b>評価保留</span></div>
-<p class="sub">評価は、同じ場のモーターの中での位置です。データが少ない項目や、その場が公式に出していない項目は「—」（評価保留）になります。節の初日は「—」が多くなります。</p>
+<p class="sub">データが少ない項目は「—」（節の初日は多め）。</p>
 </section>
 <section class="panel premium-panel">
 <span class="guide-label">PRICE</span><h2>料金</h2>
@@ -2802,19 +2794,19 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
                 base=report.get('baseline_on_same_races') or {}
                 shadow=report.get('shadow') or {}
                 forward=('<section class="panel evidence-reason"><h2>締切前固定の前向き仮想購入</h2>'
-                         '<p>根拠のある外艇をAI確率とオッズで絞った検証用の穴券を、本線＋押さえと同じレースで比較します。各券100円の仮想購入で、実購入成績ではありません。</p>'
+                         '<p>AIとオッズで選んだ外艇の穴券を、本線＋押さえと同じレースで比べています（各券100円の仮想購入）。</p>'
                          f'<div class="tbl-wrap"><table><thead><tr><th>戦略</th><th>決済件数</th><th>的中率</th><th>総回収率</th></tr></thead><tbody><tr><td>本線＋押さえ（比較対象レース）</td><td>{base.get("races",0)}</td><td>{pct(base.get("hits",0)/base["races"]) if base.get("races") else "未算出"}</td><td>{pct(base.get("gross_roi"),1) if base.get("gross_roi") is not None else "未算出"}</td></tr>'
                          f'<tr><td>根拠付き穴券（検証中）</td><td>{shadow.get("races",0)}</td><td>{pct(shadow.get("hits",0)/shadow["races"]) if shadow.get("races") else "未算出"}</td><td>{pct(shadow.get("gross_roi"),1) if shadow.get("gross_roi") is not None else "未算出"}</td></tr></tbody></table></div>'
-                         '<p class="sub">完全な締切前入力・5分以内のオッズ・固定券・モデル指紋・公式返還を監査。旧形式や欠測は除外します。過去診断と分離し、少数件では改善を認定しません。予想値×オッズが高くても利益は保証しません。</p></section>')
+                         '<p class="sub">締切前に固定した券だけを数えています。利益を保証するものではありません。</p></section>')
                 inside_report=load_json(DATA/'in_survivor_forward.json',{}) or {}
                 inside=inside_report.get('shadow') or {}
                 paired=inside_report.get('baseline_on_same_races') or {}
                 forward+=('<section class="panel"><h2>イン残り高配当の前向き研究</h2>'
-                          '<p>1コースに実績があり、3コースにも勝ち筋があるレースを対象に、1頭で3コースが2・3着に入る高配当券を締切前に最大2点固定して比較します。</p>'
+                          '<p>1コースが残り、3コースが2・3着に入る高配当券（締切前に最大2点固定）を、同じレースの採用予想と比べています。</p>'
                           f'<div class="tbl-wrap"><table><thead><tr><th>同じ対象レース</th><th>決済件数</th><th>的中率</th><th>総回収率</th></tr></thead><tbody>'
                           f'<tr><td>採用予想</td><td>{paired.get("races",0)}</td><td>{pct(paired.get("hits",0)/paired["races"]) if paired.get("races") else "未算出"}</td><td>{pct(paired.get("gross_roi"),1) if paired.get("gross_roi") is not None else "未算出"}</td></tr>'
                           f'<tr><td>イン残り研究券</td><td>{inside.get("races",0)}</td><td>{pct(inside.get("hits",0)/inside["races"]) if inside.get("races") else "未算出"}</td><td>{pct(inside.get("gross_roi"),1) if inside.get("gross_roi") is not None else "未算出"}</td></tr>'
-                          '</tbody></table></div><p class="sub">各券100円の仮想購入。過去診断の80.8%はこの前向き成績ではありません。未決済や取得時刻未確認の古いレースを含めません。</p></section>')
+                          '</tbody></table></div><p class="sub">各券100円の仮想購入。</p></section>')
             if path == 'logic.html':
                 # Keep existing shared URLs working while showing the unified page.
                 forward = ''

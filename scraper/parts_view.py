@@ -35,5 +35,5 @@ def block(race, boat_badge):
             f'<small>{status}</small></summary>'
             '<div class="parts-tiny-body" tabindex="0" role="region" aria-label="部品交換の詳細">'
             + ''.join(rows)
-            + '<p>このレースの公式掲載内容。記載のある艇のみ。節間の累積履歴ではありません。'
+            + '<p>このレースの公式掲載内容（記載のある艇のみ。節間の累積履歴ではありません）。'
             + source + '</p></div></details>')

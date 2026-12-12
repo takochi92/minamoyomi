@@ -23,7 +23,7 @@ def render(page, report):
                      f'<small>出走条件 {90 if tier == "A1" else 80}走</small></article>')
     quality = f'<p class="sw-warning">対象期間内に公式ファイル未確認の日が{len(report["missing_days"])}日あります。欠落により数値が変わる可能性があります。</p>' if report['missing_days'] else ''
     if report.get('grade_unresolved_races'):
-        quality += '<p class="sw-warning">併催などで級区分を確認できないレースがあるため、今期のボーダー試算を見送っています。目標勝率の初期値には前回公式ボーダーを使います。</p>'
+        quality += '<p class="sw-warning">級区分が確認できないレースがあるため、今期の試算は見送り。初期値は前回の公式ボーダーです。</p>'
     public = {k: v for k, v in report.items() if k not in {'f_period', 'f_preparing', 'new_start', 'f_players', 'fl_leave'}}
     public['players'] = [{k: v for k, v in p.items() if k != 'f'} for p in report['players']]
     payload = json.dumps(public, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
@@ -34,8 +34,7 @@ def render(page, report):
 
 <section class="sw-overview" id="border"><h2>目標勝率 <small>公式確定ではありません</small></h2>
 <div class="sw-borders">{''.join(cards)}</div>
-<details class="sw-method"><summary>条件・計算方法・出典</summary><p class="sw-warning">勝率だけで昇格・維持は決まりません。出走回数・2連対率30％・3連対率40％・事故率0.70以下などの条件があります。試算は参考名簿{report['roster_n']:,}人の20％枠を使用。期末の登録人数・同率時の扱い・正式な事故点・特殊開催等により変わります。</p>{quality}<p>公式の保存済み競走成績に、公式年間日程のSG・G1・G2区分と優勝戦加点を合わせて再計算しています。特殊開催・併催の扱いなどで公式勝率と一致しない場合があります。事故点は結果から確認できる分の下限で、不良航法等の点は未収録です。「昇格確定」「降格確定」を示すページではありません。</p>
-<p>A1は90走、A2は80走以上を試算条件としています。計算条件が未確認の走は追加加点を0〜4点として2通り計算し、差が出る場合は試算幅を表示します。公式ボーダーを保証する範囲ではありません。目標勝率の初期値は試算の高い側です。目標ラインは変更でき、各選手の現在級と勝率との差を確認できます。表示を見て選手の意図・走り方を断定しないでください。</p>
+<details class="sw-method"><summary>条件・計算方法・出典</summary><p class="sw-warning">勝率だけでは決まりません（出走回数・2連対率30％・3連対率40％・事故率0.70以下など）。試算は参考名簿{report['roster_n']:,}人の20％枠。</p>{quality}<p>公式の競走成績から、SG・G1・G2と優勝戦の加点を入れて再計算。公式の勝率と一致しないことがあります。事故点は結果から分かる分だけ。A1は90走、A2は80走以上で試算し、加点が分からない走は0〜4点の幅で出します。</p>
 <p><a href="https://www.boatrace.jp/owpc/pc/extra/enjoy/guide/jiten/07/y_047.html" target="_blank" rel="noopener">公式の級別基準</a> ／ <a href="https://www.boatrace.jp/owpc/pc/site/news/2025/04/42234/" target="_blank" rel="noopener">2025年5月からの改正</a> ／ <a href="https://www.boatrace.jp/owpc/pc/extra/enjoy/guide/jiten/17/y_164.html" target="_blank" rel="noopener">着順点</a></p></details></section>
 <section class="panel sw-browser"><h2>あと何走・何着が必要？</h2>
 <div class="sw-controls"><label>見る級<select id="sw-tier"><option>A1</option><option>A2</option></select></label><label>目標勝率<input id="sw-target" type="number" min="0" max="12" step="0.01" value="{report['borders']['A1']['win'] or report['borders']['A1']['previous_official'] or 6.3:.2f}"></label>
@@ -45,8 +44,8 @@ def render(page, report):
 <div id="sw-scenario" hidden><label>残り走数（仮定）<input id="sw-remaining" type="number" min="1" max="12" step="1" value="2"></label>
 <label>競走（仮定）<select id="sw-kind"><option value="general">一般・G3</option><option value="graded">G1・G2</option><option value="sg">SG</option></select></label>
 <label class="sw-final"><input id="sw-final" type="checkbox">最後の１走は優勝戦と仮定</label></div></div>
-<details class="sw-method"><summary>必要点の計算について</summary><p>現在級：{class_note}の適用級。審査対象期と級の適用期は別です。</p><p>「あと何着」は設定した目標勝率に対する参考条件です。本日以降の出走は決めつけず、期末当日以外は本日の残りと期末全体を区別します。仮定モードでは残り走数・競走を自分で指定できます。</p><p>必要点＝目標勝率×（現在の出走数＋残り走数）−現在の着順点合計を、整数の点まで切り上げます。丸め前の勝率が目標以上となる条件で、公式発表の端数処理や級別の確定判定ではありません。SG・G1・G2・優勝戦の着順点、出走回数・連対率・確認できた事故点の条件も合わせて確認します。今後は事故・欠場・同着なしを仮定し、不良航法など未収録の事故点と動く全国ボーダーは別に確認が必要です。</p></details>
+<details class="sw-method"><summary>必要点の計算について</summary><p>現在級：{class_note}の適用級。審査対象期と級の適用期は別です。</p><p>必要点＝目標勝率×（いまの出走数＋残り走数）−いまの着順点の合計（整数に切り上げ）。今後の事故・欠場・同着は無いと仮定した目安です。</p></details>
 <p class="sub" id="sw-count" aria-live="polite"></p><div class="sw-list" id="sw-list"></div><button class="btn" id="sw-more" type="button" hidden>もっと見る</button>
-<noscript><p>絞り込み一覧にはJavaScriptが必要です。上のボーダーと出典はそのまま確認できます。</p></noscript></section>
+<noscript><p>一覧の表示には JavaScript が必要です。</p></noscript></section>
 <p class="sub"><a href="{page.u('racer/index.html')}">選手・モーター検索へ戻る →</a></p>
 <script id="sw-data" type="application/json">{payload}</script><script src="{page.asset('season.js')}" defer></script>'''

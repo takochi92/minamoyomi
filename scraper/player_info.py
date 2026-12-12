@@ -152,8 +152,7 @@ def f_page(page, data):
 <p class="pi-legend">休み：<b class="pi-mark pi-mark-unserved">未</b> まだ休んでいない　<b class="pi-mark pi-mark-served">済</b> 休みが終わった（<small>推</small>＝レース結果からの推定）</p>
 <p id="pi-count" class="sub" role="status"></p><div id="pi-list" class="pi-list"></div><button id="pi-more" class="btn" type="button" hidden>もっと見る</button></section>
 <details class="more"><summary>未・済の決め方</summary><p>F休みは、期の1本目のFで30日、2本目で60日、3本目で90日。分けずに続けて取ります。</p>
-<p><b>未</b>：Fのあと、必要な日数ぶん続けてレースに出ていない時期が一度もない選手です。休みはまだ終わっていません（レース結果から確実に言えます）。公式資料に未消化とある選手も未です。</p>
-<p><b>済</b>：公式資料に消化済みとある選手。<small>推</small>が付いたものは、Fのあと必要な日数ぶん続けてレースに出ていない時期がある選手です。けが・病気の欠場と区別できないので推定です。</p>
+<p><b>未</b>：Fのあと、必要な日数ぶん続けて休んだ時期がない（または公式資料に未消化）。<b>済</b>：公式資料に消化済み。<small>推</small>は、続けて休んだ時期がある選手（けがの欠場と区別できないので推定）。</p>
 <p>F本数は、各選手のいちばん新しい出走表の数字です。前期のFは数えていません。</p>
 <p class="sub">F履歴は{date(data.get('through'))}の保存結果まで。</p></details>
 <script id="pi-data" type="application/json">{payload(data)}</script><script src="{page.asset('player-info.js')}" defer></script>'''
@@ -193,10 +192,9 @@ def prize_page(page, report, today, events, women=False):
     line_label=f'集計終了時の{cutoff}位ライン' if final else f'現在の{cutoff}位ライン'
     source=(f'<a href="{e(report["source"],quote=True)}" target="_blank" rel="noopener">公式賞金ランキング ↗</a>' if official_url(report.get('source')) else '出典確認中')
     selection=(f'<details class="more pi-selection"><summary>{event_name}の出場条件</summary>'
-               f'<p>本戦はチャレンジカップ・レディースチャレンジカップ終了時点の女子賞金上位12人です。重賞優勝による優先枠ではありません。併設のシリーズ戦は別にあります。</p>' if women else
-               '<details class="more pi-selection"><summary>グランプリの出場条件</summary><p>本戦はチャレンジカップ終了時点の賞金上位18人です。周年・G1優勝による優先枠ではありません。</p>')
-    selection+=('<p>周年などのG1優勝者が選出対象になるのは、ボートレースクラシックなど別の大会です。対象期間・出場資格は各大会の公式発表で確認します。</p>'
-                '<p><a href="https://www.boatrace.jp/owpc/pc/data/record/list?category=3000" target="_blank" rel="noopener">公式クイーンズ基準</a> ／ '
+               f'<p>チャレンジカップ・レディースチャレンジカップ終了時点の女子賞金上位12人。</p>' if women else
+               '<details class="more pi-selection"><summary>グランプリの出場条件</summary><p>チャレンジカップ終了時点の賞金上位18人。</p>')
+    selection+=('<p><a href="https://www.boatrace.jp/owpc/pc/data/record/list?category=3000" target="_blank" rel="noopener">公式クイーンズ基準</a> ／ '
                 f'<a href="{GP_GUIDE}" target="_blank" rel="noopener">公式グランプリ基準</a> ／ '
                 '<a href="https://www.boatrace.jp/owpc/pc/extra/enjoy/guide/jiten/30/y_143.html" target="_blank" rel="noopener">公式クラシック基準</a></p></details>')
     podium=('<section class="pi-leaders"><div class="pi-leaders-heading"><h2>賞金ランキング TOP 3</h2><span>'+now_label+'</span></div><div class="pi-podium">'
@@ -210,6 +208,6 @@ def prize_page(page, report, today, events, women=False):
     return intro+f'''<p class="sub">{period}</p>{warning}
 {podium}{border_card}<p class="pi-line-legend">賞金順で現在ライン内か、ラインまでいくらかを表示します。</p>{selection}
 <div class="pi-controls"><input id="pi-q" type="search" placeholder="選手名・登録番号" aria-label="賞金ランキングの選手を検索"><select id="pi-filter" aria-label="賞金順位の絞り込み"><option value="all">掲載順位すべて</option><option value="border">{cutoff}位前後（{cutoff-5}〜{cutoff+6}位）</option><option value="top18">上位{cutoff}位</option>{'' if women else '<option value="top6">上位6位</option>'}</select></div>
-<details class="more"><summary>集計・出典</summary><p>差額は同じ掲載時点の{cutoff}位との比較です。最終ボーダーの予測額ではありません。掲載順位だけで出場確定とは判断しません。出場資格・欠場を含む正式発表を優先します。</p><p class="sub">{source}</p></details>
+<details class="more"><summary>集計・出典</summary><p>差額は同じ時点の{cutoff}位との差。掲載順位だけで出場確定とは判断しません。</p><p class="sub">{source}</p></details>
 <p id="pi-count" class="sub" role="status"></p><div id="pi-list" class="pi-list"></div><button id="pi-more" class="btn" type="button" hidden>もっと見る</button>
 <script id="pi-data" type="application/json">{payload(data)}</script><script src="{page.asset('player-info.js')}" defer></script>'''
