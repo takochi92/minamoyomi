@@ -30,6 +30,8 @@ jobs:
         # 35 days: days already saved are skipped without a request, so a missed or
         # failed stretch (e.g. the 2026-11-17..12-08 403) is filled by the next run.
         run: python -m scraper.history --days ${{ github.event.inputs.days || '35' }}
+      - name: イン逃げ値ごろ形シャドーの材料（前日までの競走成績。研究用。本番の買い目・表示には使わない）
+        run: python -m scraper.in_value_shadow
       - name: 実力補正のコース巧者スコア（狙い目レーサー用）
         run: python -m scraper.overperf
       - name: F持ち選手のF後スタート集計
@@ -46,10 +48,12 @@ jobs:
         run: python -m tools.research_review
       - name: 展開シナリオ補正シャドーの日次集計（研究用。本番の買い目・表示には使わない）
         run: python -m tools.tenkai_forward
+      - name: イン逃げ値ごろ形シャドーの集計（研究用。本番の買い目・表示には使わない）
+        run: python -m tools.in_value_forward
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add history research/improvements scraper/course_stats.json.gz scraper/exstats.json.gz scraper/overperf.json.gz scraper/fstart.json.gz scraper/motor.json.gz scraper/windmap.json scraper/coursest.json.gz
+          git add history research/improvements scraper/course_stats.json.gz scraper/exstats.json.gz scraper/overperf.json.gz scraper/fstart.json.gz scraper/motor.json.gz scraper/windmap.json scraper/coursest.json.gz scraper/in_value_materials.json.gz
           git diff --cached --quiet || (git commit -q -m "course stats $(TZ=Asia/Tokyo date +%m/%d)" && (for i in 1 2 3 4; do git pull -q --rebase -X theirs && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 15; done; exit 1))
       - name: 鮮度チェック（競走成績が3日より古ければ失敗にする）
         # Last step so the other outputs are still saved; the run turns red instead of

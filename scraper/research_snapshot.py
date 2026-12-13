@@ -44,6 +44,7 @@ def decision(race):
     from .ana_evaluation import shadow_decision
     from .in_survivor import decision as in_survivor_decision
     from .tenkai_shadow import decision as tenkai_decision
+    from .in_value_shadow import decision as in_value_decision
     return {'strategy': 'existing_ai_main_sub_100_v1', 'simulation': True,
             'model_version': pred.get('version'), 'stage': pred.get('stage'),
             'model_revision':pred.get('model_revision'),
@@ -51,6 +52,7 @@ def decision(race):
             'ana_shadow':shadow_decision(race),
             'in_survivor_shadow':in_survivor_decision(race),
             'tenkai_scenario_shadow':tenkai_decision(race),
+            'in_value_shadow':in_value_decision(race),
             'p3': deepcopy(pred.get('p3')), 'entry': deepcopy(pred.get('entry')),
             'tickets': [{'combo': c, 'amount': 100} for c in combos]}
 
