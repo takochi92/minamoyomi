@@ -698,9 +698,10 @@ button:hover,.btn:hover{filter:brightness(1.1)}
 @media (max-width:720px){
  .tbl-wrap td,.tbl-wrap th{padding:6px 5px;font-size:12.5px}
  .t-tgt :is(th,td):is(:nth-child(1),:nth-child(3),:nth-child(5)),.t-esc :is(th,td):is(:nth-child(1),:nth-child(3),:nth-child(5)),
- .t-mk :is(th,td):is(:nth-child(1),:nth-child(3)),.t-today :is(th,td):nth-child(5),.t-vc :is(th,td):nth-child(5),.t-rc :is(th,td):is(:nth-child(4),:nth-child(6)){display:none}
- .t-tgt td:nth-child(7),.t-vc td:nth-child(6),.t-rc td:nth-child(8),.t-today td:is(:nth-child(2),:nth-child(7)),.t-race td:nth-child(2){white-space:normal}
- .t-tgt td:nth-child(7),.t-vc td:nth-child(6),.t-rc td:nth-child(8){min-width:5em}
+ .t-mk :is(th,td):is(:nth-child(1),:nth-child(3)),.t-today :is(th,td):nth-child(5),.t-rc :is(th,td):is(:nth-child(4),:nth-child(6)){display:none}
+ .t-tgt td:nth-child(7),.t-rc td:nth-child(8),.t-today td:is(:nth-child(2),:nth-child(7)),.t-race td:nth-child(2){white-space:normal}
+ .t-tgt td:nth-child(7),.t-rc td:nth-child(8){min-width:5em}
+ .t-vc .vc-c{display:none}.t-vc .vc-kim{flex-direction:column;gap:0}
  .t-ex td:first-child,.t-ori td:first-child,.cond td:first-child{white-space:normal;min-width:5.5em}
  .cond td:first-child{min-width:0}.cond th,.cond td{padding:6px 3px;font-size:11.5px}.cond .bt{width:24px;height:24px;font-size:15px}
 }
@@ -1208,6 +1209,15 @@ body.home .day-picker input,body.home .day-picker button,body.home .day-picker a
 body.home .day-picker label{font-weight:700}
 @media (min-width:721px){body.home main{gap:18px}.soon3{grid-template-columns:repeat(3,minmax(0,220px))}.home-pair{gap:28px}.home-entry{grid-template-columns:repeat(4,1fr)}.vtiles .vt b{font-size:15px}}
 body.home .soon3 .sc.urgent{border-color:var(--h-line)!important;border-top-color:var(--h-head)!important}
+/* 場ページ：コース別成績と決まり手（2026-12-12）。全国は1着率の下に小さく、決まり手は1つずつ折り返さない並び */
+.t-vc td{vertical-align:top}
+.t-vc .vc-c{margin-left:6px}
+.t-vc .vc-nat{display:block;font-size:11px;font-weight:400;color:var(--ink2);white-space:nowrap}
+.t-vc .vc-kim{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12px}
+.t-vc .vc-kim span{white-space:nowrap}
+.t-vc .vc-kim b{margin-left:3px;font-weight:700}
+.vc-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+
 /* 欠場（2026-12-12）：行を薄く・名前に打ち消し線・赤枠の「欠場」・艇番の色を落とす。ダークでも分かるように */
 .is-absent>td:not(.race-person),.is-absent .race-name,.is-absent .race-meta>span:not(.absent-tag),.ai-r.is-absent :is(.ai-t,.ai-v,.ai-b,.ai-n>span){opacity:.45}
 .is-absent .bt{filter:saturate(.25);opacity:.6}
