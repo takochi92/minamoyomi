@@ -9417,17 +9417,17 @@
     ]
   },
   "excluded_reason_counts": {
-    "unverified_inputs": 2192,
-    "missing_or_changed_protocol": 2455,
-    "fixed_tickets_mismatch": 2455,
-    "missing_fixed_decision": 2192,
-    "no_research_tickets": 11300,
-    "entry_mismatch": 2455,
-    "no_tickets": 2192,
-    "missing_exhibition_model_decision": 2192,
-    "fingerprint_mismatch": 2455,
-    "missing_or_invalid_timestamps": 2326,
-    "incomplete_odds": 231
+    "missing_or_invalid_timestamps": 2399,
+    "missing_fixed_decision": 2265,
+    "missing_or_changed_protocol": 2528,
+    "entry_mismatch": 2528,
+    "fixed_tickets_mismatch": 2528,
+    "unverified_inputs": 2265,
+    "missing_exhibition_model_decision": 2265,
+    "no_tickets": 2265,
+    "no_research_tickets": 11373,
+    "fingerprint_mismatch": 2528,
+    "incomplete_odds": 304
   },
   "limits": [
     "券は締切前のオッズ・予想・選手のコース成績から固定し、後から追加しない",
