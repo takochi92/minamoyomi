@@ -34,7 +34,7 @@
     var box = root.querySelector('.premium-content');
     var wrap = el('div', null, 'premium-lock');
     wrap.append(el('h3', 'ここから先はプレミアムです'),
-      el('p', 'プレミアム版モーター相場（展示・直線・総合・まわり足のS〜D評価）と、収支の深掘り（グラフ／場ごと／買い目別）は有料エリアで公開しています。'),
+      el('p', 'プレミアム版モーター相場（展示・直線・総合・まわり足のS〜D評価）、各レースのモーター評価、マイノートの収支グラフが見られます。'),
       el('p', '月額500円。お支払いはnoteメンバーシップで受け付けています。参加すると、メンバー限定記事で今月のパスワードが確認できます。'));
     var form = el('form', null, 'premium-form');
     var label = el('label', 'パスワード'), input = el('input');

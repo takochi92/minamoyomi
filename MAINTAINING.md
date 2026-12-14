@@ -133,7 +133,7 @@ gh run view RUN_ID --repo takochi92/minamoyomi --log-failed
 
 ## プレミアム（パスワードゲート）
 
-- 有料エリア：`https://teilog.com/premium`（プレミアム版モーター相場）と、各レースの「プレミアム」タブ（モーター評価）
+- 有料エリア：`https://teilog.com/premium`（プレミアム版モーター相場）と、各レースの「プレミアム」タブ（モーター評価）、マイノートの「収支グラフ」（`site/premium.js`。Cookie が有効なら、ログインしていなくても端末の記録で描く）
 - 決済は noteメンバーシップ（月額500円）。艇ろぐ側は共有パスワード1本で開ける。Googleログイン（マイノート）とは別物
 - 照合はサーバー（Cloudflare Pages Functions：`functions/api/premium/*`）。合えば HttpOnly の Cookie を日本時間の月末まで出す
 - 数字の API（`/api/premium/race`・`/api/premium/motors`）も Cookie を確かめる。無ければ 401 で、Supabase には問い合わせない

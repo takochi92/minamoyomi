@@ -2235,7 +2235,10 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         for v in self.idx.get("venues", []):
             for r in v["races"]:
                 race = load_json(DATA / "races" / d / f"{v['jcd']}{r['rno']:02d}.json", {})
+                gone = absent_frames(race)          # 欠場は「今日の出走」・朝の通知に出さない
                 for b in (race.get("racelist") or {}).get("boats", []):
+                    if b.get("frame") in gone:
+                        continue
                     out[b.get("toban")].append((d, v["jcd"], r["rno"], b["frame"]))
         return out
 
@@ -2767,6 +2770,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
 <ul><li>月額500円。お支払いは noteメンバーシップで受け付けています</li>
 <li>メンバー限定記事で、今月のパスワードが確認できます（毎月かわります）</li>
 <li>一度パスワードを入れると、その月の末日まではこの端末で開いたままです</li>
+<li>同じパスワードで、マイノートの収支グラフも開きます</li>
 <li>解約は note のメンバーシップから。艇ろぐにカード番号などは届きません</li></ul>
 </section>
 <p class="sub">モーター評価は過去の公式データにもとづく参考情報で、的中や利益を保証するものではありません。20歳未満の方は舟券を購入できません。のめり込みに注意し、無理のない範囲でお楽しみください。</p>"""
