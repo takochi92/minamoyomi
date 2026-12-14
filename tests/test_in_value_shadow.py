@@ -82,7 +82,7 @@ def test_decision_records_judgement_and_status():
 
 
 def test_decision_needs_materials_of_the_day_and_complete_inputs():
-    assert V.decision(race(), field={}, mat=None)["status"] == "no_input"     # 材料が無い（ファイルの日付違い）
+    assert V.decision(race(date="20000101"), field={}, mat=None)["status"] == "no_input"   # 材料が無い（ファイルの日付違い。毎朝の材料の日付と重ならない日）
     r = race(); r["prediction"]["stage"] = "事前"
     assert V.decision(r, field={}, mat=MAT)["status"] == "no_input"
     r = race(); r["odds_pre"]["v"] = r["odds_pre"]["v"][:119]
