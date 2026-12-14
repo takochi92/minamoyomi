@@ -1487,7 +1487,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         anah = self.home_race_group('条件に合うレース', '検証中・高配当を示すものではありません', [c for _, _, c in ana_cards], ana_done)
         pickup = self.arechu_top(page)
         body = f"""<section class="home-head"><img class="home-boat" src="{page.u('img/boat-sm.webp')}" width="168" height="100" alt="" aria-hidden="true"><h1>水面の変化を、穴の根拠へ。</h1><span class="home-date">{jdate(d)}</span>{self.freshness_block(page, self.idx.get('updated_at', ''))}</section>
-{f'<section class="home-sec" data-tap="soon"><h2>まもなく締切</h2><div class="soon3" data-soon-max="3">{soonh}</div></section>' if soonh else ''}
+{f'<section class="home-sec" data-tap="soon"><h2>まもなく締切 <a class="pill pill-s" href="{page.u("odds.html")}">オッズ一覧</a></h2><div class="soon3" data-soon-max="3">{soonh}</div></section>' if soonh else ''}
 <section id="held-races" class="home-sec" data-tap="venue"><h2>本日の開催 <small>{len(held)}場</small></h2><div class="vtiles">{tiles}</div></section>
 <div class="home-pair">{self.home_buffs(page)}{self.home_targets(page)}</div>
 <nav class="home-entry" data-tap="menu" aria-label="ほかのページ"><a class="hbtn" href="{page.u('results.html')}">払戻金一覧</a><a class="hbtn" href="{page.u('motor.html')}">モーター相場</a><a class="hbtn" href="{page.u('targets.html')}">コース巧者</a><a class="hbtn" href="{page.u('racer/index.html')}">選手・モーター検索</a></nav>
@@ -1562,18 +1562,77 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         body = f"""<section style="display:grid;gap:6px"><span class="eyebrow">{jdate(d)}</span>
 <h1>{jdate(d)}のボートレース 払戻金一覧</h1>
 <p class="sub">{summary}{'　最終更新 ' + e((self.idx.get('updated_at') or '')[11:]) + '（5分ごとに自動更新）' if is_today else ''}</p>
-<p class="sub">3連単の組番・払戻金・人気。1万円以上（万舟）は赤字。「的中」は採用した予想券に入っていたレース。組番をタップすると予想と結果へ。</p>
-{f'<p class="rnav">{nav}</p>' if nav else ''}</section>
+<p class="sub">3連単の組番・払戻金（確定オッズ×100円）・人気。1万円以上（万舟）は赤字。「的中」は採用した予想券に入っていたレース。組番をタップすると予想と結果へ。</p>
+{f'<p class="rnav">{nav}</p>' if nav else ''}{f'<p class="rnav"><a href="{page.u("odds.html")}">発売中のレースはオッズ一覧へ →</a></p>' if is_today else ''}</section>
 <div class="rgrid">{''.join(cards)}</div>
 {f'<p class="sub" style="margin:0">外れたレースの検証も含めて、夜にXへ投稿しています。 {X_PROFILE_LINK}</p>' if is_today else ''}"""
         script = "<script>setTimeout(function(){location.reload()},300000)</script>" if is_today else ""
-        title = f"{jdate(d)}のボートレース結果・払戻金一覧（全場3連単）｜{SITE_NAME}"
-        desc = f"{jdate(d)}のボートレース全場の3連単の結果・払戻金・人気の一覧。万舟の数と、艇ろぐの予想の的中レースもひと目でわかります。"
+        title = f"{jdate(d)}のボートレース結果・払戻金一覧（全場3連単の確定オッズ）｜{SITE_NAME}"
+        desc = f"{jdate(d)}のボートレース全場の3連単の結果・払戻金（確定オッズ）・人気の一覧。万舟の数と、艇ろぐの予想の的中レースもひと目でわかります。"
         self.put(path, page.render(title, desc, body, [("", "払戻金一覧")], script=script))
         if is_today:
             tp = Page("results.html")
             body2 = body.replace('href="../', 'href="')
-            self.put("results.html", tp.render(f"今日のボートレース結果・払戻金一覧｜{SITE_NAME}", desc, body2, [("", "本日の払戻金一覧")], script=script))
+            self.put("results.html", tp.render(f"今日のボートレース結果・払戻金一覧（確定オッズ）｜{SITE_NAME}", desc, body2, [("", "本日の払戻金一覧")], script=script))
+
+    # ------------------------------------------------------------ 今日のオッズ一覧
+    ODDS_TOP = 3
+    ODDS_ROWS = 2   # 場ごとに先に見せるレース数。残りは「ほか◯R」でたたむ
+
+    def odds_page(self):
+        """今日のオッズ一覧：締切前のレースを場ごとに、3連単の人気上位3つとオッズ。表示のオッズは shown_odds と同じ順"""
+        from .odds import COMBOS
+        d = self.idx.get("date")
+        if not d:
+            return
+        page = Page("odds.html")
+        hm = self.now.strftime("%H:%M")
+        full = {(r["jcd"], int(r["rno"])): r for r in (getattr(self, "day_races", {}) or {}).get(d, [])}
+        cards, n_v, n_r = [], 0, 0
+        for v in sorted(self.idx.get("venues", []), key=lambda x: x["jcd"]):
+            if v.get("cancelled"):
+                continue
+            rows = []
+            for r in sorted(v.get("races", []), key=lambda x: x["rno"]):
+                dl = r.get("deadline", "")
+                if r.get("result") or self.finished(r) or not dl or dl <= hm:
+                    continue
+                href = self.race_link(page, d, v["jcd"], r["rno"])
+                race = full.get((v["jcd"], r["rno"])) or {}
+                o = self.shown_odds(race)
+                vals = o.get("v") or []
+                top = sorted(((x, c) for c, x in zip(COMBOS, vals) if isinstance(x, (int, float)) and x > 0))[:self.ODDS_TOP]
+                src = "" if not top else ('<small class="oddsrc">朝の分</small>' if o is race.get("odds_early") else f'<small class="oddsrc num">{e(o.get("at", ""))}時点</small>')
+                head = f'<td><a href="{href}#odds"><b>{r["rno"]}R</b></a><small class="num">{dl}締切</small>{src}</td>'
+                if top:
+                    rows.append(f'<tr>{head}' + "".join(f'<td><a href="{href}#odds">{combo(c)}<b class="num">{x:,.1f}</b></a></td>' for x, c in top)
+                                + "<td></td>" * (self.ODDS_TOP - len(top)) + "</tr>")
+                else:
+                    rows.append(f'<tr class="pend">{head}<td colspan="{self.ODDS_TOP}" class="sub">オッズ発売前</td></tr>')
+            if not rows:
+                continue
+            n_v += 1
+            n_r += len(rows)
+            g = v.get("grade", "")
+            gh = f' <i class="g g-{e(g)}">{e(g)}</i>' if g in self.GRADE_ORDER else ""
+            thead = '<thead><tr><th>R</th><th>1番人気</th><th>2番人気</th><th>3番人気</th></tr></thead>'
+            rest = rows[self.ODDS_ROWS:]
+            more = (f'<details class="omore"><summary class="pill">ほか{len(rest)}R</summary><table class="rtbl otbl">{thead}<tbody>{"".join(rest)}</tbody></table></details>') if rest else ""
+            cards.append(f'<section class="rcard panel"><h3><a href="{page.u("venue/" + SLUG[v["jcd"]] + ".html")}"><b>{e(v["name"])}</b></a>{gh} <span class="sub">{e(v.get("day", ""))}</span></h3>'
+                         f'<table class="rtbl otbl">{thead}<tbody>{"".join(rows[:self.ODDS_ROWS])}</tbody></table>{more}</section>')
+        upd = e((self.idx.get("updated_at") or "")[11:16])
+        summary = f'締切前 {n_v}場・{n_r}R' if cards else "締切前のレースはありません。"
+        body = f"""<section style="display:grid;gap:6px"><span class="eyebrow">{jdate(d)}</span>
+<h1>今日のボートレース オッズ一覧</h1>
+<p class="sub">{summary}　最終更新 {upd}（5分ごとに自動更新）</p>
+<p class="sub">締切前の3連単オッズ、人気上位3つ。各場は次の2レース（残りは「ほか」）。</p>
+<p class="rnav"><a href="{page.u("results.html")}">結果・払戻金一覧 →</a></p></section>
+<div class="rgrid">{''.join(cards) or f'<p class="sub">今日のレースは締切を過ぎました。<a href="{page.u("results.html")}">払戻金一覧</a>で結果と確定オッズを見られます。</p>'}</div>
+<p class="sub" style="margin:0">オッズは締切まで動きます。20歳未満の方は舟券を購入できません。</p>"""
+        script = "<script>setTimeout(function(){location.reload()},300000)</script>"
+        self.put("odds.html", page.render(f"今日のボートレース オッズ一覧（全場3連単・人気順）｜{SITE_NAME}",
+                                          f"{jdate(d)}のボートレース全場、締切前のレースの3連単オッズ一覧。人気上位3つのオッズを場ごとに。5分ごとに更新。",
+                                          body, [("", "オッズ一覧")], script=script))
 
     # ------------------------------------------------------------ 狙い目レーサー
     def rankings(self):
@@ -2979,6 +3038,7 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
         build_day_browser(self)
         self.freshness_manifest()
         self.results_pages()
+        self.odds_page()
         self.index_page()
         self.targets_page()
         self.venue_pages()

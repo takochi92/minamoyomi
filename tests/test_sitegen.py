@@ -116,7 +116,7 @@ def test_pages_and_links(tmp_path):
     # トップの専用パレットにダーク版がある（両方の仕組み）
     css = (Path(__file__).resolve().parent.parent / 'site/style.css').read_text(encoding='utf-8')
     assert ':root:not([data-theme="light"]) body.home{--h-bg:#0A141C' in css and ':root[data-theme="dark"] body.home{--h-bg:#0A141C' in css
-    assert (main.index('<h2>まもなく締切</h2>') < main.index('id="held-races"') < main.index('class="home-pair"')
+    assert (main.index('<h2>まもなく締切 <a class="pill pill-s" href="/odds">オッズ一覧</a></h2>') < main.index('id="held-races"') < main.index('class="home-pair"')
             < main.index('class="home-entry"'))
     assert 'data-soon-max="3"' in main and main.count('class="hbtn"') == 4
     assert main.count('class="vt ') == 24 and main.count('class="vt off"') == 23
@@ -648,3 +648,42 @@ def test_absent_boat_is_marked_and_left_out_of_the_prediction(tmp_path):
     assert sitegen.absent_frames({"result": {"order": [{"place": "欠", "frame": 3}]}}) == {3}
     ai = s.ai_block(p, {b["frame"]: b["name"] for b in rl["boats"]})
     assert ai.count("is-absent") == 1 and "欠場" in ai
+
+
+def test_odds_list_page_shows_top3_before_deadline_and_links(tmp_path):
+    from scraper.odds import COMBOS
+    s, files = _site(tmp_path)
+    page = files["odds.html"]
+    head = page[:page.index("</head>")]
+    assert "<title>今日のボートレース オッズ一覧" in head and "オッズ一覧" in re.search(r'name="description" content="([^"]+)"', head)[1]
+    assert "<h1>今日のボートレース オッズ一覧</h1>" in page and "最終更新 20:00" in page
+    # オッズがまだ無い締切前のレースは「オッズ発売前」、行はレースページへ
+    assert 'href="/race/20260925/kiryu-12#odds"' in page and "オッズ発売前" in page and "締切前 1場・1R" in page
+    # 表示の順は既存どおり：締切35分前からの odds_pre → 朝の odds_early。人気上位3つを安い順に
+    race = s.day_races["20260925"][0]
+    early = [500.0] * 120
+    early[COMBOS.index("1-2-3")] = 4.2
+    race["odds_early"] = {"at": "07:10", "v": early}
+    s.odds_page()
+    p = s.files["odds.html"]
+    assert "朝の分" in p and "4.2" in p
+    pre = [300.0] * 120
+    for c, x in (("2-1-3", 9.9), ("1-2-3", 3.1), ("1-3-2", 6.5), ("1-2-4", 12.0)):
+        pre[COMBOS.index(c)] = x
+    race["odds_pre"] = {"at": "19:58", "v": pre}
+    s.odds_page()
+    p = s.files["odds.html"]
+    row = p[p.index("<tbody>"):p.index("</tbody>")]
+    assert "19:58時点" in row and "朝の分" not in row and "20:35締切" in row
+    assert [m for m in re.findall(r'<b class="num">([\d.,]+)</b>', row)] == ["3.1", "6.5", "9.9"]
+    assert row.index(sitegen.combo("1-2-3")) < row.index(sitegen.combo("1-3-2")) < row.index(sitegen.combo("2-1-3"))
+    # 締切を過ぎた・結果の出たレースは載せない（払戻金一覧へ）
+    s.now = s.now.replace(hour=20, minute=40)
+    s.odds_page()
+    assert "締切前のレースはありません" in s.files["odds.html"] and 'href="/results"' in s.files["odds.html"]
+    # 入口：トップ（まもなく締切の横）と払戻金一覧。サイトマップ
+    assert 'href="/odds"' in files["index.html"] and 'href="/odds"' in files["results.html"]
+    assert "/odds</loc>" in files["sitemap-pages.xml"]
+    # 払戻金一覧のタイトル・説明に「確定オッズ」
+    rh = files["results.html"][:files["results.html"].index("</head>")]
+    assert "確定オッズ" in re.search(r"<title>([^<]+)", rh)[1] and "確定オッズ" in re.search(r'name="description" content="([^"]+)"', rh)[1]
