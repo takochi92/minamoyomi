@@ -1,5 +1,13 @@
 # 艇ろぐ 引き継ぎメモ
 
+## 2026-12-14 ログイン後機能の点検からの修正（収支グラフ・欠場の通知）
+
+- 収支グラフ（マイノート）は、プレミアムのパスワード（Cookie、/api/premium/status が unlocked）でも開く。ログインしていなくても端末の記録で描く。Stripe 会員の道は今までどおり。確認できない（通信エラー・500）ときは開けたことにしない。
+- ロック画面の文から、まだ無い「場ごと／買い目別」を外した。プレミアムページの料金欄に「同じパスワードで、マイノートの収支グラフも開きます」を1行。
+- 欠場（出走表・直前情報の is-miss、結果の「欠」）を today_entries() で外す。fav-today.json（朝の通知・マイノートの一覧）と選手ページの「今日の出走」に出さない。
+- テスト：tests/test_push_programme.py に欠場の1本。tests/premium_chart_browser.cjs（ブラウザ。CI には入れていない。PLAYWRIGHT_MODULE と CHROME_PATH で手元実行）。
+- 点検の報告：/home/work/boatcast-check/login-features-audit-1214/report.md
+
 ## 2026-11-02 展示タブの部品交換
 
 - 保存済みbefore.boatsのparts・propellerを、展示タイム直下の小さな折り畳みへ表示。通常は「部品交換・○艇」の1行。詳細は号艇と部品だけ、10px、上限190pxの内部スクロール。新ペラも併記。

@@ -39,7 +39,7 @@
   var root = document.querySelector('[data-premium-race], [data-premium-chart], [data-premium-plan]');
   if (!root) return;
   var account = window.TeiNoteAccount, box = root.querySelector('.premium-content');
-  var preview = box.innerHTML, selected = 'month', offset = 0, epoch = 0, status, request;
+  var preview = box.innerHTML, selected = 'month', offset = 0, epoch = 0, gateSeq = 0, status, request;
   var dateFormat = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'});
   var price = new Intl.NumberFormat('ja-JP', {style:'currency',currency:'JPY',signDisplay:'exceptZero'});
   var metrics = ['exhibition','straight','turn','acceleration','overall'];
@@ -191,9 +191,15 @@
     var last=data.rows[data.latest];
     ctx.fillStyle='#7bc7ff';ctx.beginPath();ctx.arc(x(data.latest),y(last.total),3,0,2*Math.PI);ctx.fill();
   }
+  // パスワード（月末までの Cookie）で開いているか。グラフは本人の記録から描くだけなので、ログインしていなくても開く
+  function passwordOpen() {
+    return fetch('/api/premium/status', {credentials:'same-origin', cache:'no-store'})
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (b) { return b.unlocked === true; }, function () { return false; });
+  }
   var chartObserver;
   function chart() {
-    if (!status?.member || !account.identity()) return;
+    if (!status?.member || !(account.identity() || status.password)) return;
     if (chartObserver) chartObserver.disconnect();
     if (!account.state().ready) { box.replaceChildren(el('p','収支を読み込んでいます。')); return; }
     var now=dateFormat.format(new Date()).replace(/[^\d]/g,'');
@@ -237,10 +243,20 @@
         chartObserver.observe(canvas);
       }
     } else box.append(el('p','この期間の記録はありません。'));
-    box.append(stats,memberLink());
+    box.append(stats);
+    if (!status.password) box.append(memberLink());
   }
   async function load() {
     if (root.hasAttribute('data-premium-race') && root.closest('.tabp').hidden) return;
+    if (root.hasAttribute('data-premium-chart')) {
+      var gate=++gateSeq, seen=epoch, open=await passwordOpen();
+      if (gate!==gateSeq || seen!==epoch) return;   // 新しい確認、またはログイン状態が変わった
+      if (open) {
+        if (!status?.password) { if(chartObserver) chartObserver.disconnect(); status={member:true,password:true}; chart(); }
+        return;
+      }
+      if (status?.password) { status=null; box.innerHTML=preview; }
+    }
     var id=account.identity();
     if (!id) {
       status=null; box.innerHTML=preview;

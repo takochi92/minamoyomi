@@ -510,10 +510,11 @@ def test_premium_tab_follows_the_flag_and_shows_no_numbers_before_the_gate(tmp_p
     assert 'data-note-url="https://note.com/example/membership"' in s.files['premium.html']
     js = (Path(sitegen.__file__).resolve().parent.parent / 'site/premium-gate.js').read_text(encoding='utf-8')
     for text in ('ここから先はプレミアムです',
-                 'プレミアム版モーター相場（展示・直線・総合・まわり足のS〜D評価）と、収支の深掘り（グラフ／場ごと／買い目別）は有料エリアで公開しています。',
+                 'プレミアム版モーター相場（展示・直線・総合・まわり足のS〜D評価）、各レースのモーター評価、マイノートの収支グラフが見られます。',
                  '月額500円。お支払いはnoteメンバーシップで受け付けています。参加すると、メンバー限定記事で今月のパスワードが確認できます。',
                  'noteメンバーシップのご案内はこちら'):
         assert text in js
+    assert '場ごと' not in js and '買い目別' not in js                 # まだ無い画面は約束しない
 
 
 def test_venue_title_sitemap_and_racer_links(tmp_path):
