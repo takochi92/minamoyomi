@@ -30,8 +30,10 @@ jobs:
       - run: pip install -r requirements.txt
       - name: 展開シナリオ補正シャドーの日次集計（保存済みの月別履歴＋まだ保存されていない終了レース）
         run: python -m tools.tenkai_forward
+      - name: イン逃げ値ごろ形シャドーの集計（同じく研究用）
+        run: python -m tools.in_value_forward
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add research/improvements/forward_tenkai.json research/improvements/FORWARD_TENKAI.md
+          git add research/improvements/forward_tenkai.json research/improvements/FORWARD_TENKAI.md research/improvements/forward_in_value.json research/improvements/FORWARD_IN_VALUE.md
           git diff --cached --quiet || (git commit -q -m "tenkai forward $(TZ=Asia/Tokyo date +%m/%d-%H:%M)" && (for i in 1 2 3 4; do git pull -q --rebase -X theirs && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 15; done; exit 1))

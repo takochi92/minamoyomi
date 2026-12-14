@@ -8,6 +8,14 @@
 - テスト：tests/test_push_programme.py に欠場の1本。tests/premium_chart_browser.cjs（ブラウザ。CI には入れていない。PLAYWRIGHT_MODULE と CHROME_PATH で手元実行）。
 - 点検の報告：/home/work/boatcast-check/login-features-audit-1214/report.md
 
+## 2026-12-13 イン逃げ「値ごろ形」シャドー（in_value_v1・研究用）
+
+- 締切前の研究記録 decision.in_value_shadow に、イン頭だけの仮想購入を固定する。インの判定（市場・AI・やられ方×攻め手・オリ展・モーター等級・今節などをロジスティック回帰で足したもの）が65%以上のとき、AIが市場の1.3倍以上と見る8〜50倍の目を最大3点。合成5倍未満なら安い目から外し、0点なら見送り。本番の買い目・表示は読まない。
+- 判定の重みは scraper/in_value_weights.json に固定（2026-10-09〜12-13の9,382レースで作成。id で照合）。期間中は変えない。変えるときは PROTOCOL を別名にして並行記録。
+- Kファイルの材料は毎朝 history.yml が scraper/in_value_materials.json.gz（その日の前日まで）に作る。その日の分でなければ見送り（status no_input）。
+- 集計は tools/in_value_forward.py → research/improvements/FORWARD_IN_VALUE.md（週・日・通算、同じレースの本線＋押さえと比較）。判定の目安は 2026-12-27 と 2027-01-10。採用はオーナー判断。
+- 検証の資料：/home/work/boatcast-check/in-nige-1213/report.md
+
 ## 2026-11-02 展示タブの部品交換
 
 - 保存済みbefore.boatsのparts・propellerを、展示タイム直下の小さな折り畳みへ表示。通常は「部品交換・○艇」の1行。詳細は号艇と部品だけ、10px、上限190pxの内部スクロール。新ペラも併記。
