@@ -35,6 +35,31 @@ const root = path.join(__dirname, '..');
   assert.equal((await post(body, {})).status, 403);
   assert.equal((await post(body, { Origin: 'https://abc123.teilog.pages.dev' })).status, 204);
   assert.equal(sent.length, 2);
+  // 入口の種類 tap：決まった名前は入れる。null は列ごと送らない。知らない名前・長い文字は 400
+  sent.length = 0;
+  assert.equal((await post({ ...body, tap: 'venue' })).status, 204);
+  assert.deepEqual(JSON.parse(sent[0].options.body), { ...body, tap: 'venue' });
+  assert.equal((await post({ ...body, tap: null })).status, 204);
+  assert.deepEqual(JSON.parse(sent[1].options.body), body);
+  for (const bad of [{ ...body, tap: 'race/20261214/toda-1' }, { ...body, tap: 1 }, { ...body, tap: '' }, { ...body, tap: 'venue', x: 1 }]) {
+    assert.equal((await post(bad)).status, 400, JSON.stringify(bad));
+  }
+  assert.equal(sent.length, 2);
+  for (const k of dwell.TAPS) assert.equal((await post({ ...body, tap: k })).status, 204, k);
+  // DB に tap の列がまだ無い（migration 前で 400）ときは、tap を外してもう1回入れる
+  sent.length = 0;
+  globalThis.fetch = async (url, options) => { sent.push({ url, options }); return new Response(null, { status: 'tap' in JSON.parse(options.body) ? 400 : 201 }); };
+  assert.equal((await post({ ...body, tap: 'buff' })).status, 204);
+  assert.deepEqual(sent.map(s => JSON.parse(s.options.body)), [{ ...body, tap: 'buff' }, body]);
+  sent.length = 0;
+  assert.equal((await post(body)).status, 204);
+  assert.equal(sent.length, 1, 'no retry without tap');
+  // 入口の名前は site/dwell.js と functions/api/dwell.js と migration で同じ
+  const siteTaps = /var TAPS = (\[[^\]]+\])/.exec(fs.readFileSync(path.join(root, 'site', 'dwell.js'), 'utf8'))[1];
+  assert.deepEqual(JSON.parse(siteTaps.replace(/'/g, '"')), dwell.TAPS);
+  const mig = fs.readFileSync(path.join(root, 'supabase', 'migrations', '20261214090000_page_dwell_tap.sql'), 'utf8');
+  assert.deepEqual(JSON.parse('[' + /check \(tap in \(([^)]+)\)\)/.exec(mig)[1].replace(/'/g, '"') + ']'), dwell.TAPS);
+  globalThis.fetch = async (url, options) => { sent.push({ url, options }); return new Response(null, { status: 201 }); };
   // Supabase が落ちていてもページ側には 204（失敗を表に出さない）
   globalThis.fetch = async () => { throw new Error('down'); };
   assert.equal((await post(body)).status, 204);
@@ -51,7 +76,12 @@ const root = path.join(__dirname, '..');
     const ctx = { window, document, navigator, location: { href: 'https://teilog.com/', origin: 'https://teilog.com' }, URL,
       setTimeout: f => timers.push(f), localStorage: undefined };
     vm.runInNewContext(fs.readFileSync(path.join(root, 'site', 'dwell.js'), 'utf8'), ctx);
-    const link = href => ({ closest: () => ({ getAttribute: () => href }) });
+    // a[href] の要素。tap は近くの data-tap、region は header・footer の中か
+    const link = (href, tap = null, region = null) => {
+      const a = { getAttribute: () => href, closest: sel => sel === 'a[href]' ? a
+        : sel === '[data-tap]' ? (tap ? { getAttribute: () => tap } : null) : sel === region ? {} : null };
+      return a;
+    };
     return { window, document, listeners, docListeners, timers, beacons, link,
       fire: (map, n, ev = {}) => (map[n] || []).slice().forEach(f => f(ev)) };
   }
@@ -60,7 +90,7 @@ const root = path.join(__dirname, '..');
   t.document.visibilityState = 'hidden'; t.fire(t.docListeners, 'visibilitychange'); t.fire(t.listeners, 'pagehide');
   assert.equal(t.beacons.length, 1);
   assert.equal(t.beacons[0].url, '/api/dwell');
-  assert.deepEqual(JSON.parse(t.beacons[0].data), { page: '/', stayed_10s: false, scrolled_50pct: false, clicked_race: false });
+  assert.deepEqual(JSON.parse(t.beacons[0].data), { page: '/', stayed_10s: false, scrolled_50pct: false, clicked_race: false, tap: null });
   // 10秒・半分スクロール・レースへのリンク
   t = run();
   t.timers.forEach(f => f());
@@ -70,11 +100,20 @@ const root = path.join(__dirname, '..');
   t = run();
   t.timers.forEach(f => f());
   t.window.scrollY = 400; t.fire(t.listeners, 'scroll');
-  t.fire(t.docListeners, 'click', { target: t.link('https://other.example/race/1') });
-  t.fire(t.docListeners, 'click', { target: t.link('/race/20261210/toda-1') });
+  t.fire(t.docListeners, 'click', { target: t.link('https://other.example/race/1', 'guide') });
+  t.fire(t.docListeners, 'click', { target: t.link('/race/20261210/toda-1', 'soon') });
   t.fire(t.listeners, 'pagehide'); t.fire(t.listeners, 'pagehide');
   assert.equal(t.beacons.length, 1, 'sent once per view');
-  assert.deepEqual(JSON.parse(t.beacons[0].data), { page: '/', stayed_10s: true, scrolled_50pct: true, clicked_race: true });
+  assert.deepEqual(JSON.parse(t.beacons[0].data), { page: '/', stayed_10s: true, scrolled_50pct: true, clicked_race: true, tap: 'guide' }, 'first tap only');
+  // 入口の種類：data-tap → header・footer → other。知らない data-tap も other。リンクでないところは数えない
+  for (const [args, want] of [[['/race/x', 'buff'], 'buff'], [['/stats', null, 'header'], 'header'], [['/about', null, 'footer'], 'footer'],
+                              [['/x', null], 'other'], [['/x', 'race-20261214-toda-1'], 'other']]) {
+    t = run();
+    t.fire(t.docListeners, 'click', { target: { closest: () => null } });
+    t.fire(t.docListeners, 'click', { target: t.link(...args) });
+    t.fire(t.listeners, 'pagehide');
+    assert.equal(JSON.parse(t.beacons[0].data).tap, want, JSON.stringify(args));
+  }
   // Cookie・保存領域を使わない
   const src = fs.readFileSync(path.join(root, 'site', 'dwell.js'), 'utf8');
   assert.ok(!/document\.cookie|localStorage\.|sessionStorage\.|userAgent/.test(src));

@@ -22,5 +22,21 @@ await db.exec('reset role');
 const sql=fs.readFileSync('supabase/queries/page_dwell_report.sql','utf8');
 const r=(await db.query(sql)).rows;
 assert.equal(r.length,2,'one day + total');assert.equal(r[1].jst_date,null);assert.equal(Number(r[0].visits),1);assert.equal(Number(r[0].stayed_10s_pct),100);assert.equal(Number(r[0].scrolled_50pct_pct),0);assert.equal(Number(r[0].clicked_race_pct),100);
+// 入口の種類 tap（20261214090000_page_dwell_tap.sql）：決まった名前か null だけ。anon は insert だけのまま
+await db.exec(fs.readFileSync('supabase/migrations/20261214090000_page_dwell_tap.sql','utf8'));
+const cols2=(await db.query("select column_name from information_schema.columns where table_schema='public' and table_name='page_dwell' order by ordinal_position")).rows.map(r=>r.column_name);
+assert.deepEqual(cols2,['page','stayed_10s','scrolled_50pct','clicked_race','created_at','tap']);
+await db.exec('set role anon');
+await db.query("insert into public.page_dwell(page,stayed_10s,scrolled_50pct,clicked_race,tap) values('/',true,true,true,'venue'),('/',false,false,false,'venue'),('/',true,false,false,'buff'),('/',false,false,false,null)");
+await db.query("insert into public.page_dwell(page,stayed_10s,scrolled_50pct,clicked_race) values('/',false,false,false)");
+await assert.rejects(db.query("insert into public.page_dwell(page,stayed_10s,scrolled_50pct,clicked_race,tap) values('/',true,true,true,'race/20261214/toda-1')"),/check constraint/);
+await assert.rejects(db.query('select tap from public.page_dwell'),/permission denied/);
+await assert.rejects(db.query("update public.page_dwell set tap='buff'"),/permission denied/);
+await db.exec('reset role');
+// 入口別の集計 SQL：期間の開始を 12/10 にして、上の行で数える（表示は 1＋5＝6）
+const tsql=fs.readFileSync('supabase/queries/top_tap_report.sql','utf8').replace("date '2026-12-15'","date '2026-12-10'");
+const tr=(await db.query(tsql)).rows;
+assert.deepEqual(tr.map(x=>[x.tap,Number(x.visits),Number(x.taps)]),[['venue',6,2],['buff',6,1],[null,6,3]]);
+assert.equal(Number(tr[0].share_of_visits),33.3);assert.equal(Number(tr[0].share_of_taps),66.7);assert.equal(tr[2].share_of_taps,null);
 console.log('page_dwell database ok');
 }finally{await db.close();}})().catch(e=>{console.error(e);process.exit(1);});
