@@ -438,6 +438,18 @@ details.cr th,details.cr td{padding:7px 5px}
 .rtbl .chip{font-size:10px;padding:1px 6px;margin:0}
 .rtbl tr.pend td{color:var(--ink2)}
 .rnav{display:flex;gap:16px;font-size:13px}
+/* 今日のオッズ一覧：R列＋人気上位3つ。1マス＝組番の上・オッズの下 */
+.otbl{table-layout:fixed}
+.otbl th:first-child,.otbl td:first-child{width:62px}
+.otbl td{vertical-align:top;padding:5px 2px}
+.otbl td:first-child{line-height:1.25}
+.otbl td:first-child small{display:block;font-size:11px;color:var(--ink2)}
+.otbl td:first-child .oddsrc{font-size:10px}
+.otbl td a{display:grid;gap:2px;justify-items:start;color:var(--ink)}
+.otbl .combo .bt{width:18px;height:18px;font-size:11px}
+.otbl td b.num{font-size:14px}
+.otbl td:first-child small{white-space:nowrap}
+.omore{margin-top:4px}.omore summary{font-size:11px;cursor:pointer}.omore[open] summary{margin-bottom:4px}.omore thead{display:none}
 .rnav a:last-child{margin-left:auto}
 .chip.tk{background:#7B3FE4;color:#fff;border-color:#7B3FE4}
 .panel.tsuke{border-color:#7B3FE4}
