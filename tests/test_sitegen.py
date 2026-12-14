@@ -134,6 +134,12 @@ def test_pages_and_links(tmp_path):
     # 直帰・滞在ビーコンはトップだけ（defer で表示を遅くしない）
     assert re.search(r'<script src="/?dwell\.js\?v=[^"]+" defer></script>', top)
     assert all('dwell.js' not in files[p] for p in ('race/20260925/kiryu-12.html', 'venue/kiryu.html', 'stats.html', 'mynote.html'))
+    # 入口別タップ：トップの各まとまりに data-tap（名前は site/dwell.js の TAPS と同じ）。ほかのページには付けない
+    taps = re.findall(r'data-tap="([a-z]+)"', main)
+    assert {'soon', 'venue', 'buff', 'target', 'menu', 'past', 'guide'} <= set(taps) and len(taps) == len(set(taps))
+    known = re.search(r"var TAPS = \[([^\]]+)\]", (Path(__file__).resolve().parent.parent / 'site' / 'dwell.js').read_text(encoding='utf-8'))[1]
+    assert set(taps) <= set(re.findall(r"'([a-z]+)'", known))
+    assert all('data-tap=' not in files[p] for p in ('race/20260925/kiryu-12.html', 'venue/kiryu.html', 'stats.html'))
     stats=files['stats.html']; logic=files['logic.html']
     assert 'id="logic-details" class="evidence-fold"' in stats
     assert '<summary>締切前に固定した研究券の成績</summary>' in stats

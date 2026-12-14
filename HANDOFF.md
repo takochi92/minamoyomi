@@ -1,5 +1,13 @@
 # 艇ろぐ 引き継ぎメモ
 
+## 2026-12-14 トップの入口別タップ計測（page_dwell に tap を追加）
+
+- 直帰ビーコン（site/dwell.js → /api/dwell → Supabase page_dwell）に、最初に押したリンクの入口の種類 tap を足した。押さずに出た表示は null。どのリンク・どのレースかは送らない。Cookie・IP・UA なしは今までどおり。
+- 入口はトップの各まとまりの data-tap：soon（まもなく締切）・pickup・venue（場のタイル）・buff・target・menu（払戻金一覧などのボタン）・grade・cond・past・guide。その外は header・footer・other。名前は site/dwell.js・functions/api/dwell.js（TAPS）・migration の3か所で同じ（tests/test_dwell.cjs で確認）。
+- DB：supabase/migrations/20261214090000_page_dwell_tap.sql（列 tap と anon の insert 権限）。本番への適用はオーナーが SQL エディタで行う。適用前でも /api/dwell は tap を外して入れ直すので、直帰の計測は止まらない。
+- 集計：supabase/queries/top_tap_report.sql（入口ごとの件数と割合。既定は 12/15 から）。
+- 報告：/home/work/boatcast-check/top-tap-measure-1214/report.md
+
 ## 2026-12-14 ログイン後機能の点検からの修正（収支グラフ・欠場の通知）
 
 - 収支グラフ（マイノート）は、プレミアムのパスワード（Cookie、/api/premium/status が unlocked）でも開く。ログインしていなくても端末の記録で描く。Stripe 会員の道は今までどおり。確認できない（通信エラー・500）ときは開けたことにしない。
