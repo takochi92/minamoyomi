@@ -2815,14 +2815,14 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
 <p>各レースの「プレミアム」タブに、6艇のモーター評価がならびます。</p>
 <ul><li>公式の計測データ（展示・直線・まわり足・一周など）を、同じレースの6艇との差にして集計（直近3節、新しいほど重く）</li>
 <li>速い選手が乗ったぶんは差し引き。公式の数字が無い項目は別の数字から算出し「算」の印</li>
-<li>同じ場の全モーターの中での順位を S〜D で表示。毎晩更新。モーターが入れかわったら引きつがない</li></ul></div>
+<li>同じ場の全モーターの中での順位を S〜D で表示。毎晩、前日分まで更新。モーターが入れかわったら引きつがない</li></ul></div>
 <figure><img src="{page.u('img/premium-motor.webp')}" width="784" height="976" loading="lazy" alt="モーター評価の見本。6艇それぞれに、展示・伸び・まわり足・立ち上がり・総評の評価が S から D でならんでいる">
 <figcaption>画面の見本（数字は例です）</figcaption></figure>
 </section>
 <section class="panel premium-panel">
 <span class="guide-label">GRADES</span><h2>評価の見方</h2>
 <div class="premium-grades premium-table"><span><strong data-grade="S">S</strong>とくに良い</span><span><strong data-grade="A">A</strong>良い</span><span><strong data-grade="B">B</strong>ふつうより上</span><span><strong data-grade="C">C</strong>ふつうより下</span><span><strong data-grade="D">D</strong>下位</span><span><b>—</b>評価保留</span></div>
-<p class="sub">データが少ない項目は「—」（節の初日は多め）。</p>
+<p class="sub">データが少ない項目は「—」（節の初日は多め）。江戸川は公式の数字が展示タイムだけのため、展示のみです。</p>
 </section>
 <section class="panel premium-panel">
 <span class="guide-label">PRICE</span><h2>料金</h2>

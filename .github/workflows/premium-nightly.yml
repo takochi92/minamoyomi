@@ -1,5 +1,7 @@
 # プレミアムのモーター評価を毎晩つくり、会員ページ用のスナップショットを更新する
-#  - 日本時間 1:17 から 7:47 まで30分おき。前日の全レースの結果（または公式の中止）がそろうまで待ち、そろった回で1度だけ反映する
+#  - 前日の全レースの結果（または公式の中止）がそろうまで待ち、そろった回で1度だけ反映する
+#  - ふだんは update-races（tools/premium_kick.py）が日本時間 0:30〜1:59 と 7:00〜11:59 に起動する（inputs.auto）。
+#    下の schedule は予備。GitHub の schedule は抜けやすく、2026-12 は1日1回・昼〜夜にしか動かなかった
 #  - 反映には Secrets の TEILOG_PREMIUM_FUNCTION_URL と TEILOG_PREMIUM_PUBLISH_KEY が必要。
 #    無いときは作れることだけ確かめて、反映しない（警告を出す）
 #  - 評価の中身は有料の内容なので、リポジトリにも成果物（artifact）にも保存しない
@@ -12,6 +14,9 @@ on:
     inputs:
       through:
         description: "集計する最終日 YYYYMMDD（空なら日本時間のきのう）"
+        default: ""
+      auto:
+        description: "update-races からの自動起動（手で動かすときは空のまま）"
         default: ""
 
 permissions:
@@ -30,6 +35,7 @@ jobs:
         id: day
         env:
           REQUESTED: ${{ github.event.inputs.through }}
+          AUTO: ${{ github.event.inputs.auto }}
           HAS_SECRETS: ${{ secrets.TEILOG_PREMIUM_FUNCTION_URL != '' && secrets.TEILOG_PREMIUM_PUBLISH_KEY != '' }}
         run: |
           cutoff="$REQUESTED"
@@ -37,9 +43,11 @@ jobs:
           case "$cutoff" in 20[0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) echo "::error::日付は YYYYMMDD で指定してください"; exit 1;; esac
           echo "cutoff=$cutoff" >> "$GITHUB_OUTPUT"
           if [ "$HAS_SECRETS" = true ]; then echo "mode=publish" >> "$GITHUB_OUTPUT"; else echo "mode=preview" >> "$GITHUB_OUTPUT"; fi
-          # 朝の最後の回か（予定より遅れて動いたときも最後の回として扱う）。日本時間 1:00〜7:39 の間はまだ次の回がある
+          # 朝の最後の回か。そろわないまま最後の回を過ぎたら失敗として知らせる
+          #  - schedule：7:40 以降（予定より遅れて動いたときも最後の回として扱う）
+          #  - 自動起動：11:30 以降（update-races からの起動は 11:59 まで続くので、知らせは1〜2回で済む）
           now=$(TZ=Asia/Tokyo date +%H%M)
-          if [ "${{ github.event_name }}" = schedule ] && { [ "$now" -ge 0740 ] || [ "$now" -lt 0100 ]; }; then echo "last=true" >> "$GITHUB_OUTPUT"; else echo "last=false" >> "$GITHUB_OUTPUT"; fi
+          if { [ "${{ github.event_name }}" = schedule ] && [ "$now" -ge 0740 ]; } || { [ "$AUTO" = true ] && [ "$now" -ge 1130 ]; }; then echo "last=true" >> "$GITHUB_OUTPUT"; else echo "last=false" >> "$GITHUB_OUTPUT"; fi
       - name: この日はもう反映したか
         id: done
         uses: actions/cache/restore@v4
