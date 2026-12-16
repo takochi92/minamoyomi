@@ -488,13 +488,15 @@ def test_premium_tab_follows_the_flag_and_shows_no_numbers_before_the_gate(tmp_p
     """プレミアムタブは表示フラグで出し分ける（2026-12-07 から出す）。ページ自体には評価の数字を書かない。"""
     import json as _json
     feats = _json.loads((Path(sitegen.__file__).with_name('features.json')).read_text(encoding='utf-8'))
-    assert feats['premium_tab'] is True and feats['premium_note_url'] == ''
+    # note のURLは開設後にオーナーが入れる。空（ボタンなし）か https:// で始まるURLだけ（入れても CI が落ちないように）
+    assert feats['premium_tab'] is True and (feats['premium_note_url'] == '' or feats['premium_note_url'].startswith('https://'))
     assert 'password' not in _json.dumps(feats).lower().replace('teilog_premium_password', '')
     monkeypatch.setattr(sitegen, 'PREMIUM_TAB', False)
     s, files = _site(tmp_path / 'off')
     html = next(v for k, v in s.files.items() if k.startswith('race/'))
     assert 'data-t="premium"' not in html and 'data-p="premium"' not in html and 'premium-gate.js' not in html
     monkeypatch.setattr(sitegen, 'PREMIUM_TAB', True)
+    monkeypatch.setattr(sitegen, 'PREMIUM_NOTE_URL', '')                  # 未設定のときの形（本物の設定値には寄らない）
     s, files = _site(tmp_path / 'on')
     html = next(v for k, v in s.files.items() if k.startswith('race/'))
     assert 'data-t="premium"' in html and 'data-premium-gate="race"' in html and 'premium-gate.js' in html
