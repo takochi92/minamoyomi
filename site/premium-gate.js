@@ -29,12 +29,15 @@
     var s = el('strong', g); s.dataset.grade = g; td.append(s);
   }
 
+  // 江戸川は公式の直前情報が展示タイムだけ。直線・まわり足・総合は空になる（独自計測は採用前）
+  var EDOGAWA = '江戸川は公式の数字が展示タイムだけのため、展示のみの評価です。';
+
   // ロック画面：案内文（オーナー指定の文面）＋パスワード入力欄。note の案内は URL を設定したときだけ
   function lock(root) {
     var box = root.querySelector('.premium-content');
     var wrap = el('div', null, 'premium-lock');
     wrap.append(el('h3', 'ここから先はプレミアムです'),
-      el('p', 'プレミアム版モーター相場（展示・直線・総合・まわり足のS〜D評価）、各レースのモーター評価、マイノートの収支グラフが見られます。'),
+      el('p', 'プレミアム版モーター相場（展示・直線・総合・まわり足のS〜D評価。江戸川は展示のみ）、各レースのモーター評価、マイノートの収支グラフが見られます。'),
       el('p', '月額500円。お支払いはnoteメンバーシップで受け付けています。参加すると、メンバー限定記事で今月のパスワードが確認できます。'));
     var form = el('form', null, 'premium-form');
     var label = el('label', 'パスワード'), input = el('input');
@@ -84,6 +87,7 @@
       metrics.forEach(function (m) { grade(tr.insertCell(), (row.metrics[m] || {}).grade); });
     });
     box.replaceChildren(el('p', data.through.replace(/^(....)(..)(..)$/, '$1/$2/$3') + '時点', 'premium-rating-date'), table);
+    if (root.dataset.venue === '03') box.append(el('p', EDOGAWA, 'sub'));
   }
 
   function drawMarket(root, data) {
@@ -112,6 +116,7 @@
         marketKeys.forEach(function (k) { grade(tr.insertCell(), motors[no][k]); });
       });
       holder.replaceChildren(table);
+      if (pick.value === '03') holder.append(el('p', EDOGAWA, 'sub'));
     }
     pick.addEventListener('change', show);
     var bar = el('div', null, 'premium-market-bar');

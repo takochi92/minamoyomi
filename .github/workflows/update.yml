@@ -160,6 +160,15 @@ jobs:
           path: .cache/sitegen
           key: public-site-v1-${{ github.run_id }}
       # 中の監視：GitHub のスケジュールが抜けても5分おきが続くよう、終わるたびに次を起動する。
+      # プレミアムの夜間反映を、夜中・朝のうちに起動する（premium-nightly の schedule は抜けやすい）。
+      # 失敗しても更新は止めない
+      - name: プレミアムの夜間反映を起動
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/premium_kick.py
       # 外の監視（Cloudflare の update-watchdog）や直前の起動があれば重ねない。失敗した回でも続ける
       - name: 次の更新を起動
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}

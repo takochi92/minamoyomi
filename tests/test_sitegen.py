@@ -511,6 +511,7 @@ def test_premium_tab_follows_the_flag_and_shows_no_numbers_before_the_gate(tmp_p
     gate = gate[:gate.index('</section>')]
     assert not re.search(r'data-grade|>[SABCD]<', gate)
     assert '20歳未満' in prem and 'のめり込み' in prem
+    assert '毎晩、前日分まで更新' in prem and '江戸川は公式の数字が展示タイムだけのため、展示のみです。' in prem   # 取れない項目を全場対応と読ませない
     assert 'id="premium-chart" data-premium-chart' in s.files['mynote.html'] and 'premium.js' in s.files['mynote.html']
     # note の案内 URL は設定値だけで差し替わる
     monkeypatch.setattr(sitegen, 'PREMIUM_NOTE_URL', 'https://note.com/example/membership')
@@ -518,7 +519,8 @@ def test_premium_tab_follows_the_flag_and_shows_no_numbers_before_the_gate(tmp_p
     assert 'data-note-url="https://note.com/example/membership"' in s.files['premium.html']
     js = (Path(sitegen.__file__).resolve().parent.parent / 'site/premium-gate.js').read_text(encoding='utf-8')
     for text in ('ここから先はプレミアムです',
-                 'プレミアム版モーター相場（展示・直線・総合・まわり足のS〜D評価）、各レースのモーター評価、マイノートの収支グラフが見られます。',
+                 'プレミアム版モーター相場（展示・直線・総合・まわり足のS〜D評価。江戸川は展示のみ）、各レースのモーター評価、マイノートの収支グラフが見られます。',
+                 '江戸川は公式の数字が展示タイムだけのため、展示のみの評価です。',
                  '月額500円。お支払いはnoteメンバーシップで受け付けています。参加すると、メンバー限定記事で今月のパスワードが確認できます。',
                  'noteメンバーシップのご案内はこちら'):
         assert text in js
