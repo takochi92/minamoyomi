@@ -1,5 +1,9 @@
 # 艇ろぐ 引き継ぎメモ
 
+## 2026-12-16 noteメンバーシップの URL を設定
+
+- features.json の premium_note_url に https://note.com/teilog_pre/membership（艇ろぐPREMIUM、12/16 公開）。ロック画面に「noteメンバーシップのご案内はこちら」が出る（新しいタブ）。報告：/home/work/boatcast-check/note-url-1216/report.md
+
 ## 2026-12-16 プレミアムの反映を夜中に／江戸川は展示のみと明記
 
 - premium-nightly の schedule は1日1回・昼〜夜にしか動かず、朝の会員ページが「おとといまで」だった。前日の結果は毎晩 0:30 にはそろう（12/11〜12/15 で確認）。
