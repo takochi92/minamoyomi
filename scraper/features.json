@@ -1,5 +1,5 @@
 {
   "premium_tab": true,
-  "premium_note_url": "",
+  "premium_note_url": "https://note.com/teilog_pre/membership",
   "_note": "premium_tab: レースページの「プレミアム」タブを出すか（パスワードゲートつき。2026-12-07 オーナー決定で開始）。premium_note_url: ロック画面の「noteメンバーシップのご案内」のリンク先（https:// で始まるURL）。空ならリンクを出さない。パスワードはここに書かない（Cloudflare Pages の TEILOG_PREMIUM_PASSWORD）"
 }

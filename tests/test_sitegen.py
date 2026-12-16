@@ -484,6 +484,20 @@ def test_course_swap_block_is_closed_and_keeps_the_entry_table(tmp_path):
     assert "買い目・バフは元の進入が前提です。" in html
 
 
+def test_premium_note_url_is_the_live_membership_and_reaches_the_lock_screen(tmp_path):
+    """note メンバーシップ（艇ろぐPREMIUM、2026-12-16 公開）の URL を、本物の設定のままロック画面に渡す。"""
+    import json as _json
+    feats = _json.loads((Path(sitegen.__file__).with_name('features.json')).read_text(encoding='utf-8'))
+    url = 'https://note.com/teilog_pre/membership'
+    assert feats['premium_note_url'] == url and sitegen.PREMIUM_NOTE_URL == url
+    s, files = _site(tmp_path)
+    race = next(v for k, v in s.files.items() if k.startswith('race/') and 'data-premium-gate="race"' in v)
+    for page in (s.files['premium.html'], race):
+        assert f'data-note-url="{url}"' in page
+    js = (Path(sitegen.__file__).resolve().parent.parent / 'site/premium-gate.js').read_text(encoding='utf-8')
+    assert "'noteメンバーシップのご案内はこちら'" in js and 'root.dataset.noteUrl' in js
+
+
 def test_premium_tab_follows_the_flag_and_shows_no_numbers_before_the_gate(tmp_path, monkeypatch):
     """プレミアムタブは表示フラグで出し分ける（2026-12-07 から出す）。ページ自体には評価の数字を書かない。"""
     import json as _json
