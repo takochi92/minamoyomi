@@ -11,19 +11,19 @@
   "baseline_all": {
     "strategy": "existing_ai_main_sub_100_v1",
     "simulation": true,
-    "races": 9878,
-    "hits": 2820,
-    "invested": 6594100,
+    "races": 9909,
+    "hits": 2828,
+    "invested": 6612600,
     "refund": 58500,
-    "payout": 5089060.0,
-    "gross_roi": 0.7806311702885913,
-    "net_roi": 0.7786676051165922,
+    "payout": 5100320.0,
+    "gross_roi": 0.7801500166349091,
+    "net_roi": 0.7781876993027266,
     "excluded_reason_counts": {
-      "missing_exhibition_model_decision": 2349,
-      "missing_fixed_decision": 2349,
-      "missing_or_invalid_timestamps": 2483,
-      "no_tickets": 2349,
-      "unverified_inputs": 2349,
+      "missing_exhibition_model_decision": 2318,
+      "missing_fixed_decision": 2318,
+      "missing_or_invalid_timestamps": 2452,
+      "no_tickets": 2318,
+      "unverified_inputs": 2318,
       "incomplete_odds": 354,
       "unsettled_result": 6
     },
@@ -107918,6 +107918,50 @@
       },
       {
         "date": "20261216",
+        "jcd": "12",
+        "rno": 9,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 600,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "12",
+        "rno": 10,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 580.0,
+        "hit": true
+      },
+      {
+        "date": "20261216",
+        "jcd": "12",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 600,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "12",
+        "rno": 12,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 700,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
         "jcd": "13",
         "rno": 1,
         "model_version": "df2cc7f8c94daef4",
@@ -108244,6 +108288,61 @@
         "invested": 900,
         "refund": 0,
         "payout": 1140.0,
+        "hit": true
+      },
+      {
+        "date": "20261216",
+        "jcd": "15",
+        "rno": 8,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "15",
+        "rno": 9,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 800,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "15",
+        "rno": 10,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 1000,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "15",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "15",
+        "rno": 12,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 600,
+        "refund": 0,
+        "payout": 1490.0,
         "hit": true
       },
       {
@@ -108685,6 +108784,248 @@
         "refund": 0,
         "payout": 0,
         "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 8,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 900,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 9,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 1000,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 10,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 600,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 500,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 12,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 600,
+        "refund": 0,
+        "payout": 1950.0,
+        "hit": true
+      },
+      {
+        "date": "20261217",
+        "jcd": "05",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 1100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "08",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 700,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "10",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 500,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "10",
+        "rno": 2,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "10",
+        "rno": 3,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 500,
+        "refund": 0,
+        "payout": 1080.0,
+        "hit": true
+      },
+      {
+        "date": "20261217",
+        "jcd": "10",
+        "rno": 4,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 1100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 2,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 800,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 3,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 700,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 4,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 700,
+        "refund": 0,
+        "payout": 1460.0,
+        "hit": true
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 5,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 600,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "17",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 800,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "18",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "18",
+        "rno": 2,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "18",
+        "rno": 3,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 660.0,
+        "hit": true
+      },
+      {
+        "date": "20261217",
+        "jcd": "18",
+        "rno": 4,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 1190.0,
+        "hit": true
+      },
+      {
+        "date": "20261217",
+        "jcd": "18",
+        "rno": 5,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 2850.0,
+        "hit": true
       }
     ],
     "by_model_and_month": [
@@ -108735,26 +109076,26 @@
       {
         "model_version": "df2cc7f8c94daef4",
         "month": "202612",
-        "races": 2108,
-        "hits": 570,
-        "invested": 1384700,
+        "races": 2139,
+        "hits": 578,
+        "invested": 1403200,
         "refund": 12800,
-        "payout": 996470.0,
-        "gross_roi": 0.7288726800028887,
-        "net_roi": 0.7263430279174867
+        "payout": 1007730.0,
+        "gross_roi": 0.7272876282782212,
+        "net_roi": 0.7247770425776755
       }
     ]
   },
   "baseline_on_same_races": {
     "strategy": "existing_ai_main_sub_100_v1",
     "simulation": true,
-    "races": 7568,
-    "hits": 2135,
-    "invested": 5285400,
+    "races": 7593,
+    "hits": 2142,
+    "invested": 5301200,
     "refund": 51900,
-    "payout": 4086090.0,
-    "gross_roi": 0.7829095243500965,
-    "net_roi": 0.7807566638005159,
+    "payout": 4096160.0,
+    "gross_roi": 0.782475665886969,
+    "net_roi": 0.7803249957137142,
     "excluded_reason_counts": {
       "unsettled_result": 5
     },
@@ -191525,6 +191866,39 @@
       },
       {
         "date": "20261216",
+        "jcd": "12",
+        "rno": 9,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 600,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "12",
+        "rno": 10,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 580.0,
+        "hit": true
+      },
+      {
+        "date": "20261216",
+        "jcd": "12",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 600,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
         "jcd": "13",
         "rno": 1,
         "model_version": "df2cc7f8c94daef4",
@@ -191741,6 +192115,50 @@
         "invested": 900,
         "refund": 0,
         "payout": 1140.0,
+        "hit": true
+      },
+      {
+        "date": "20261216",
+        "jcd": "15",
+        "rno": 9,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 800,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "15",
+        "rno": 10,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 1000,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "15",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "15",
+        "rno": 12,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 600,
+        "refund": 0,
+        "payout": 1490.0,
         "hit": true
       },
       {
@@ -192006,6 +192424,204 @@
         "refund": 0,
         "payout": 0,
         "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 8,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 900,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 9,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 1000,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 10,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 600,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 500,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 12,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 600,
+        "refund": 0,
+        "payout": 1950.0,
+        "hit": true
+      },
+      {
+        "date": "20261217",
+        "jcd": "05",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 1100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "08",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 700,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "10",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 500,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "10",
+        "rno": 2,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "10",
+        "rno": 3,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 500,
+        "refund": 0,
+        "payout": 1080.0,
+        "hit": true
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 1100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 2,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 800,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 3,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 700,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 4,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 700,
+        "refund": 0,
+        "payout": 1460.0,
+        "hit": true
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 5,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 600,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "18",
+        "rno": 2,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "18",
+        "rno": 3,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 660.0,
+        "hit": true
+      },
+      {
+        "date": "20261217",
+        "jcd": "18",
+        "rno": 5,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 2850.0,
+        "hit": true
       }
     ],
     "by_model_and_month": [
@@ -192056,26 +192672,26 @@
       {
         "model_version": "df2cc7f8c94daef4",
         "month": "202612",
-        "races": 1613,
-        "hits": 426,
-        "invested": 1110600,
+        "races": 1638,
+        "hits": 433,
+        "invested": 1126400,
         "refund": 12100,
-        "payout": 809370.0,
-        "gross_roi": 0.7396632450927426,
-        "net_roi": 0.7367956304050979
+        "payout": 819440.0,
+        "gross_roi": 0.7382279829545455,
+        "net_roi": 0.7353854437763618
       }
     ]
   },
   "shadow": {
     "strategy": "evidence_value_outer_v1",
     "simulation": true,
-    "races": 7568,
+    "races": 7593,
     "hits": 193,
-    "invested": 2429300,
+    "invested": 2435900,
     "refund": 19600,
     "payout": 1601800.0,
-    "gross_roi": 0.6674350635985675,
-    "net_roi": 0.6647300493837407,
+    "gross_roi": 0.6656266677614023,
+    "net_roi": 0.6629143732152465,
     "excluded_reason_counts": {
       "unsettled_result": 5
     },
@@ -274846,6 +275462,39 @@
       },
       {
         "date": "20261216",
+        "jcd": "12",
+        "rno": 9,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "12",
+        "rno": 10,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 200,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "12",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
         "jcd": "13",
         "rno": 1,
         "model_version": "df2cc7f8c94daef4",
@@ -275066,6 +275715,50 @@
       },
       {
         "date": "20261216",
+        "jcd": "15",
+        "rno": 9,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 200,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "15",
+        "rno": 10,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "15",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 200,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "15",
+        "rno": 12,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 200,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
         "jcd": "17",
         "rno": 2,
         "model_version": "df2cc7f8c94daef4",
@@ -275327,6 +276020,204 @@
         "refund": 0,
         "payout": 0,
         "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 8,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 9,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 10,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261216",
+        "jcd": "24",
+        "rno": 12,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "05",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "08",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "10",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "10",
+        "rno": 2,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "10",
+        "rno": 3,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 1,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 2,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 3,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 4,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "14",
+        "rno": 5,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "18",
+        "rno": 2,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "18",
+        "rno": 3,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261217",
+        "jcd": "18",
+        "rno": 5,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
       }
     ],
     "by_model_and_month": [
@@ -275377,40 +276268,40 @@
       {
         "model_version": "df2cc7f8c94daef4",
         "month": "202612",
-        "races": 1613,
+        "races": 1638,
         "hits": 40,
-        "invested": 523900,
+        "invested": 530500,
         "refund": 5700,
         "payout": 352960.0,
-        "gross_roi": 0.6845962970032449,
-        "net_roi": 0.6811269780007719
+        "gross_roi": 0.6760791705937794,
+        "net_roi": 0.6725609756097561
       }
     ]
   },
   "excluded_reason_counts": {
-    "invalid_entry": 2349,
-    "invalid_fixed_probabilities": 2349,
-    "missing_exhibition_model_decision": 2349,
-    "missing_fixed_decision": 2349,
-    "missing_or_changed_shadow_protocol": 2446,
-    "missing_or_invalid_timestamps": 2483,
-    "missing_or_mismatched_fingerprint": 2446,
-    "no_shadow_tickets": 4768,
-    "no_tickets": 2349,
-    "unverified_inputs": 2349,
+    "invalid_entry": 2318,
+    "invalid_fixed_probabilities": 2318,
+    "missing_exhibition_model_decision": 2318,
+    "missing_fixed_decision": 2318,
+    "missing_or_changed_shadow_protocol": 2415,
+    "missing_or_invalid_timestamps": 2452,
+    "missing_or_mismatched_fingerprint": 2415,
+    "no_shadow_tickets": 4743,
+    "no_tickets": 2318,
+    "unverified_inputs": 2318,
     "incomplete_odds": 354
   },
   "overlapping_evidence_groups": {
     "course_model_support": {
       "strategy": "existing_ai_main_sub_100_v1",
       "simulation": true,
-      "races": 7043,
+      "races": 7067,
       "hits": 178,
-      "invested": 2281800,
+      "invested": 2288000,
       "refund": 17600,
       "payout": 1512370.0,
-      "gross_roi": 0.6705101235866421,
-      "net_roi": 0.6679489444395371,
+      "gross_roi": 0.6686931818181818,
+      "net_roi": 0.6661249119097956,
       "excluded_reason_counts": {
         "unsettled_result": 5
       },
@@ -352406,6 +353297,39 @@
         },
         {
           "date": "20261216",
+          "jcd": "12",
+          "rno": 9,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "12",
+          "rno": 10,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 200,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "12",
+          "rno": 11,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
           "jcd": "13",
           "rno": 1,
           "model_version": "df2cc7f8c94daef4",
@@ -352626,6 +353550,50 @@
         },
         {
           "date": "20261216",
+          "jcd": "15",
+          "rno": 9,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 200,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "15",
+          "rno": 10,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "15",
+          "rno": 11,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 200,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "15",
+          "rno": 12,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 200,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
           "jcd": "17",
           "rno": 2,
           "model_version": "df2cc7f8c94daef4",
@@ -352887,6 +353855,193 @@
           "refund": 0,
           "payout": 0,
           "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 8,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 9,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 10,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 11,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 12,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "05",
+          "rno": 1,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "08",
+          "rno": 1,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "10",
+          "rno": 2,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "10",
+          "rno": 3,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 1,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 2,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 3,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 4,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 300,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 5,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "18",
+          "rno": 2,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "18",
+          "rno": 3,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "18",
+          "rno": 5,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 300,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
         }
       ],
       "by_model_and_month": [
@@ -352937,26 +354092,26 @@
         {
           "model_version": "df2cc7f8c94daef4",
           "month": "202612",
-          "races": 1509,
+          "races": 1533,
           "hits": 37,
-          "invested": 495800,
+          "invested": 502000,
           "refund": 4800,
           "payout": 338160.0,
-          "gross_roi": 0.691730536506656,
-          "net_roi": 0.6887169042769857
+          "gross_roi": 0.683187250996016,
+          "net_roi": 0.6801287208366854
         }
       ]
     },
     "motor_model_support": {
       "strategy": "existing_ai_main_sub_100_v1",
       "simulation": true,
-      "races": 6922,
+      "races": 6945,
       "hits": 179,
-      "invested": 2233100,
+      "invested": 2239200,
       "refund": 17300,
       "payout": 1515690.0,
-      "gross_roi": 0.686485155165465,
-      "net_roi": 0.6840373679935012,
+      "gross_roi": 0.6846150410861022,
+      "net_roi": 0.6821594131149017,
       "excluded_reason_counts": {
         "unsettled_result": 5
       },
@@ -428643,6 +429798,39 @@
         },
         {
           "date": "20261216",
+          "jcd": "12",
+          "rno": 9,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "12",
+          "rno": 10,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 200,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "12",
+          "rno": 11,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
           "jcd": "13",
           "rno": 1,
           "model_version": "df2cc7f8c94daef4",
@@ -428863,6 +430051,39 @@
         },
         {
           "date": "20261216",
+          "jcd": "15",
+          "rno": 9,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 200,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "15",
+          "rno": 10,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "15",
+          "rno": 12,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 200,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
           "jcd": "17",
           "rno": 5,
           "model_version": "df2cc7f8c94daef4",
@@ -429102,6 +430323,193 @@
           "refund": 0,
           "payout": 0,
           "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 8,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 9,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 10,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 11,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 12,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "05",
+          "rno": 1,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "08",
+          "rno": 1,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "10",
+          "rno": 1,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "10",
+          "rno": 2,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "10",
+          "rno": 3,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 1,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 2,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 3,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 5,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "18",
+          "rno": 2,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "18",
+          "rno": 3,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "18",
+          "rno": 5,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 300,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
         }
       ],
       "by_model_and_month": [
@@ -429152,26 +430560,26 @@
         {
           "model_version": "df2cc7f8c94daef4",
           "month": "202612",
-          "races": 1400,
+          "races": 1423,
           "hits": 34,
-          "invested": 455400,
+          "invested": 461500,
           "refund": 4900,
           "payout": 318840.0,
-          "gross_roi": 0.7108915239350022,
-          "net_roi": 0.7077469478357381
+          "gross_roi": 0.7014951245937161,
+          "net_roi": 0.6982917214191853
         }
       ]
     },
     "paired_exhibition": {
       "strategy": "existing_ai_main_sub_100_v1",
       "simulation": true,
-      "races": 6451,
+      "races": 6471,
       "hits": 171,
-      "invested": 2077400,
+      "invested": 2082700,
       "refund": 15200,
       "payout": 1476130.0,
-      "gross_roi": 0.7178829305863098,
-      "net_roi": 0.7158035108136941,
+      "gross_roi": 0.7160560810486388,
+      "net_roi": 0.713968561064087,
       "excluded_reason_counts": {
         "unsettled_result": 5
       },
@@ -499677,6 +501085,17 @@
         },
         {
           "date": "20261216",
+          "jcd": "12",
+          "rno": 9,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
           "jcd": "13",
           "rno": 1,
           "model_version": "df2cc7f8c94daef4",
@@ -499886,6 +501305,39 @@
         },
         {
           "date": "20261216",
+          "jcd": "15",
+          "rno": 9,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 200,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "15",
+          "rno": 10,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "15",
+          "rno": 11,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 200,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
           "jcd": "17",
           "rno": 2,
           "model_version": "df2cc7f8c94daef4",
@@ -500136,6 +501588,182 @@
           "refund": 0,
           "payout": 0,
           "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 8,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 9,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 10,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 11,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
+          "jcd": "24",
+          "rno": 12,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "05",
+          "rno": 1,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "08",
+          "rno": 1,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "10",
+          "rno": 1,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "10",
+          "rno": 3,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 1,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 2,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 4,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 300,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "14",
+          "rno": 5,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 100,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "18",
+          "rno": 2,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "18",
+          "rno": 3,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 400,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261217",
+          "jcd": "18",
+          "rno": 5,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 300,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
         }
       ],
       "by_model_and_month": [
@@ -500186,26 +501814,26 @@
         {
           "model_version": "df2cc7f8c94daef4",
           "month": "202612",
-          "races": 1374,
+          "races": 1394,
           "hits": 37,
-          "invested": 448600,
+          "invested": 453900,
           "refund": 4500,
           "payout": 339140.0,
-          "gross_roi": 0.7660276415514935,
-          "net_roi": 0.763656834046386
+          "gross_roi": 0.757083057942278,
+          "net_roi": 0.7546506453048509
         }
       ]
     },
     "rare_solo_first": {
       "strategy": "existing_ai_main_sub_100_v1",
       "simulation": true,
-      "races": 453,
+      "races": 454,
       "hits": 9,
-      "invested": 151400,
+      "invested": 151600,
       "refund": 900,
       "payout": 74510.0,
-      "gross_roi": 0.49808454425363274,
-      "net_roi": 0.49508305647840534,
+      "gross_roi": 0.4974274406332454,
+      "net_roi": 0.4944260119442601,
       "excluded_reason_counts": {},
       "settled_details": [
         {
@@ -505171,6 +506799,17 @@
         },
         {
           "date": "20261216",
+          "jcd": "15",
+          "rno": 9,
+          "model_version": "df2cc7f8c94daef4",
+          "status": "settled",
+          "invested": 200,
+          "refund": 0,
+          "payout": 0,
+          "hit": false
+        },
+        {
+          "date": "20261216",
           "jcd": "18",
           "rno": 8,
           "model_version": "df2cc7f8c94daef4",
@@ -505240,13 +506879,13 @@
         {
           "model_version": "df2cc7f8c94daef4",
           "month": "202612",
-          "races": 84,
+          "races": 85,
           "hits": 1,
-          "invested": 29800,
+          "invested": 30000,
           "refund": 400,
           "payout": 10040.0,
-          "gross_roi": 0.3503355704697987,
-          "net_roi": 0.3414965986394558
+          "gross_roi": 0.348,
+          "net_roi": 0.33918918918918917
         }
       ]
     }
