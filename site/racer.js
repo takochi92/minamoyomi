@@ -12,10 +12,11 @@
   function matrix(head,rows,css){return '<table class="rv-matrix '+(css||'')+'"><thead><tr>'+head.map(function(x){return '<th scope="col">'+esc(x)+'</th>';}).join('')+'</tr></thead><tbody>'+(rows.join('')||'<tr><td colspan="'+head.length+'">記録なし</td></tr>')+'</tbody></table>';}
   function heat(v,n){return ' style="background:rgba(89,216,199,'+(n ? 0.04+0.22*v/n : 0)+')"';}
   function section(title,body,note){return '<section class="panel rd-section"><h2>'+esc(title)+'</h2>'+body+(note?'<details class="rd-help"><summary>集計条件を確認</summary><p>'+esc(note)+'</p></details>':'')+'</section>';}
-  function stats(groups,label){
+  function stats(groups,label,href){
     var rows=[],detail=[];
     Object.keys(groups).sort().forEach(function(k){var m=groups[k],p=m.places,n=m.n;
-      rows.push('<tr><th scope="row">'+esc(label(k))+'<small>'+n+'走'+(n>0&&n<30?' · 少数':'')+'</small></th>'+[p[0],p[0]+p[1],p[0]+p[1]+p[2]].map(function(v){return '<td'+heat(v,n)+'><b>'+pc(v,n)+'</b></td>';}).join('')+'</tr>');
+      var lead=esc(label(k)),to=href&&href(k);if(to)lead='<a href="'+esc(to)+'">'+lead+'</a>';
+      rows.push('<tr><th scope="row">'+lead+'<small>'+n+'走'+(n>0&&n<30?' · 少数':'')+'</small></th>'+[p[0],p[0]+p[1],p[0]+p[1]+p[2]].map(function(v){return '<td'+heat(v,n)+'><b>'+pc(v,n)+'</b></td>';}).join('')+'</tr>');
       detail.push('<tr><th scope="row">'+esc(label(k))+'</th><td>'+(m.st==null?'—':m.st.toFixed(2)+'<small>'+m.st_n+'走</small>')+'</td><td>'+m.f+'</td><td>'+m.l+'</td></tr>');
     });
     return matrix(['区分','1着','2連対','3連対'],rows)+'<p class="rv-caption">2連対＝1・2着 ／ 3連対＝1〜3着</p><details class="rv-details"><summary>平均ST・F・Lを見る</summary>'+matrix(['区分','平均ST','F','L'],detail)+'</details>';
@@ -65,7 +66,7 @@
     document.querySelectorAll('[data-rd-window]').forEach(function(b){var on=b.dataset.rdWindow===key;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});
     $('rd-period-label').textContent=labels[key]+' · '+date(w.from)+'〜'+date(w.through)+'の保存分';
     overview(w);courses(w);
-    $('venue').innerHTML=section('場別成績',stats(w.venue,function(j){return data.venues[j]||j;}),'各場での実測成績。出走数も確認してください。');
+    $('venue').innerHTML=section('場別成績',stats(w.venue,function(j){return data.venues[j]||j;},function(j){return data.slugs&&data.slugs[j]?data.root+'venue/'+data.slugs[j]:'';}),'各場での実測成績。出走数も確認してください。');
     $('exhibition').innerHTML=section('展示タイム順位別の成績',stats(w.exhibition,function(k){return k+'位';}),'6艇の展示タイムが揃ったレースだけ。同タイムは同順位（1位・1位・3位）。因果効果ではありません。');
   }
   document.querySelectorAll('[data-rd-window]').forEach(function(b){b.addEventListener('click',function(){changeWindow(b.dataset.rdWindow);});});

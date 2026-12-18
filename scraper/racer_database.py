@@ -189,7 +189,7 @@ def render(toban, info, data, meta, page, venues, slugs, today_html="", extras="
     overview = f'<div class="rd-summary" id="rd-summary">{cards}</div><div id="rd-overview-detail">' + overview_detail(w) + '</div>'
     panels = '<div id="overview" class="rd-panel">' + section('成績の概要', overview) + '</div>'
     panels += '<div id="course" class="rd-panel">' + course_detail(w) + '</div>'
-    panels += '<div id="venue" class="rd-panel">' + section('場別成績', stats_table(w['venue'], lambda j: venues.get(j,{}).get('name',j)), '出走数が少ない場は、ぶれが大きくなります。') + '</div>'
+    panels += '<div id="venue" class="rd-panel">' + section('場別成績', stats_table(w['venue'], lambda j: venues.get(j,{}).get('name',j), lambda j: page.u('venue/'+slugs[j]+'.html') if j in slugs else ''), '出走数が少ない場は、ぶれが大きくなります。') + '</div>'
     from .database_views import matrix
     year_places=''.join('<details class="db-term"><summary>'+esc(y)+'年 · '+str(m['n'])+'走の着順分布</summary>'+matrix(['着順','回数','割合'],[[str(i+1)+'着',str(n),rate(n,m['n'])] for i,n in enumerate(m['places'])]+[['その他',str(m['other']),rate(m['other'],m['n'])]])+'</details>' for y,m in sorted(data['years'].items(),reverse=True))
     panels += '<div id="year" class="rd-panel">' + section('年別成績',stats_table(data['years'],lambda y:y+'年')+year_places, '暦年ごと。最初と最後の年は全期間がそろっていないことがあります。') + '</div>'
@@ -209,9 +209,9 @@ def render(toban, info, data, meta, page, venues, slugs, today_html="", extras="
     return head+panels+extras+notes+f'<script id="rd-data" type="application/json">{encoded}</script><script src="{page.u("racer.js")}" defer></script>'
 
 
-def stats_table(groups, label):
+def stats_table(groups, label, href=None):
     from .racer_views import stats_table as view
-    return view(groups, label)
+    return view(groups, label, href)
 
 
 def overview_detail(w):
