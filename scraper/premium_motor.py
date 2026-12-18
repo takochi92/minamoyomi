@@ -52,7 +52,8 @@ LAP_MINUS_TURN_VENUES = {"12", "13", "18"}
 # Own replay measurements fill an item only where the official one is missing for that race, and only
 # with 4+ boats measured. Venues here passed a 12-race check of their profile (tools/boatcast/profiles,
 # research/improvements/BOATCAST_PROFILES.md). Only scores built from video carry source "video".
-VIDEO_VENUES = {"02", "03", "04", "05", "08", "09", "10", "11", "12", "13", "16", "17", "18", "22", "23"}
+# 06 浜名湖 added 2026-12-18 (12/12: 7R・42 boats, 12/15: 10R・60 boats).
+VIDEO_VENUES = {"02", "03", "04", "05", "06", "08", "09", "10", "11", "12", "13", "16", "17", "18", "22", "23"}
 VIDEO_METRICS = ("straight", "turn")
 VIDEO_MIN_BOATS = 4
 VIDEO_DIR = ROOT / "research" / "boatcast-measure"

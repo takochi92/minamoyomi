@@ -369,13 +369,13 @@ def test_edogawa_video_fills_straight_turn_and_overall_only_there(tmp_path):
     boats = [{"frame": i, "motor_no": i, "toban": str(1000 + i)} for i in range(1, 7)]
     before = [{"frame": i, "exhibit_time": 6.7 + i / 100} for i in range(1, 7)]
     rows = [{"source": "video", "date": "20261114", "venue": v, "race": 6, "boat": b, "metric": m,
-             "seconds": s + b / 10} for v in ("03", "06") for m, s in (("straight", 5.0), ("turn", 2.0))
+             "seconds": s + b / 10} for v in ("03", "01") for m, s in (("straight", 5.0), ("turn", 2.0))
             for b in (1, 2, 4, 6)]
     rows.append({"source": "video", "date": "20261114", "venue": "03", "race": 6, "boat": 3,
                  "metric": "turn", "seconds": 2.3})
     (tmp_path / "20261114-03.json").write_text(json.dumps({"rows": rows}))
     video = load_video(tmp_path)
-    assert ("20261114", "06", 6) not in video
+    assert ("20261114", "01", 6) not in video          # 01 桐生はプロファイル不合格
     records = attach_video({("20261114", "03", 6): {"racelist": {"boats": boats},
                                                     "before": {"boats": before}}}, video)
     race = records["20261114", "03", 6]
@@ -387,7 +387,15 @@ def test_edogawa_video_fills_straight_turn_and_overall_only_there(tmp_path):
     # overall only for boats with exhibition, straight and turn
     assert {m for k, m in obs if k == "overall"} == {"1", "2", "4", "6"}
     # a venue that is not in VIDEO_VENUES ignores the measurement
-    assert not any(k in ("straight", "turn") for k, *_ in observations(race, "06"))
+    assert not any(k in ("straight", "turn") for k, *_ in observations(race, "01"))
+
+
+def test_video_venues_are_the_venues_whose_profile_passed():
+    from scraper.premium_motor import VIDEO_VENUES
+    # 06 浜名湖：12/12（7R・42艇）・12/15（10R・60艇）でプロファイル検証に合格（2026-12-18）
+    assert "06" in VIDEO_VENUES
+    # 不合格・未作成の場は入れない（01 桐生・14 鳴門）
+    assert not VIDEO_VENUES & {"01", "14"}
 
 
 def test_video_fills_only_missing_items_and_only_those_carry_the_video_label():
