@@ -548,7 +548,7 @@ def test_venue_title_sitemap_and_racer_links(tmp_path):
     s, files = _site(tmp_path)
     files = files if isinstance(files, dict) else s.files
     title = re.search(r'<title>(.*?)</title>', files['venue/edogawa.html']).group(1)
-    assert title == '江戸川競艇場（ボートレース江戸川）の今日の予想・特徴・コース別1着率｜艇ろぐ'
+    assert title == '江戸川競艇場（ボートレース江戸川）の今日の予想・出走表・オッズとコース別1着率｜艇ろぐ'
     pages = {public_url('/' + k) for k in files if k.endswith('.html')}
     urls = [u for k, v in files.items() if k.startswith('sitemap-') for u in re.findall(r'<loc>https://[^/]+(/[^<]*)</loc>', v)]
     assert urls and not any(u.endswith('.html') for u in urls), 'Sitemap lists only canonical URLs'
@@ -673,8 +673,11 @@ def test_odds_list_page_shows_top3_before_deadline_and_links(tmp_path):
     s, files = _site(tmp_path)
     page = files["odds.html"]
     head = page[:page.index("</head>")]
-    assert "<title>今日のボートレース オッズ一覧" in head and "オッズ一覧" in re.search(r'name="description" content="([^"]+)"', head)[1]
-    assert "<h1>今日のボートレース オッズ一覧</h1>" in page and "最終更新 20:00" in page
+    assert "<title>今日の競艇オッズ一覧｜ボートレース全場の3連単オッズ（人気順）｜艇ろぐ</title>" in head
+    desc = re.search(r'name="description" content="([^"]+)"', head)[1]
+    assert "競艇" in desc and "オッズ一覧" in desc and "3連単" in desc
+    assert "<h1>今日の競艇オッズ一覧</h1>" in page and "最終更新 20:00" in page
+    assert '<section class="rcard panel" id="kiryu">' in page              # 場ページから #kiryu で飛べる
     # オッズがまだ無い締切前のレースは「オッズ発売前」、行はレースページへ
     assert 'href="/race/20260925/kiryu-12#odds"' in page and "オッズ発売前" in page and "締切前 1場・1R" in page
     # 表示の順は既存どおり：締切35分前からの odds_pre → 朝の odds_early。人気上位3つを安い順に
@@ -702,6 +705,45 @@ def test_odds_list_page_shows_top3_before_deadline_and_links(tmp_path):
     # 入口：トップ（まもなく締切の横）と払戻金一覧。サイトマップ
     assert 'href="/odds"' in files["index.html"] and 'href="/odds"' in files["results.html"]
     assert "/odds</loc>" in files["sitemap-pages.xml"]
+    # 全ページの下の案内からも /odds へ（場・選手・レースのページにも入る）
+    for k in ("venue/kiryu.html", "race/20260925/kiryu-12.html", "results.html"):
+        assert '<a href="/odds">今日の競艇オッズ一覧</a>' in files[k], k
+    assert next(v for k, v in files.items() if re.fullmatch(r'racer/\d{4}\.html', k)).count('href="/odds"') >= 1
     # 払戻金一覧のタイトル・説明に「確定オッズ」
     rh = files["results.html"][:files["results.html"].index("</head>")]
     assert "確定オッズ" in re.search(r"<title>([^<]+)", rh)[1] and "確定オッズ" in re.search(r'name="description" content="([^"]+)"', rh)[1]
+
+def test_venue_and_racer_pages_link_each_other_and_past_races_skip_the_st_page(tmp_path):
+    """場ページ→その場のモーター一覧・今日のオッズ・結果、選手ページ→出走レース・場ページ。
+    「本番STの目安」ページは今日の分だけあるので、過去のレースからは張らない（リンク切れ防止）。"""
+    import copy
+    s, files = _site(tmp_path)
+    venue = files["venue/kiryu.html"]
+    nav = venue[venue.index('<nav class="home-pills" aria-label="桐生のページ">'):]
+    nav = nav[:nav.index('</nav>')]
+    for href in ('/venue/kiryu-motor', '/odds#kiryu', '/results#kiryu'):
+        assert f'href="{href}"' in nav, href
+    assert '<section class="rcard panel" id="kiryu">' in files["results.html"]
+    # 今日開催のない場は、モーター一覧だけ
+    off = files["venue/edogawa.html"]
+    nav = off[off.index('<nav class="home-pills" aria-label="江戸川のページ">'):]
+    assert 'href="/venue/edogawa-motor"' in nav[:nav.index('</nav>')] and 'href="/odds#edogawa"' not in nav[:nav.index('</nav>')]
+    # 選手ページ：今日の出走に場ページとレース、場別成績の場名から場ページへ
+    racer = next(v for k, v in files.items() if re.fullmatch(r'racer/\d{4}\.html', k) and 'href="/race/20260925/kiryu-12"' in v)
+    assert '<a href="/venue/kiryu">桐生</a> <a href="/race/20260925/kiryu-12">12R</a>' in racer
+    title = re.search(r'<title>(.*?)</title>', racer)[1]
+    assert re.fullmatch(r'.+（\d{4}）競艇選手の成績・コース別・場別・年別｜艇ろぐ', title)
+    from scraper.racer_views import stats_table
+    table = stats_table({'01': {'n': 3, 'places': [1, 1, 0, 0, 0, 1], 'st': None, 'st_n': 0, 'f': 0, 'l': 0}},
+                        lambda j: '桐生', lambda j: '../venue/kiryu.html')
+    assert '<a href="../venue/kiryu.html">桐生</a>' in table
+    js = (Path(sitegen.__file__).resolve().parent.parent / 'site/racer.js').read_text(encoding='utf-8')
+    assert "data.root+'venue/'+data.slugs[j]" in js                      # 期間を切りかえてもリンクを残す
+    # 今日のレースは「本番STの目安」へ張る。過去のレースは張らない
+    today = files["race/20260925/kiryu-12.html"]
+    assert 'href="/race/20260925/kiryu-12-st"' in today and "race/20260925/kiryu-12-st.html" in files
+    race = copy.deepcopy(s.day_races["20260925"][0])
+    race["date"] = "20260924"
+    s.race_page("20260924", "01", race)
+    past = s.files["race/20260924/kiryu-12.html"]
+    assert "スタート展示" in past and not re.search(r'href="[^"]*-st"', past) and "本番STの目安" not in past

@@ -15,11 +15,13 @@ def heat(count, n):
     return f' style="background:rgba(89,216,199,{0.04+0.22*count/n if n else 0:.3f})"'
 
 
-def stats_table(groups, label):
+def stats_table(groups, label, href=None):
     rows, detail = [], []
     for key, m in sorted(groups.items()):
         n, p = m['n'], m['places']
         lead = esc(label(key))
+        if href and href(key):
+            lead = f'<a href="{esc(href(key), quote=True)}">{lead}</a>'
         rows.append('<tr><th scope="row">'+lead+f'<small>{n}走'+(' · 少数' if 0<n<30 else '')+'</small></th>'+''.join('<td'+heat(sum(p[:i]),n)+'><b>'+rate(sum(p[:i]),n)+'</b></td>' for i in (1,2,3))+'</tr>')
         detail.append('<tr><th scope="row">'+lead+'</th><td>'+(f'{m["st"]:.2f}<small>{m["st_n"]}走</small>' if m['st'] is not None else '—')+f'</td><td>{m["f"]}</td><td>{m["l"]}</td></tr>')
     return matrix(('区分','1着','2連対','3連対'),rows)+ '<p class="rv-caption">2連対＝1・2着 ／ 3連対＝1〜3着</p><details class="rv-details"><summary>平均ST・F・Lを見る</summary>'+matrix(('区分','平均ST','F','L'),detail)+'</details>'

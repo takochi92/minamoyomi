@@ -253,7 +253,7 @@ class Page:
   <p>掲載している買い目・データは過去の公式データと直前情報にもとづく参考情報で、的中や利益を保証するものではありません。舟券の購入はご自身の判断と責任でお願いします。</p>
   <p>20歳未満の方は舟券を購入できません。のめり込みに注意し、無理のない範囲でお楽しみください。</p>
   <p>レースデータ出典：<a href="https://www.boatrace.jp/" rel="noopener" target="_blank">BOAT RACE オフィシャルウェブサイト</a>　／　<a href="{self.u('weekly.html')}">週ごとの成績</a>　／　<a href="{self.u('premium.html')}">プレミアム</a>　／　<a href="{self.u('about.html')}">運営者情報・プライバシーポリシー</a>　／　{X_PROFILE_LINK}</p>
-  <p><a href="{self.u('install.html')}">ホーム画面に追加する方法</a></p>
+  <p><a href="{self.u('odds.html')}">今日の競艇オッズ一覧</a>　／　<a href="{self.u('results.html')}">結果・払戻金一覧</a>　／　<a href="{self.u('motor.html')}">モーター一覧</a>　／　<a href="{self.u('install.html')}">ホーム画面に追加する方法</a></p>
 </div></footer>
 {script}
 </body></html>"""
@@ -554,7 +554,9 @@ class Site:
         times = self.oriten_block(race, p)
         from .parts_view import block as parts_block
         parts = parts_block(race, bt)
-        slit = self.slit_block(race, Page(f"race/{d}/{SLUG[jcd]}-{rno}.html").u(f'race/{d}/{SLUG[jcd]}-{rno}-st.html'))
+        # 「本番STの目安」ページは今日の分だけ作る。過去のレースからは張らない（リンク切れになる）
+        st_link = Page(f"race/{d}/{SLUG[jcd]}-{rno}.html").u(f'race/{d}/{SLUG[jcd]}-{rno}-st.html') if d == (getattr(self, "idx", None) or {}).get("date") else ""
+        slit = self.slit_block(race, st_link)
         waiting = '<p class="sub">展示の取得待ちです。取得できた項目から表示します。</p>' if not bx else ''
         return times + parts + reference + waiting + slit
 
@@ -744,7 +746,7 @@ class Site:
             return f"""<div class="slit" style="margin-top:10px"><h3 style="margin:0 0 6px;font-size:14px">本番のスタート <small class="sub">右ほど早い・黄色は決まり手</small></h3>{svg}</div>"""
         static = f"""<section class="panel slit"><h2>スタート展示 <small>艇の位置＝スタートの早さ（右ほど早い）</small></h2>{svg}
 <p class="sub">黄色い線がスタートライン。展示（本番前のリハーサル）で線を越えるのが早かった艇ほど右にいます。赤字のFは展示でのフライング（本番ではありません）。</p>
-<p style="margin:0"><a href="{link}">本番STの目安・当地／今節の参考を見る →</a></p></section>"""
+{f'<p style="margin:0"><a href="{link}">本番STの目安・当地／今節の参考を見る →</a></p>' if link else ''}</section>"""
         d, jcd, rno = race.get('date'), race.get('jcd'), race.get('rno')
         if not d or jcd not in SLUG or not rno:
             return static
@@ -1554,7 +1556,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 rows = ['<tr><td colspan="5" class="sub">中止</td></tr>']
             g = v.get("grade", "")
             head = f'<a href="{page.u("venue/" + SLUG[jcd] + ".html")}"><b>{e(v["name"])}</b></a>' + (f' <i class="g g-{e(g)}">{e(g)}</i>' if g else "") + f' <span class="sub">{e(v.get("day", ""))}</span>'
-            cards.append(f'<section class="rcard panel"><h3>{head}</h3><table class="rtbl"><thead><tr><th>R</th><th>3連単</th><th class="r">払戻</th><th class="r">人気</th><th></th></tr></thead><tbody>{"".join(rows)}</tbody></table></section>')
+            cards.append(f'<section class="rcard panel" id="{SLUG[jcd]}"><h3>{head}</h3><table class="rtbl"><thead><tr><th>R</th><th>3連単</th><th class="r">払戻</th><th class="r">人気</th><th></th></tr></thead><tbody>{"".join(rows)}</tbody></table></section>')
         nav = " ".join(x for x in (
             f'<a href="{page.u(f"results/{prev}.html")}">← {jdate(prev)}</a>' if prev else "",
             f'<a href="{page.u(f"results/{nxt}.html")}">{jdate(nxt)} →</a>' if nxt else "") if x)
@@ -1618,20 +1620,20 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             thead = '<thead><tr><th>R</th><th>1番人気</th><th>2番人気</th><th>3番人気</th></tr></thead>'
             rest = rows[self.ODDS_ROWS:]
             more = (f'<details class="omore"><summary class="pill">ほか{len(rest)}R</summary><table class="rtbl otbl">{thead}<tbody>{"".join(rest)}</tbody></table></details>') if rest else ""
-            cards.append(f'<section class="rcard panel"><h3><a href="{page.u("venue/" + SLUG[v["jcd"]] + ".html")}"><b>{e(v["name"])}</b></a>{gh} <span class="sub">{e(v.get("day", ""))}</span></h3>'
+            cards.append(f'<section class="rcard panel" id="{SLUG[v["jcd"]]}"><h3><a href="{page.u("venue/" + SLUG[v["jcd"]] + ".html")}"><b>{e(v["name"])}</b></a>{gh} <span class="sub">{e(v.get("day", ""))}</span></h3>'
                          f'<table class="rtbl otbl">{thead}<tbody>{"".join(rows[:self.ODDS_ROWS])}</tbody></table>{more}</section>')
         upd = e((self.idx.get("updated_at") or "")[11:16])
         summary = f'締切前 {n_v}場・{n_r}R' if cards else "締切前のレースはありません。"
         body = f"""<section style="display:grid;gap:6px"><span class="eyebrow">{jdate(d)}</span>
-<h1>今日のボートレース オッズ一覧</h1>
+<h1>今日の競艇オッズ一覧</h1>
 <p class="sub">{summary}　最終更新 {upd}（5分ごとに自動更新）</p>
 <p class="sub">締切前の3連単オッズ、人気上位3つ。各場は次の2レース（残りは「ほか」）。</p>
 <p class="rnav"><a href="{page.u("results.html")}">結果・払戻金一覧 →</a></p></section>
 <div class="rgrid">{''.join(cards) or f'<p class="sub">今日のレースは締切を過ぎました。<a href="{page.u("results.html")}">払戻金一覧</a>で結果と確定オッズを見られます。</p>'}</div>
 <p class="sub" style="margin:0">オッズは締切まで動きます。20歳未満の方は舟券を購入できません。</p>"""
         script = "<script>setTimeout(function(){location.reload()},300000)</script>"
-        self.put("odds.html", page.render(f"今日のボートレース オッズ一覧（全場3連単・人気順）｜{SITE_NAME}",
-                                          f"{jdate(d)}のボートレース全場、締切前のレースの3連単オッズ一覧。人気上位3つのオッズを場ごとに。5分ごとに更新。",
+        self.put("odds.html", page.render(f"今日の競艇オッズ一覧｜ボートレース全場の3連単オッズ（人気順）｜{SITE_NAME}",
+                                          f"{jdate(d)}の競艇（ボートレース）全場のオッズ一覧。締切前のレースの3連単オッズを人気順に、場ごとに。5分ごとに更新。",
                                           body, [("", "オッズ一覧")], script=script))
 
     # ------------------------------------------------------------ 狙い目レーサー
@@ -2097,13 +2099,13 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 profiles[t] = rd.profile(database["players"].get(t, []), database["as_of"])
             profile = profiles[t]
             profile['official_finals']=title_index[t]
-            tod = "".join(f'<li><a href="{page.u(f"race/{dd}/{SLUG[j]}-{rn}.html")}">{e(VENUES[j]["name"])} {rn}R</a>（{f}号艇）</li>' for dd, j, rn, f in today.get(t, []))
+            tod = "".join(f'<li><a href="{page.u(f"venue/{SLUG[j]}.html")}">{e(VENUES[j]["name"])}</a> <a href="{page.u(f"race/{dd}/{SLUG[j]}-{rn}.html")}">{rn}R</a>（{f}号艇）</li>' for dd, j, rn, f in today.get(t, []))
             ps = self._pairs.get(t, [])
             sm = self.st_summary(ps)
             extras = (f'<details class="panel"><summary>展示STと本番STの比較（別集計）</summary><p class="sub">参照{sm["n"]}走。この欄は期間ボタンの対象外です。</p>{self.st_chart(ps)}</details>' if sm else '')
             extras += self.racer_neighbors(page, t, info)
             body = f'<link rel="stylesheet" href="{page.u("racer.css")}">' + rd.render(t, info, profile, meta, page, VENUES, SLUG, tod, extras)
-            self.put(page.path, page.render(f'{info["name"]}（{t}）選手データ・コース別・場別・年別成績｜{SITE_NAME}',
+            self.put(page.path, page.render(f'{info["name"]}（{t}）競艇選手の成績・コース別・場別・年別｜{SITE_NAME}',
                 f'{info["name"]}のコース別・場別・年別・展示順位別成績と保存全出走結果。出走数、期間、決まり手を確認できます。', body,
                 [("racer/index.html", "選手・モーター"), ("", info["name"])]))
             listing.append(t)
@@ -2371,7 +2373,11 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 from .next_meetings import upcoming, render
                 event = upcoming(self.next_meetings, jcd, self.idx.get('date') or self.now.strftime('%Y%m%d'))
                 todayh = render(page, event, self.next_meetings.get('win_source', ''))
+            links = [f'<a class="pill" href="{page.u("venue/" + SLUG[jcd] + "-motor.html")}">{e(v["name"])}のモーター一覧</a>']
+            if today and not today.get("cancelled"):
+                links += [f'<a class="pill" href="{page.u("odds.html")}#{SLUG[jcd]}">今日のオッズ</a>', f'<a class="pill" href="{page.u("results.html")}#{SLUG[jcd]}">今日の結果・払戻金</a>']
             body = f"""<h1>{e(v['name'])}ボートレース</h1>
+<nav class="home-pills" aria-label="{e(v['name'])}のページ">{''.join(links)}</nav>
 {date_picker(page, self.idx.get('date') or self.now.strftime('%Y%m%d'), self.idx.get('date') or self.now.strftime('%Y%m%d'), jcd)}
 {todayh}
 <h2 style="margin-top:8px">{e(v['name'])}の水面の特徴とコース別成績</h2>
@@ -2381,7 +2387,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
 <section class="panel"><h2>コース別成績と決まり手 <small>直近1年・{int(vn):,}レース</small></h2><div class="tbl-wrap"><table class="t-vc"><thead><tr><th>コース</th><th class="r">1着率</th><th class="r">2連対率</th><th class="r">3連対率</th><th>決まり手（%）</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 {f'<p class="sub">1コースの負け方（全レースに対する割合）：{e(loss)}</p>' if loss else ''}</section>
 {self.venue_extra(jcd)}"""
-            self.put(page.path, page.render(f"{v['name']}競艇場（ボートレース{v['name']}）の今日の予想・特徴・コース別1着率｜{SITE_NAME}",
+            self.put(page.path, page.render(f"{v['name']}競艇場（ボートレース{v['name']}）の今日の予想・出走表・オッズとコース別1着率｜{SITE_NAME}",
                                             f"{v['name']}ボートレース場の今日の全レースの予想と、水面の特徴、コース別1着率・連対率、決まり手を公式データから集計。", body, [("", v["name"])], script=f'<script src="{page.asset("day-browser.js")}" defer></script>'))
 
     def motor_pages(self):
