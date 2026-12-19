@@ -1447,8 +1447,16 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 if not r.get("result") and r["deadline"] > self.now.strftime("%H:%M") and not v.get("cancelled"):
                     soon.append((r["deadline"], v, r))
         soon.sort(key=lambda x: x[0])
-        # 24場をいつもの順番で全部並べる（開催のない場はその位置で薄く）
-        tiles = "".join(self.venue_tile(page, jcd, held.get(jcd)) for jcd in sorted(VENUES))
+        # 24場を全部並べる。開催中（締切前のレースがある場）→ 本日終了・中止 → 開催なし（薄く）。それぞれの中はいつもの順番
+        hm_now = self.now.strftime("%H:%M")
+
+        def tile_order(jcd):
+            v = held.get(jcd)
+            if not v:
+                return (2, jcd)
+            live = not v.get("cancelled") and any(r["deadline"] > hm_now and not r.get("result") for r in v["races"])
+            return (0 if live else 1, jcd)
+        tiles = "".join(self.venue_tile(page, jcd, held.get(jcd)) for jcd in sorted(VENUES, key=tile_order))
         soonh = []
         for k, (_, v, r) in enumerate(soon[:8]):
             soonh.append(f'<a class="sc" data-dl="{d} {r["deadline"]}" data-soon="1"{" hidden" if k >= 3 else ""} href="{self.race_link(page, d, v["jcd"], r["rno"])}">'
@@ -1491,8 +1499,9 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         body = f"""<section class="home-head"><img class="home-boat" src="{page.u('img/boat-sm.webp')}" width="168" height="100" alt="" aria-hidden="true"><h1>水面の変化を、穴の根拠へ。</h1><span class="home-date">{jdate(d)}</span>{self.freshness_block(page, self.idx.get('updated_at', ''))}</section>
 {f'<section class="home-sec" data-tap="soon"><h2>まもなく締切 <a class="pill pill-s" href="{page.u("odds.html")}">オッズ一覧</a></h2><div class="soon3" data-soon-max="3">{soonh}</div></section>' if soonh else ''}
 <section id="held-races" class="home-sec" data-tap="venue"><h2>本日の開催 <small>{len(held)}場</small></h2><div class="vtiles">{tiles}</div></section>
+<nav class="home-entry home-main3" aria-label="一覧"><a class="hbtn" data-tap="odds" href="{page.u('odds.html')}">オッズ一覧</a><a class="hbtn" data-tap="results" href="{page.u('results.html')}">払戻金</a><a class="hbtn" data-tap="motor" href="{page.u('motor.html')}">モーター相場</a></nav>
 <div class="home-pair">{self.home_buffs(page)}{self.home_targets(page)}</div>
-<nav class="home-entry" data-tap="menu" aria-label="ほかのページ"><a class="hbtn" href="{page.u('results.html')}">払戻金一覧</a><a class="hbtn" href="{page.u('motor.html')}">モーター相場</a><a class="hbtn" href="{page.u('targets.html')}">コース巧者</a><a class="hbtn" href="{page.u('racer/index.html')}">選手・モーター検索</a></nav>
+<nav class="home-entry" data-tap="menu" aria-label="ほかのページ"><a class="hbtn" href="{page.u('targets.html')}">コース巧者</a><a class="hbtn" href="{page.u('racer/index.html')}">選手・モーター検索</a></nav>
 {self.grade_banner(page)}
 {pickup if 'pu-row' in pickup else ''}
 {anah}

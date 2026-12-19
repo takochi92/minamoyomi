@@ -57,7 +57,8 @@ const root = path.join(__dirname, '..');
   // 入口の名前は site/dwell.js と functions/api/dwell.js と migration で同じ
   const siteTaps = /var TAPS = (\[[^\]]+\])/.exec(fs.readFileSync(path.join(root, 'site', 'dwell.js'), 'utf8'))[1];
   assert.deepEqual(JSON.parse(siteTaps.replace(/'/g, '"')), dwell.TAPS);
-  const mig = fs.readFileSync(path.join(root, 'supabase', 'migrations', '20261214090000_page_dwell_tap.sql'), 'utf8');
+  // migration は tap の名前を決めている一番新しいもの（12/19 にトップのボタン odds・results・motor を足した）
+  const mig = fs.readFileSync(path.join(root, 'supabase', 'migrations', '20261219090000_page_dwell_tap_buttons.sql'), 'utf8');
   assert.deepEqual(JSON.parse('[' + /check \(tap in \(([^)]+)\)\)/.exec(mig)[1].replace(/'/g, '"') + ']'), dwell.TAPS);
   globalThis.fetch = async (url, options) => { sent.push({ url, options }); return new Response(null, { status: 201 }); };
   // Supabase が落ちていてもページ側には 204（失敗を表に出さない）

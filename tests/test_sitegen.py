@@ -116,9 +116,16 @@ def test_pages_and_links(tmp_path):
     # トップの専用パレットにダーク版がある（両方の仕組み）
     css = (Path(__file__).resolve().parent.parent / 'site/style.css').read_text(encoding='utf-8')
     assert ':root:not([data-theme="light"]) body.home{--h-bg:#0A141C' in css and ':root[data-theme="dark"] body.home{--h-bg:#0A141C' in css
-    assert (main.index('<h2>まもなく締切 <a class="pill pill-s" href="/odds">オッズ一覧</a></h2>') < main.index('id="held-races"') < main.index('class="home-pair"')
-            < main.index('class="home-entry"'))
-    assert 'data-soon-max="3"' in main and main.count('class="hbtn"') == 4
+    # 12/19 並び替え：締切3枚 → 開催場 → ボタン3つ（オッズ一覧・払戻金・モーター相場）→ バフ・狙い目 → ほかの入口
+    assert (main.index('<h2>まもなく締切 <a class="pill pill-s" href="/odds">オッズ一覧</a></h2>') < main.index('id="held-races"')
+            < main.index('class="home-entry home-main3"') < main.index('class="home-pair"') < main.index('data-tap="menu"'))
+    main3 = re.search(r'<nav class="home-entry home-main3"[^>]*>(.*?)</nav>', main)[1]
+    assert re.findall(r'<a class="hbtn" data-tap="([a-z]+)" href="([^"]+)">([^<]+)</a>', main3) == [
+        ('odds', '/odds', 'オッズ一覧'), ('results', '/results', '払戻金'), ('motor', '/motor', 'モーター相場')]
+    menu = re.search(r'<nav class="home-entry" data-tap="menu"[^>]*>(.*?)</nav>', main)[1]
+    assert '/results' not in menu and '/motor' not in menu and 'href="/targets"' in menu
+    assert 'data-soon-max="3"' in main and main.count('class="hbtn"') == 5
+    # 開催中の場が先頭（桐生 01 は前から先頭なので、並びは下の test_top_venue_grid_puts_live_venues_first で）
     assert main.count('class="vt ') == 24 and main.count('class="vt off"') == 23
     tile = re.search(r'<a class="vt on[^"]*" href="/venue/kiryu">.*?</a>', main)[0]
     assert '<b>桐生</b><span class="vt-d">' in tile and '12R <span class="num">20:35</span>' in tile
@@ -136,7 +143,7 @@ def test_pages_and_links(tmp_path):
     assert all('dwell.js' not in files[p] for p in ('race/20260925/kiryu-12.html', 'venue/kiryu.html', 'stats.html', 'mynote.html'))
     # 入口別タップ：トップの各まとまりに data-tap（名前は site/dwell.js の TAPS と同じ）。ほかのページには付けない
     taps = re.findall(r'data-tap="([a-z]+)"', main)
-    assert {'soon', 'venue', 'buff', 'target', 'menu', 'past', 'guide'} <= set(taps) and len(taps) == len(set(taps))
+    assert {'soon', 'venue', 'odds', 'results', 'motor', 'buff', 'target', 'menu', 'past', 'guide'} <= set(taps) and len(taps) == len(set(taps))
     known = re.search(r"var TAPS = \[([^\]]+)\]", (Path(__file__).resolve().parent.parent / 'site' / 'dwell.js').read_text(encoding='utf-8'))[1]
     assert set(taps) <= set(re.findall(r"'([a-z]+)'", known))
     assert all('data-tap=' not in files[p] for p in ('race/20260925/kiryu-12.html', 'venue/kiryu.html', 'stats.html'))
@@ -747,3 +754,18 @@ def test_venue_and_racer_pages_link_each_other_and_past_races_skip_the_st_page(t
     s.race_page("20260924", "01", race)
     past = s.files["race/20260924/kiryu-12.html"]
     assert "スタート展示" in past and not re.search(r'href="[^"]*-st"', past) and "本番STの目安" not in past
+
+
+def test_top_venue_grid_puts_live_venues_first(tmp_path):
+    # トップの開催場グリッド：締切前のレースがある場 → 本日終了・中止 → 開催なし。それぞれの中は場の番号順
+    s, files = _site(tmp_path)
+    kiryu = s.idx["venues"][0]
+    done = dict(kiryu, races=[dict(r, result={"order": [1, 2, 3]}) for r in kiryu["races"]])
+    live = lambda jcd, name: dict(kiryu, jcd=jcd, name=name, races=[dict(r, deadline="20:50") for r in kiryu["races"]])
+    s.idx["venues"] = [done, live("05", "多摩川"), dict(live("09", "津"), cancelled=True), live("12", "住之江")]
+    s.index_page()
+    main = s.files["index.html"]
+    names = re.findall(r'<a class="vt [^"]*" href="[^"]+"><b>([^<]+)</b>', main[main.index('id="held-races"'):])
+    assert len(names) == 24
+    assert names[:4] == ["多摩川", "住之江", "桐生", "津"]
+    assert "戸田" in names[4:] and names.index("戸田") < names.index("大村")

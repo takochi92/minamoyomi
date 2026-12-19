@@ -8,7 +8,7 @@
   var root = window.SITE_ROOT || '/';
   var state = { stayed_10s: false, scrolled_50pct: false, clicked_race: false, tap: null };
   // 入口の種類（functions/api/dwell.js の TAPS と同じ）。トップの各まとまりに data-tap を付けてある
-  var TAPS = ['soon', 'pickup', 'venue', 'buff', 'target', 'menu', 'grade', 'cond', 'past', 'guide', 'header', 'footer', 'other'];
+  var TAPS = ['soon', 'pickup', 'venue', 'buff', 'target', 'menu', 'grade', 'cond', 'past', 'guide', 'odds', 'results', 'motor', 'header', 'footer', 'other'];
   function tapOf(a) {
     var box = a.closest('[data-tap]');
     var k = box ? box.getAttribute('data-tap') : a.closest('header') ? 'header' : a.closest('footer') ? 'footer' : 'other';

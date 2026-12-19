@@ -38,5 +38,15 @@ const tsql=fs.readFileSync('supabase/queries/top_tap_report.sql','utf8').replace
 const tr=(await db.query(tsql)).rows;
 assert.deepEqual(tr.map(x=>[x.tap,Number(x.visits),Number(x.taps)]),[['venue',6,2],['buff',6,1],[null,6,3]]);
 assert.equal(Number(tr[0].share_of_visits),33.3);assert.equal(Number(tr[0].share_of_taps),66.7);assert.equal(tr[2].share_of_taps,null);
+// 12/19：トップのボタン odds・results・motor を足す（名前の制約だけ入れ替え。前の行・権限はそのまま）
+await db.exec(fs.readFileSync('supabase/migrations/20261219090000_page_dwell_tap_buttons.sql','utf8'));
+const checks=(await db.query("select conname from pg_constraint where conrelid='public.page_dwell'::regclass and contype='c' and pg_get_constraintdef(oid) like '%tap%'")).rows;
+assert.deepEqual(checks.map(x=>x.conname),['page_dwell_tap_check'],'the old tap check was replaced, not doubled');
+await db.exec('set role anon');
+await db.query("insert into public.page_dwell(page,stayed_10s,scrolled_50pct,clicked_race,tap) values('/',true,false,false,'odds'),('/',true,false,false,'results'),('/',true,false,false,'motor'),('/',true,false,false,'venue')");
+await assert.rejects(db.query("insert into public.page_dwell(page,stayed_10s,scrolled_50pct,clicked_race,tap) values('/',true,true,true,'odds/kiryu')"),/check constraint/);
+await assert.rejects(db.query('select tap from public.page_dwell'),/permission denied/);
+await db.exec('reset role');
+assert.equal(Number((await db.query('select count(*) as n from public.page_dwell')).rows[0].n),10);
 console.log('page_dwell database ok');
 }finally{await db.close();}})().catch(e=>{console.error(e);process.exit(1);});
