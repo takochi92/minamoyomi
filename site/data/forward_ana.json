@@ -24,7 +24,7 @@
       "missing_or_invalid_timestamps": 2461,
       "no_tickets": 2327,
       "unverified_inputs": 2327,
-      "incomplete_odds": 348,
+      "incomplete_odds": 347,
       "unsettled_result": 6
     },
     "settled_details": [
@@ -284583,7 +284583,7 @@
     "no_shadow_tickets": 4810,
     "no_tickets": 2327,
     "unverified_inputs": 2327,
-    "incomplete_odds": 348
+    "incomplete_odds": 347
   },
   "overlapping_evidence_groups": {
     "course_model_support": {
