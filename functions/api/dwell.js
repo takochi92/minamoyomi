@@ -7,7 +7,7 @@ import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from '../_supabase_public.js';
 
 const ORIGINS = /^https:\/\/(?:teilog\.com|www\.teilog\.com|(?:[a-z0-9-]+\.)?teilog\.pages\.dev)$/;
 const FIELDS = ['stayed_10s', 'scrolled_50pct', 'clicked_race'];
-export const TAPS = ['soon', 'pickup', 'venue', 'buff', 'target', 'menu', 'grade', 'cond', 'past', 'guide', 'header', 'footer', 'other'];
+export const TAPS = ['soon', 'pickup', 'venue', 'buff', 'target', 'menu', 'grade', 'cond', 'past', 'guide', 'odds', 'results', 'motor', 'header', 'footer', 'other'];
 const done = (status = 204) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });
 
 export function parse(text) {
