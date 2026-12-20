@@ -125,7 +125,7 @@ def test_pages_and_links(tmp_path):
     menu = re.search(r'<nav class="home-entry" data-tap="menu"[^>]*>(.*?)</nav>', main)[1]
     assert '/results' not in menu and '/motor' not in menu and 'href="/targets"' in menu
     assert 'data-soon-max="3"' in main and main.count('class="hbtn"') == 5
-    # 開催中の場が先頭（桐生 01 は前から先頭なので、並びは下の test_top_venue_grid_puts_live_venues_first で）
+    # 開催場の並びは公式の場番号順（下の test_top_venue_grid_keeps_official_order）
     assert main.count('class="vt ') == 24 and main.count('class="vt off"') == 23
     tile = re.search(r'<a class="vt on[^"]*" href="/venue/kiryu">.*?</a>', main)[0]
     assert '<b>桐生</b><span class="vt-d">' in tile and '12R <span class="num">20:35</span>' in tile
@@ -756,8 +756,8 @@ def test_venue_and_racer_pages_link_each_other_and_past_races_skip_the_st_page(t
     assert "スタート展示" in past and not re.search(r'href="[^"]*-st"', past) and "本番STの目安" not in past
 
 
-def test_top_venue_grid_puts_live_venues_first(tmp_path):
-    # トップの開催場グリッド：締切前のレースがある場 → 本日終了・中止 → 開催なし。それぞれの中は場の番号順
+def test_top_venue_grid_keeps_official_order(tmp_path):
+    # トップの開催場グリッド：開催中・本日終了・中止・開催なしに関係なく、公式の場番号順（01桐生〜24大村）
     s, files = _site(tmp_path)
     kiryu = s.idx["venues"][0]
     done = dict(kiryu, races=[dict(r, result={"order": [1, 2, 3]}) for r in kiryu["races"]])
@@ -766,6 +766,7 @@ def test_top_venue_grid_puts_live_venues_first(tmp_path):
     s.index_page()
     main = s.files["index.html"]
     names = re.findall(r'<a class="vt [^"]*" href="[^"]+"><b>([^<]+)</b>', main[main.index('id="held-races"'):])
-    assert len(names) == 24
-    assert names[:4] == ["多摩川", "住之江", "桐生", "津"]
-    assert "戸田" in names[4:] and names.index("戸田") < names.index("大村")
+    assert names == [sitegen.VENUES[j]["name"] for j in sorted(sitegen.VENUES)]
+    assert names[0] == "桐生" and names[-1] == "大村" and len(names) == 24
+    # 開催中かどうかは並びではなく見た目（開催中は vt on、開催なしは vt off）
+    assert re.search(r'<a class="vt on[^"]*" href="/venue/tamagawa"', main) and re.search(r'<a class="vt off" href="/venue/toda#next-meeting"', main)
