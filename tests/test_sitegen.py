@@ -622,6 +622,12 @@ def test_race_page_shows_early_odds_until_odds_pre(tmp_path):
     s.race_page('20260925', '01', dict(race, odds_early=early, odds_pre=pre))
     html = s.files['race/20260925/kiryu-12.html']
     assert '11.1倍' in html and 'オッズ 20:30時点' in html and '09:05' not in html
+    # 発売前の公式ページは全部 0.0。それしか無いときは数字の無い表を出さない（2026-12-20 大村12R が朝の「-」のままだった）
+    zero = {'at': '07:17', 'v': [0.0] * 120, 'ex': {}}
+    assert sitegen.Site.shown_odds(dict(race, odds_early=zero)) == {}
+    s.race_page('20260925', '01', dict(race, odds_early=zero))
+    html = s.files['race/20260925/kiryu-12.html']
+    assert '07:17時点' not in html and live(html)['odds'] is None
     # 終わったレースは確定オッズ
     done = dict(race, odds_early=early, odds_final=[99.9] * 120, result=parse.parse_result(fx.RESULT))
     assert sitegen.Site.shown_odds(done)['final'] is True
@@ -694,7 +700,7 @@ def test_odds_list_page_shows_top3_before_deadline_and_links(tmp_path):
     race["odds_early"] = {"at": "07:10", "v": early}
     s.odds_page()
     p = s.files["odds.html"]
-    assert "朝の分" in p and "4.2" in p
+    assert "07:10時点" in p and "4.2" in p
     pre = [300.0] * 120
     for c, x in (("2-1-3", 9.9), ("1-2-3", 3.1), ("1-3-2", 6.5), ("1-2-4", 12.0)):
         pre[COMBOS.index(c)] = x
@@ -702,7 +708,7 @@ def test_odds_list_page_shows_top3_before_deadline_and_links(tmp_path):
     s.odds_page()
     p = s.files["odds.html"]
     row = p[p.index("<tbody>"):p.index("</tbody>")]
-    assert "19:58時点" in row and "朝の分" not in row and "20:35締切" in row
+    assert "19:58時点" in row and "07:10" not in row and "20:35締切" in row
     assert [m for m in re.findall(r'<b class="num">([\d.,]+)</b>', row)] == ["3.1", "6.5", "9.9"]
     assert row.index(sitegen.combo("1-2-3")) < row.index(sitegen.combo("1-3-2")) < row.index(sitegen.combo("2-1-3"))
     # 締切を過ぎた・結果の出たレースは載せない（払戻金一覧へ）
