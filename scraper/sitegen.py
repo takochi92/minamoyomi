@@ -888,7 +888,7 @@ class Site:
 
     @staticmethod
     def shown_odds(race):
-        """表示用の3連単オッズ。終わったレースは確定オッズ（odds_final）→ 締切35分前から（odds_pre）→ それより前（odds_early、30分ごとに取り直す）。
+        """表示用の3連単オッズ。終わったレースは確定オッズ（odds_final）→ 締切35分前から（odds_pre）→ それより前（odds_early、10分ごとに取り直す）。
         買い目の計算には使わない（計算は odds_pre だけ）"""
         fin = race.get("odds_final") if (race.get("result") or {}).get("finished") else None
         if fin:
