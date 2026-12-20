@@ -192,7 +192,8 @@ def judge(race: dict):
         race["v_return"] = (res["trifecta_payout"] or 0) if race["value_hit"] else 0
 
 
-ODDS_EARLY_EVERY = 30   # 締切35分前より前のオッズ（表示用）を取り直す間隔（分）
+ODDS_EARLY_EVERY = 10       # 締切35分前より前のオッズ（表示用）を取り直す間隔（分）
+ODDS_EARLY_MAX_COUNT = 250  # 1回の更新で、公式への取得がこの回数に達したら、締切35分前より前のオッズは次の回へ（上限は400回）
 
 
 def has_odds(v) -> bool:
@@ -350,18 +351,18 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime) -> dict
 
     # 2c) 締切35分前より前：公式に出ているオッズを表示用に取る（ODDS_EARLY_EVERY 分ごとに取り直す）。
     #     表示専用。value / reco / 買い目 / 研究スナップショットは odds_pre だけを使う。
-    #     発売前の公式ページは120マス全部「0.0」なので、数字が1つも無いものは保存しない（次の更新で取り直す）
+    #     発売前の公式ページは120マス全部「0.0」。それも時刻つきで残し（表示は sitegen が数字の無いものを出さない）、
+    #     同じ間隔で取り直す（発売前に毎回取りに行かない）。
+    #     その回の取得が ODDS_EARLY_MAX_COUNT 回を超えたら、残りは次の回に回す（締切の近い順に処理するので、
+    #     締切前・結果のレースは先に終わっている。回の長さと公式への負担を抑える）
     early = race.get("odds_early")
-    if early and not has_odds(early.get("v")):
-        race.pop("odds_early")          # 前の作りで保存された発売前（全部0）を捨てる
-        early = None
-        changed = True
     if (race.get("racelist") and "odds_pre" not in race and now < dl and datetime.now(JST) < dl
-            and (not early or _age_min(date, early.get("at", ""), now) >= ODDS_EARLY_EVERY)):
+            and (not early or _age_min(date, early.get("at", ""), now) >= ODDS_EARLY_EVERY)
+            and getattr(f, "count", 0) < ODDS_EARLY_MAX_COUNT):
         try:
             ov = O.parse_odds3t(f.odds3t(jcd, rno, date))
-            if ov and has_odds(ov):
-                ex = O.parse_odds2t(f.odds2tf(jcd, rno, date)) or {}
+            if ov:
+                ex = (O.parse_odds2t(f.odds2tf(jcd, rno, date)) or {}) if has_odds(ov) else {}
                 race["odds_early"] = {"at": now.strftime("%H:%M"), "v": [None if x != x else x for x in ov], "ex": ex}
                 changed = True
         except Exception:
