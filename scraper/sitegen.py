@@ -1447,16 +1447,8 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 if not r.get("result") and r["deadline"] > self.now.strftime("%H:%M") and not v.get("cancelled"):
                     soon.append((r["deadline"], v, r))
         soon.sort(key=lambda x: x[0])
-        # 24場を全部並べる。開催中（締切前のレースがある場）→ 本日終了・中止 → 開催なし（薄く）。それぞれの中はいつもの順番
-        hm_now = self.now.strftime("%H:%M")
-
-        def tile_order(jcd):
-            v = held.get(jcd)
-            if not v:
-                return (2, jcd)
-            live = not v.get("cancelled") and any(r["deadline"] > hm_now and not r.get("result") for r in v["races"])
-            return (0 if live else 1, jcd)
-        tiles = "".join(self.venue_tile(page, jcd, held.get(jcd)) for jcd in sorted(VENUES, key=tile_order))
+        # 24場を公式の場番号順（01桐生〜24大村）で全部並べる。開催中かどうかは点・色で見せ、順番は変えない（2026-12-20）
+        tiles = "".join(self.venue_tile(page, jcd, held.get(jcd)) for jcd in sorted(VENUES))
         soonh = []
         for k, (_, v, r) in enumerate(soon[:8]):
             soonh.append(f'<a class="sc" data-dl="{d} {r["deadline"]}" data-soon="1"{" hidden" if k >= 3 else ""} href="{self.race_link(page, d, v["jcd"], r["rno"])}">'
