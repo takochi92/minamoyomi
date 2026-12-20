@@ -192,6 +192,22 @@ def judge(race: dict):
         race["v_return"] = (res["trifecta_payout"] or 0) if race["value_hit"] else 0
 
 
+ODDS_EARLY_EVERY = 30   # 締切35分前より前のオッズ（表示用）を取り直す間隔（分）
+
+
+def has_odds(v) -> bool:
+    """3連単オッズに数字が1つでもあるか。発売前の公式ページは全部 0.0"""
+    return any(isinstance(x, (int, float)) and x == x and x > 0 for x in (v or []))
+
+
+def _age_min(date: str, hm: str, now: datetime) -> float:
+    """その日の HH:MM から now までの分。読めないときは大きな値（取り直す）"""
+    try:
+        return (now - _dl(date, hm)).total_seconds() / 60
+    except Exception:
+        return 1e9
+
+
 def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime) -> dict:
     jcd, rno = v["jcd"], r["rno"]
     path = race_path(date, jcd, rno)
@@ -332,13 +348,19 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime) -> dict
             if wo:
                 race["win_odds"] = {"at": now.strftime("%H:%M"), "v": [None if x != x else x for x in wo]}
 
-    # 2c) 締切35分前より前：公式に出ているオッズ（朝の発売開始から）を表示用に1回だけ取る。
-    #     表示専用。value / reco / 買い目 / 研究スナップショットは odds_pre だけを使う
-    if (race.get("racelist") and "odds_pre" not in race and "odds_early" not in race
-            and now < dl and datetime.now(JST) < dl):
+    # 2c) 締切35分前より前：公式に出ているオッズを表示用に取る（ODDS_EARLY_EVERY 分ごとに取り直す）。
+    #     表示専用。value / reco / 買い目 / 研究スナップショットは odds_pre だけを使う。
+    #     発売前の公式ページは120マス全部「0.0」なので、数字が1つも無いものは保存しない（次の更新で取り直す）
+    early = race.get("odds_early")
+    if early and not has_odds(early.get("v")):
+        race.pop("odds_early")          # 前の作りで保存された発売前（全部0）を捨てる
+        early = None
+        changed = True
+    if (race.get("racelist") and "odds_pre" not in race and now < dl and datetime.now(JST) < dl
+            and (not early or _age_min(date, early.get("at", ""), now) >= ODDS_EARLY_EVERY)):
         try:
             ov = O.parse_odds3t(f.odds3t(jcd, rno, date))
-            if ov:   # 発売前は空。取れるまで次の更新で試す
+            if ov and has_odds(ov):
                 ex = O.parse_odds2t(f.odds2tf(jcd, rno, date)) or {}
                 race["odds_early"] = {"at": now.strftime("%H:%M"), "v": [None if x != x else x for x in ov], "ex": ex}
                 changed = True

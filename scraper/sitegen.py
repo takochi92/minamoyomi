@@ -888,12 +888,17 @@ class Site:
 
     @staticmethod
     def shown_odds(race):
-        """表示用の3連単オッズ。終わったレースは確定オッズ（odds_final）→ 締切35分前から（odds_pre）→ 朝から（odds_early）。
+        """表示用の3連単オッズ。終わったレースは確定オッズ（odds_final）→ 締切35分前から（odds_pre）→ それより前（odds_early、30分ごとに取り直す）。
         買い目の計算には使わない（計算は odds_pre だけ）"""
         fin = race.get("odds_final") if (race.get("result") or {}).get("finished") else None
         if fin:
             return {"v": fin, "at": "", "final": True}
-        return race.get("odds_pre") or race.get("odds_early") or {}
+        for k in ("odds_pre", "odds_early"):
+            o = race.get(k)
+            # 発売前の公式ページは全部 0.0。数字が1つも無いものは出さない（「-」だけの表にしない）
+            if o and any(isinstance(x, (int, float)) and x > 0 for x in (o.get("v") or [])):
+                return o
+        return {}
 
     def ana_block(self, race, p):
         a = p.get("ana_pick")
@@ -1605,7 +1610,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 o = self.shown_odds(race)
                 vals = o.get("v") or []
                 top = sorted(((x, c) for c, x in zip(COMBOS, vals) if isinstance(x, (int, float)) and x > 0))[:self.ODDS_TOP]
-                src = "" if not top else ('<small class="oddsrc">朝の分</small>' if o is race.get("odds_early") else f'<small class="oddsrc num">{e(o.get("at", ""))}時点</small>')
+                src = f'<small class="oddsrc num">{e(o.get("at", ""))}時点</small>' if top else ""
                 head = f'<td><a href="{href}#odds"><b>{r["rno"]}R</b></a><small class="num">{dl}締切</small>{src}</td>'
                 if top:
                     rows.append(f'<tr>{head}' + "".join(f'<td><a href="{href}#odds">{combo(c)}<b class="num">{x:,.1f}</b></a></td>' for x, c in top)

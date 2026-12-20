@@ -217,8 +217,8 @@ def test_final_odds_fetched_once_for_every_finished_race(tmp_path, monkeypatch):
     assert len([c for c in calls if c[1] == 1]) == n    # 取ったら2回目は取らない
 
 
-def test_early_odds_fetched_once_for_display_only(tmp_path, monkeypatch):
-    """締切35分より前でも公式のオッズを表示用に1回だけ取る（odds_early）。計算は odds_pre だけ。"""
+def test_early_odds_refreshed_for_display_only(tmp_path, monkeypatch):
+    """締切35分より前でも公式のオッズを表示用に取る（odds_early。30分ごとに取り直す）。計算は odds_pre だけ。"""
     monkeypatch.setattr(run, "DATA", tmp_path)
     fake = FakeFetcher()
     monkeypatch.setattr(run, "Fetcher", lambda max_requests: fake)
@@ -228,6 +228,12 @@ def test_early_odds_fetched_once_for_display_only(tmp_path, monkeypatch):
     path = tmp_path / "races/20260925/0101.json"
     race = json.loads(path.read_text())
     assert race["racelist"] and "odds_early" not in race and "odds_pre" not in race
+    import re as _re
+    zeros = _re.sub(r'(class="oddsPoint[^"]*">)[^<]*', r'\g<1>0.0', real("01", 1, "20260925"))
+    assert run.O.parse_odds3t(zeros) and not run.has_odds(run.O.parse_odds3t(zeros))
+    fake.odds3t = lambda *a: zeros                      # 発売前：公式は120マス全部 0.0。保存しない
+    simulate_run(monkeypatch, "2026-09-25T09:30")
+    assert "odds_early" not in json.loads(path.read_text())
     fake.odds3t = real                                   # 発売開始：取れたら保存
     simulate_run(monkeypatch, "2026-09-25T10:00")
     race = json.loads(path.read_text())
@@ -245,11 +251,20 @@ def test_early_odds_fetched_once_for_display_only(tmp_path, monkeypatch):
     assert "odds_early" not in json.dumps(snap)
     calls = []
     fake.odds3t = lambda *a: calls.append(a) or real(*a)
-    simulate_run(monkeypatch, "2026-09-25T10:30")
-    assert not [c for c in calls if c[1] == 1]           # 一度取れたら取り直さない
+    simulate_run(monkeypatch, "2026-09-25T10:25")
+    assert not [c for c in calls if c[1] == 1]           # 30分たつまでは取り直さない
     assert json.loads(path.read_text())["odds_early"]["at"] == "10:00"
+    simulate_run(monkeypatch, "2026-09-25T10:30")
+    assert [c for c in calls if c[1] == 1]               # 30分たったら取り直す
+    assert json.loads(path.read_text())["odds_early"]["at"] == "10:30"
+    # 前の作りで保存された「全部0」は捨てて、取り直す
+    race = json.loads(path.read_text())
+    race["odds_early"] = {"at": "10:29", "v": [0.0] * 120, "ex": {}}
+    path.write_text(json.dumps(race))
+    simulate_run(monkeypatch, "2026-09-25T10:35")
+    assert json.loads(path.read_text())["odds_early"]["at"] == "10:35"
     # 締切35分前の窓：従来どおり odds_pre を取り、計算は odds_pre で行う
     simulate_run(monkeypatch, "2026-09-25T15:14")
     race = json.loads(path.read_text())
     assert race["odds_pre"]["at"] == "15:14" and race["value"]["at"] == "15:14" and race["reco"]["at"] == "15:14"
-    assert race["odds_early"]["at"] == "10:00"
+    assert race["odds_early"]["at"] == "10:35"
