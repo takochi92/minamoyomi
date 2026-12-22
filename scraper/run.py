@@ -581,6 +581,10 @@ def main(argv=None):
     idx["updated_at"] = now.strftime("%Y-%m-%dT%H:%M")
     _save(DATA / "index.json", idx)
     periods = motor_generation.live_periods(DATA, date, seeds)
+    # 交換から何日も「集計中」のままなら、ログと台帳に残して気づけるようにする
+    periods["stuck"] = [{"jcd": j, "why": why} for j, why in motor_generation.stuck(periods, motor.load(), date)]
+    for x in periods["stuck"]:
+        print(f"WARNING motor stuck {x['jcd']}: {x['why']}", flush=True)
     _save(DATA / motor_generation.FILENAME, periods)
     shutil.copyfile(Path(__file__).parent / "venues.json", DATA / "venues.json")
     if (Path(__file__).parent / "model_report.json").exists():

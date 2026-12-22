@@ -146,6 +146,21 @@ PREMIUM_NOTE_URL = FEATURES.get('premium_note_url') if str(FEATURES.get('premium
 PREMIUM_GATE_ITEMS = ('展示', '直線', 'まわり足', '総合')
 
 
+@lru_cache(maxsize=4)
+def _read_ledger(path: str, mtime: float) -> dict:
+    return load_json(Path(path), {}) or {}
+
+
+def _motor_ledger() -> dict:
+    """モーターの台帳（motor-periods.json）。○節目の表示に使う。"""
+    from . import motor_generation
+    path = DATA / motor_generation.FILENAME
+    try:
+        return _read_ledger(str(path), path.stat().st_mtime)
+    except OSError:
+        return {}
+
+
 def premium_gate(kind, title, attrs=''):
     """プレミアムの入口。中身は premium-gate.js がサーバーで照合してから出す。ここには数字を書かない。"""
     note = f' data-note-url="{html.escape(PREMIUM_NOTE_URL)}"' if PREMIUM_NOTE_URL else ''
@@ -1067,6 +1082,13 @@ class Site:
                 f'<div class="prob-changes">{changes}</div><small>＋は上向き、−は下向き</small></div></div>')
 
     @staticmethod
+    def motor_wip_text(jcd, date):
+        """新モーターで集計中の場なら「🚧 新モーター切り替え○節目のため、集計中」（そうでなければ空）。"""
+        from . import motor_generation
+        note = motor_generation.collecting_note(_motor_ledger(), jcd, date)
+        return f"🚧 {note}" if note else ""
+
+    @staticmethod
     def evidence_block(page, race, p):
         """予想に保存された根拠だけ表示。締切後に参照値を再計算しない。"""
         if not p.get('boats'):
@@ -1082,7 +1104,8 @@ class Site:
             motor='補正機力の参照値は未保存'
             if ev:
                 motor=(f"乗り手補正 {ev['motor_ex_seconds']:+.3f}秒 · {ev.get('motor_reference_n',0)}走"
-                       if ev.get('motor_ready') and ev.get('motor_ex_seconds') is not None else '補正機力は中立（参照なし・交換直後等）')
+                       if ev.get('motor_ready') and ev.get('motor_ex_seconds') is not None else
+                       Site.motor_wip_text(race.get('jcd'), race.get('date')) or '補正機力は中立（参照なし・交換直後等）')
             personal='本人参照の数値は未保存'
             if ev:
                 n=ev.get('reference_n',0)
@@ -2166,9 +2189,10 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 self.motor_periods = {
                     "venues": motor_generation.boundaries(self.idx["date"], published=ledger.get("venues")),
                     "pending": ledger.get("pending", {}),
+                    "meetings": ledger.get("meetings", {}),
                 }
             else:
-                self.motor_periods = {"venues": {}, "pending": {}}
+                self.motor_periods = {"venues": {}, "pending": {}, "meetings": {}}
             self._display_motor_data = motor_generation.for_display(motor.load(), self.motor_periods)
         return self._display_motor_data
 
@@ -2410,6 +2434,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
 
     def _motor_index(self, data):
         from .motor import display_stats
+        from . import motor_generation
         page = Page("motor.html")
         held = {x["jcd"] for x in self.idx.get("venues", []) if not x.get("cancelled")}
         cards = []
@@ -2422,7 +2447,10 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 m.get("history_boundary_source") == "official_confirmed" for m in ms.values())
             pending = jcd in getattr(self, "motor_periods", {}).get("pending", {})
             sub = (f"{int(since[4:6])}/{int(since[6:])}使用開始{'確認済' if confirmed else '推定'}" if since else "集計中")
-            if pending:
+            n = motor_generation.meeting_no(getattr(self, "motor_periods", {}), jcd, self.idx.get("date"))
+            if (pending or not ms) and n:
+                sub = f"🚧 新モーター{n}節目・集計中"
+            elif pending:
                 sub = "切り替え確認中"
             top = f'<span class="sub">最高 {e(best[0])}号機 {best[1] * 100:.0f}%</span>' if best else '<span class="sub">&nbsp;</span>'
             cards.append(f'<a class="vt on{"" if jcd in held else " off"}" href="{page.u("venue/" + SLUG[jcd] + "-motor.html")}"><b>{e(VENUES[jcd]["name"])}</b>'
@@ -2526,12 +2554,16 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             if jcd in getattr(self, "motor_periods", {}).get("pending", {}):
                 boundary_note = "新モーターへの切り替えを確認中です。"
             empty = "新モーターの使用履歴を集計中です。" if period else "モーターのデータを集めているところです。"
+            from . import motor_generation
+            wip = motor_generation.collecting_note(getattr(self, "motor_periods", {}), jcd, self.idx.get("date"))
+            empty_html = (f'<p class="motor-wip"><span aria-hidden="true">🚧</span> {e(wip)}</p>' if wip
+                          else f'<p class="empty">{empty}</p>')
             body = f"""<h1>{e(v['name'])}のモーター一覧</h1>
 <p class="sub">号機をタップすると使用履歴が開きます（新しい順。同じ使用者の記録が2日以内で続く期間を1つにまとめたもので、公式の節区分ではありません）。{boundary_note}</p>
 <p class="sub mt-award-legend">{award_badge('finalist')} 優勝戦出走　{award_badge('champion')} 優勝戦1着</p>
 <div class="mt-sort"><label for="motor-sort">並び順</label><select id="motor-sort"><option value="top2">2連対率が高い順</option><option value="top3">3連対率が高い順</option><option value="finals">優出が多い順</option><option value="wins">優勝が多い順</option><option value="starts">出走が多い順</option><option value="number">号機順</option></select><span class="sub" id="motor-sort-status" role="status" aria-live="polite"></span></div>
 <p class="sub mt-count-note">優出回数には優勝も含みます。</p>
-<div class="mt-list">{''.join(cards) or f'<p class="empty">{empty}</p>'}</div>
+<div class="mt-list">{''.join(cards) or empty_html}</div>
 <p class="sub">データ：BOAT RACE公式の競走成績・番組表から独自集計（出走回数・連対率は S0・L0・K0 を除く）。展示の順位は、展示タイムが6艇平均より速い順。<a href="{page.u('venue/' + SLUG[jcd] + '.html')}">{e(v['name'])}の水面の特徴 →</a></p>"""
             self.put(page.path, page.render(f"{v['name']}ボートレース場のモーター一覧（2連対率・3連対率・前節の使用者）｜{SITE_NAME}",
                                             f"{v['name']}のモーターを2連対率・3連対率の順に一覧。保存済みの全使用者・使用期間・着順と、展示タイムの順位。", body,

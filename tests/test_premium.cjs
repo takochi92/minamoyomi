@@ -56,5 +56,19 @@ const {chartData} = require('../site/premium.js');
   assert.equal(chartData(bets,'year','20270104',-1).rows[11].total,400);
   assert.equal(chartData(bets,'year','20270104',0).latest,0);
   assert.equal(chartData([], 'month', '20280201', 0).rows.length,29);
+  // 児島 2026-12：新モーター2節目は0%の号機が多くても評価を止めない／評価のない場は「○節目のため集計中」
+  const {meetingNo,resetLooking,motorTable}=await import('../supabase/functions/premium/logic.mjs');
+  const kojima={date:'20261222',venues:{'16':{date:'20261210'},'04':{date:'20250618'}},pending:{},
+    meetings:{'16':{fleet:'20261210',starts:['20261210','20261218']}}};
+  assert.equal(meetingNo(kojima,'16','20261222'),2);
+  assert.equal(meetingNo(kojima,'16','20261211'),1);
+  assert.equal(meetingNo(kojima,'16','20261201'),null);
+  assert.equal(meetingNo(kojima,'04','20261222'),null);
+  const fiveZero=[0,0,0,0,0,20].map(r=>({motor_2:r}));
+  assert.equal(resetLooking(fiveZero,kojima,'20261222','16'),false);
+  assert.equal(resetLooking(fiveZero,kojima,'20261222','04'),true);
+  assert.equal(resetLooking(fiveZero,null,'20261222','16'),true);
+  assert.equal(resetLooking([0,0,0,0,10,20].map(r=>({motor_2:r})),kojima,'20261222','04'),false);
+  assert.deepEqual(motorTable({through:'20261221',venues:{}},kojima,'20261222').collecting,{'16':2});
   console.log('Premium access, historical boundaries and chart totals OK.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

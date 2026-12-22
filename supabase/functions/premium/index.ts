@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
-import { calendarDay, matchesMotorPeriod, motorTable, paidSubscription, raceEvaluation, validSnapshot } from './logic.mjs';
+import { calendarDay, matchesMotorPeriod, meetingNo, motorTable, paidSubscription, raceEvaluation, resetLooking, validSnapshot } from './logic.mjs';
 
 const origin = 'https://teilog.com';
 const env = (key: string) => Deno.env.get(key) || '';
@@ -100,16 +100,18 @@ async function raceReply(date: unknown, venue: unknown, race: unknown) {
   const saved = await latestSnapshot(date);
   // `reason` lets the page tell a late nightly update from a race that simply has no rating.
   if (!saved) return reply({ evaluation: null, reason: 'snapshot_late' });
-  if (!saved.venues?.[venue]) return reply({ evaluation: null, reason: 'venue_not_rated' });
+  if (!saved.venues?.[venue]) {
+    // 新モーターで評価がまだない場は「○節目のため集計中」と出す
+    const meeting = meetingNo(await motorPeriods().catch(() => null), venue, date);
+    return reply(meeting ? { evaluation: null, reason: 'new_motors', meeting } : { evaluation: null, reason: 'venue_not_rated' });
+  }
   const publicRace = await fetch(origin + '/data/races/' + date + '/' + venue + String(race).padStart(2, '0') + '.json',
     { signal: AbortSignal.timeout(10000), redirect: 'error' });
   if (publicRace.status === 404) return reply({ evaluation: null, reason: 'race_card_missing' });
   if (!publicRace.ok) throw Error('Race data unavailable');
   const entry = await publicRace.json();
   if (entry.date !== date || entry.jcd !== venue || entry.rno !== race) return reply({ evaluation: null, reason: 'race_card_missing' });
-  // A reset-looking race card must not inherit ratings from the previous motors.
   const boats = entry.racelist?.boats || [];
-  if (boats.filter((boat: {motor_2: number}) => boat.motor_2 === 0).length >= 5) return reply({ evaluation: null, reason: 'new_motors' });
   const frames = boats.map((b: { frame: number, motor_no: number, toban?: string }) =>
     ({ frame: b.frame, motor: b.motor_no, rider: String(b.toban || '') }));
   if (frames.length !== 6 || !frames.every((b: {frame: number, motor: number}) =>
@@ -117,7 +119,13 @@ async function raceReply(date: unknown, venue: unknown, race: unknown) {
       new Set(frames.map((b: {frame: number}) => b.frame)).size !== 6 ||
       new Set(frames.map((b: {motor: number}) => b.motor)).size !== 6) return reply({ evaluation: null, reason: 'race_card_missing' });
   const ledger = await motorPeriods();
-  if (!ledger || !matchesMotorPeriod(saved, ledger, date, venue)) return reply({ evaluation: null, reason: 'motor_period_unknown' });
+  // A reset-looking race card must not inherit ratings from the previous motors.
+  // 新モーターの最初の半年は2連率0%の号機がふつうにあるので、そのときは台帳の判定にまかせる。
+  if (resetLooking(boats, ledger, date, venue)) return reply({ evaluation: null, reason: 'new_motors', meeting: meetingNo(ledger, venue, date) });
+  if (!ledger || !matchesMotorPeriod(saved, ledger, date, venue)) {
+    const meeting = meetingNo(ledger, venue, date);
+    return reply(meeting ? { evaluation: null, reason: 'new_motors', meeting } : { evaluation: null, reason: 'motor_period_unknown' });
+  }
   return reply({ evaluation: raceEvaluation(saved, date, venue, frames, entry.racelist?.title?.trim() || '') });
 }
 
