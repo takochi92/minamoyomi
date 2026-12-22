@@ -111,3 +111,56 @@ def test_motor_page_and_race_evidence_show_wip_line(tmp_path, monkeypatch):
     assert sitegen.Site.motor_wip_text("16", TODAY) == "🚧 新モーター切り替え2節目のため、集計中"
     assert sitegen.Site.motor_wip_text("16", "20261201") == ""
     assert sitegen.Site.motor_wip_text("04", TODAY) == ""
+
+
+def _rows(n_starts, boundary=FLEET):
+    """号機一覧用の最小の行（出走 n_starts 回・全部2着以内）。"""
+    races = [{"date": "20261211", "rno": i % 12 + 1, "toban": "4444", "place": 1, "frame": 1, "course": 1} for i in range(n_starts)]
+    return {"history_boundary": boundary, "history": [{"from": "20261211", "to": "20261211", "toban": "4444", "races": races}],
+            "history_n": n_starts, "history_first": "20261211", "history_last": "20261211", "history_as_of": "20261221",
+            "history_stats": {"n": n_starts, "top2": n_starts, "top3": n_starts}}
+
+
+def _site_with(periods):
+    s = sitegen.Site()
+    s.idx = {"date": TODAY, "venues": []}
+    s.motor_periods = periods
+    return s
+
+
+def test_motor_list_shows_wip_banner_above_cards_with_switch_date():
+    """号機一覧（カードあり）でも、切り替え後まもない場は上に🚧の1行と交換推定日を出す。"""
+    periods = {"venues": {"16": {"date": FLEET, "source": "zero_rate_inferred"}, "04": {"date": "20260618", "source": "official_confirmed"}},
+               "pending": {}, "meetings": {"16": {"fleet": FLEET, "starts": [FLEET, SECOND]}}}
+    s = _site_with(periods)
+    s._motor_page("16", sitegen.VENUES["16"], {"16": {"35": _rows(5)}})
+    html = s.files["venue/kojima-motor.html"]
+    assert "🚧</span> 新モーター切り替え2節目のため、集計中（交換推定日 12/10）" in html
+    assert html.index("motor-wip") < html.index('class="mt-list"') and 'id="m35"' in html
+    # レースページと同じ判定・同じ文言（二重定義しない）
+    assert motor_generation.collecting_note(periods, "16", TODAY) in html
+    # 切り替えから時間がたった場（台帳の meetings にない）は出さない
+    s._motor_page("04", sitegen.VENUES["04"], {"04": {"1": _rows(30, "20260618")}})
+    assert "motor-wip" not in s.files["venue/heiwajima-motor.html"]
+
+
+def test_motor_list_banner_says_official_when_confirmed():
+    periods = {"venues": {"16": {"date": FLEET, "source": "official_confirmed", "url": "https://example.com"}},
+               "pending": {}, "meetings": {"16": {"fleet": FLEET, "starts": [FLEET]}}}
+    s = _site_with(periods)
+    assert "（使用開始 12/10・公式確認済み）" in s.motor_wip_banner("16")
+    assert s.motor_wip_banner("04") == ""
+
+
+def test_motor_index_explains_missing_best_instead_of_blank():
+    """全場一覧：最高表示（20走以上）が出ない場は空白にせず理由を出す。閾値は20走のまま。"""
+    periods = {"venues": {"16": {"date": FLEET}, "04": {"date": "20260618"}, "05": {"date": "20260418"}},
+               "pending": {}, "meetings": {"16": {"fleet": FLEET, "starts": [FLEET, SECOND]}}}
+    s = _site_with(periods)
+    s._motor_index({"16": {"35": _rows(19)}, "04": {"1": _rows(20, "20260618")}, "05": {"2": _rows(3, "20260418")}})
+    html = s.files["motor.html"]
+    tile = lambda name: html[html.index(f"<b>{name}</b>"):].split("</a>")[0]
+    assert "🚧集計中・2節目" in tile("児島") and "号機 " not in tile("児島")
+    assert "最高 1号機 100%" in tile("平和島")
+    assert "20走以上の号機なし" in tile("多摩川")
+    assert "データなし" in tile("桐生")

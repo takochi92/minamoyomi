@@ -183,6 +183,11 @@ def collecting_note(ledger, venue, date):
     return f"新モーター切り替え{n}節目のため、集計中" if n else ""
 
 
+def collecting_since(ledger, venue, date):
+    """collecting_note と同じ条件のときだけ、新モーターの切り替え日（YYYYMMDD）を返す。"""
+    return ledger["meetings"][venue]["fleet"] if meeting_no(ledger, venue, date) else ""
+
+
 def stuck(ledger, data, through):
     """集計が止まっている場の一覧（理由つき）。止まり方に気づくための見張り。"""
     out = []

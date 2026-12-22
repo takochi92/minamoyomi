@@ -1081,6 +1081,24 @@ class Site:
         return (f'<div class="prob-summary">{ring}<div class="prob-steps"><div class="prob-base"><span>コースの基礎</span><b>{pct(explanation["baseline"],1)}</b></div>'
                 f'<div class="prob-changes">{changes}</div><small>＋は上向き、−は下向き</small></div></div>')
 
+    def motor_wip_banner(self, jcd):
+        """号機一覧の上の1行。レースページの🚧と同じ判定（motor_generation.collecting_note）で、切り替え日を添える。"""
+        from . import motor_generation
+        periods = getattr(self, "motor_periods", {}) or {}
+        date = self.idx.get("date")
+        note = motor_generation.collecting_note(periods, jcd, date)
+        if not note:
+            return ""
+        fleet = motor_generation.collecting_since(periods, jcd, date)
+        period = periods.get("venues", {}).get(jcd, {})
+        if jcd in periods.get("pending", {}):
+            when = f"切り替え確認中 {int(fleet[4:6])}/{int(fleet[6:])}〜"
+        elif period.get("source") == "official_confirmed" and period.get("date") == fleet:
+            when = f"使用開始 {int(fleet[4:6])}/{int(fleet[6:])}・公式確認済み"
+        else:
+            when = f"交換推定日 {int(fleet[4:6])}/{int(fleet[6:])}"
+        return f'<p class="motor-wip"><span aria-hidden="true">🚧</span> {e(note)}（{e(when)}）</p>'
+
     @staticmethod
     def motor_wip_text(jcd, date):
         """新モーターで集計中の場なら「🚧 新モーター切り替え○節目のため、集計中」（そうでなければ空）。"""
@@ -2452,7 +2470,15 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 sub = f"🚧 新モーター{n}節目・集計中"
             elif pending:
                 sub = "切り替え確認中"
-            top = f'<span class="sub">最高 {e(best[0])}号機 {best[1] * 100:.0f}%</span>' if best else '<span class="sub">&nbsp;</span>'
+            # 最高表示（20走以上の号機）が出ない場は空白にせず理由を出す。閾値は変えない。
+            if best:
+                top = f'<span class="sub">最高 {e(best[0])}号機 {best[1] * 100:.0f}%</span>'
+            elif n:
+                top = f'<span class="sub" title="新モーター{n}節目。最高の表示は20走以上の号機から">🚧集計中・{n}節目</span>'
+            elif ms:
+                top = '<span class="sub">20走以上の号機なし</span>'
+            else:
+                top = '<span class="sub">データなし</span>'
             cards.append(f'<a class="vt on{"" if jcd in held else " off"}" href="{page.u("venue/" + SLUG[jcd] + "-motor.html")}"><b>{e(VENUES[jcd]["name"])}</b>'
                          f'<span>{"本日開催" if jcd in held else "&nbsp;"}</span><span class="st" style="font-size:12px">{sub}</span>{top}</a>')
         body = f"""<h1>モーター一覧</h1>
@@ -2554,11 +2580,11 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             if jcd in getattr(self, "motor_periods", {}).get("pending", {}):
                 boundary_note = "新モーターへの切り替えを確認中です。"
             empty = "新モーターの使用履歴を集計中です。" if period else "モーターのデータを集めているところです。"
-            from . import motor_generation
-            wip = motor_generation.collecting_note(getattr(self, "motor_periods", {}), jcd, self.idx.get("date"))
-            empty_html = (f'<p class="motor-wip"><span aria-hidden="true">🚧</span> {e(wip)}</p>' if wip
-                          else f'<p class="empty">{empty}</p>')
+            # 切り替え後まもない場は、号機一覧の上に🚧の1行（判定はレースページと同じ collecting_note）
+            wip = self.motor_wip_banner(jcd)
+            empty_html = '<p class="empty">号機ごとの記録はまだありません。</p>' if wip else f'<p class="empty">{empty}</p>'
             body = f"""<h1>{e(v['name'])}のモーター一覧</h1>
+{wip}
 <p class="sub">号機をタップすると使用履歴が開きます（新しい順。同じ使用者の記録が2日以内で続く期間を1つにまとめたもので、公式の節区分ではありません）。{boundary_note}</p>
 <p class="sub mt-award-legend">{award_badge('finalist')} 優勝戦出走　{award_badge('champion')} 優勝戦1着</p>
 <div class="mt-sort"><label for="motor-sort">並び順</label><select id="motor-sort"><option value="top2">2連対率が高い順</option><option value="top3">3連対率が高い順</option><option value="finals">優出が多い順</option><option value="wins">優勝が多い順</option><option value="starts">出走が多い順</option><option value="number">号機順</option></select><span class="sub" id="motor-sort-status" role="status" aria-live="polite"></span></div>
