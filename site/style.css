@@ -151,6 +151,7 @@ footer .wrap{display:grid;gap:8px}
 .back{font-size:13px;text-decoration:none;color:var(--ink2)}
 .back:hover{color:var(--accent)}
 .empty{color:var(--ink2);font-size:14px}
+.motor-wip{display:inline-block;margin:4px 0;padding:6px 10px;border:1px dashed var(--warn);border-radius:8px;color:var(--warn);font-size:14px;font-weight:700}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 

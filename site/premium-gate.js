@@ -68,11 +68,11 @@
 
   function relock(root) { state = false; waiting = Promise.resolve(false); lock(root); }
 
-  function drawRace(root, data, reason) {
+  function drawRace(root, data, reason, meeting) {
     var box = root.querySelector('.premium-content');
     if (!data || !data.rows || !data.rows.some(function (r) { return Object.keys(r.metrics || {}).length; })) {
       box.replaceChildren(el('p', reason === 'snapshot_late' ? '評価データの更新が遅れています。復旧までしばらくお待ちください。'
-        : reason === 'new_motors' ? 'モーターが入れ替わったばかりのため、評価はデータがそろうまで保留しています。'
+        : reason === 'new_motors' ? (meeting ? '🚧 新モーター切り替え'+meeting+'節目のため、集計中' : 'モーターが入れ替わったばかりのため、評価はデータがそろうまで保留しています。')
         : 'このレースに対応する評価データはまだありません。'));
       return;
     }
@@ -94,8 +94,12 @@
     var box = root.querySelector('.premium-content');
     var names = JSON.parse(root.dataset.venues || '{}');
     var venues = data && data.venues ? Object.keys(data.venues).sort() : [];
+    // 新モーターで評価がまだない場は、黙って消さずに1行ずつ出す
+    var wip = Object.keys((data && data.collecting) || {}).sort().map(function (v) {
+      return el('p', '🚧 ' + (names[v] || v) + '：新モーター切り替え' + data.collecting[v] + '節目のため、集計中', 'motor-wip');
+    });
     if (!venues.length) {
-      box.replaceChildren(el('p', data ? 'いま評価を出せる場がありません（節の初日やモーター入れ替えの直後は保留になります）。' : '評価データの更新が遅れています。復旧までしばらくお待ちください。'));
+      box.replaceChildren.apply(box, [el('p', data ? 'いま評価を出せる場がありません（節の初日やモーター入れ替えの直後は保留になります）。' : '評価データの更新が遅れています。復旧までしばらくお待ちください。')].concat(wip));
       return;
     }
     var pick = el('select'); pick.setAttribute('aria-label', '場を選ぶ');
@@ -121,8 +125,8 @@
     pick.addEventListener('change', show);
     var bar = el('div', null, 'premium-market-bar');
     bar.append(pick, el('span', data.through.replace(/^(....)(..)(..)$/, '$1/$2/$3') + '時点', 'premium-rating-date'));
-    box.replaceChildren(bar, holder,
-      el('p', 'まわり足・総合は前節の値を引き継ぎ、今節の走りで毎日更新します。「—」は評価保留。', 'sub'));
+    box.replaceChildren.apply(box, [bar, holder,
+      el('p', 'まわり足・総合は前節の値を引き継ぎ、今節の走りで毎日更新します。「—」は評価保留。', 'sub')].concat(wip));
     show();
   }
 
@@ -136,7 +140,7 @@
     req.then(function (b) {
       if (b._status === 401) return relock(root);
       if (b._status !== 200) { box.replaceChildren(el('p', '今は読み込めません。少し待ってからお試しください。')); return; }
-      if (kind === 'race') drawRace(root, b.evaluation, b.reason); else drawMarket(root, b.table);
+      if (kind === 'race') drawRace(root, b.evaluation, b.reason, b.meeting); else drawMarket(root, b.table);
     }, function () { box.replaceChildren(el('p', '通信できませんでした。')); });
   }
 

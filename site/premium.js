@@ -106,10 +106,10 @@
   function memberLink() {
     var a=link('プレミアムの契約・解約','/premium'); a.classList.add('premium-member-link'); return a;
   }
-  function drawRace(data, reason) {
+  function drawRace(data, reason, meeting) {
     if (!data || !data.rows.some(row => Object.keys(row.metrics).length)) {
       var why = reason==='snapshot_late' ? '評価データの更新が遅れています。復旧までしばらくお待ちください。'
-        : reason==='new_motors' ? 'モーターが入れ替わったばかりのため、評価はデータがそろうまで保留しています。'
+        : reason==='new_motors' ? (meeting ? '🚧 新モーター切り替え'+meeting+'節目のため、集計中' : 'モーターが入れ替わったばかりのため、評価はデータがそろうまで保留しています。')
         : 'このレースに対応する評価データはまだありません。';
       box.replaceChildren(el('p',why),memberLink());
       return;
@@ -285,7 +285,7 @@
       else {
         var ds=root.dataset;
         var result=await account.premiumCall('race',{date:ds.date,venue:ds.venue,race:Number(ds.race)});
-        if (ticket===epoch && id===account.identity()) drawRace(result.evaluation, result.reason);
+        if (ticket===epoch && id===account.identity()) drawRace(result.evaluation, result.reason, result.meeting);
       }
     } catch (_) {
       if (ticket!==epoch) return;

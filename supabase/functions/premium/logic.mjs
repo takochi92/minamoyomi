@@ -118,5 +118,26 @@ export function motorTable(snapshot, ledger, today) {
     }
     if (Object.keys(motors).length) venues[venue] = { period: field.period, motors };
   }
-  return { through: snapshot.through, venues };
+  // 新モーターで評価がまだない場は、黙って消さずに「○節目のため集計中」と出せるよう節の数を返す
+  const collecting = {};
+  for (const venue of Object.keys(ledger?.meetings || {})) {
+    const n = meetingNo(ledger, venue, today);
+    if (n && !venues[venue]) collecting[venue] = n;
+  }
+  return { through: snapshot.through, venues, collecting };
+}
+
+// その日が新モーター切り替え後の何節目か（台帳 motor-periods.json の meetings から。わからなければ null）
+export function meetingNo(ledger, venue, date) {
+  const row = ledger?.meetings?.[venue];
+  if (!row || typeof row.fleet !== "string" || !Array.isArray(row.starts) || typeof date !== "string" || date < row.fleet) return null;
+  return row.starts.filter(s => typeof s === "string" && s <= date).length || null;
+}
+
+// 入れ替えの形の番組表（2連率0%が5艇以上）か。新モーターの最初の半年は0%がふつうにあるので見ない。
+export function resetLooking(boats, ledger, date, venue) {
+  if ((boats || []).filter(b => b?.motor_2 === 0).length < 5) return false;
+  const start = calendarDay(ledger?.venues?.[venue]?.date);
+  const day = calendarDay(date);
+  return start === null || day === null || day < start || day - start >= 180 * 86400000;
 }
