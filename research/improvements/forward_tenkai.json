@@ -33,7 +33,7 @@
   },
   "by_scenario": {
     "blind": {
-      "races": 1427,
+      "races": 1430,
       "head_hits": 144,
       "ticket_races": 851,
       "tickets": 3016,
@@ -42,12 +42,12 @@
       "invested": 301600,
       "refund": 1400,
       "payout": 198940.0,
-      "head_hit_rate": 0.1009,
+      "head_hit_rate": 0.1007,
       "roi": 0.6643
     },
     "c2_attack": {
-      "races": 167,
-      "head_hits": 40,
+      "races": 168,
+      "head_hits": 41,
       "ticket_races": 130,
       "tickets": 473,
       "hits": 9,
@@ -55,7 +55,7 @@
       "invested": 47300,
       "refund": 1100,
       "payout": 48180.0,
-      "head_hit_rate": 0.2395,
+      "head_hit_rate": 0.244,
       "roi": 1.0419
     },
     "kabe": {
@@ -1575,7 +1575,7 @@
     },
     "20261222": {
       "blind": {
-        "races": 52,
+        "races": 55,
         "head_hits": 5,
         "ticket_races": 26,
         "tickets": 85,
@@ -1584,12 +1584,12 @@
         "invested": 8500,
         "refund": 0,
         "payout": 8280.0,
-        "head_hit_rate": 0.0962,
+        "head_hit_rate": 0.0909,
         "roi": 0.9741
       },
       "c2_attack": {
-        "races": 8,
-        "head_hits": 1,
+        "races": 9,
+        "head_hits": 2,
         "ticket_races": 7,
         "tickets": 34,
         "hits": 0,
@@ -1597,7 +1597,7 @@
         "invested": 3400,
         "refund": 0,
         "payout": 0,
-        "head_hit_rate": 0.125,
+        "head_hit_rate": 0.2222,
         "roi": 0.0
       },
       "kabe": {
@@ -1834,7 +1834,7 @@
     }
   },
   "excluded_reason_counts": {
-    "no_scenario": 1238,
+    "no_scenario": 1239,
     "unsettled_result": 1
   },
   "limits": [
