@@ -90,8 +90,9 @@ def test_pages_and_links(tmp_path):
     assert "race/20260925/kiryu-12.html" in files and "venue/omura.html" in files and "targets.html" in files
     race_html=files['race/20260925/kiryu-12.html']
     assert race_html.index('pick.js?v=') < race_html.index('live.js?v=')
-    assert race_html.index('data-t="yoso"') < race_html.index('data-t="setsukan"') < race_html.index('data-t="tenji"')
-    assert 'data-p="setsukan"' in race_html
+    assert race_html.index('data-t="yoso"') < race_html.index('data-t="kaiseki"') < race_html.index('data-t="tenji"')
+    assert 'data-p="kaiseki"' in race_html and 'data-t="setsukan"' not in race_html   # 節間タブは解析タブの「くわしく」へ
+    assert race_html.index('id="kuwashiku"') < race_html.index('id="setsukan"')
     assert 'data-t="premium"' in race_html and 'data-premium-gate="race"' in race_html
     assert 'href="/premium"' in race_html
     assert 'data-premium-gate="motors"' in files['premium.html'] and 'data-premium-plan' not in files['premium.html']
@@ -480,8 +481,8 @@ def test_course_swap_block_is_closed_and_keeps_the_entry_table(tmp_path):
     html = next(v for k, v in (files if isinstance(files, dict) else s.files).items() if k.startswith("race/"))
     assert '<details class="course-swap" data-course-swap><summary>進入を入れ替えて見る</summary>' in html
     assert '<details class="course-swap" data-course-swap open' not in html
-    table = re.search(r'<table class="t-race".*?</table>', html, re.S).group(0)
-    assert table.count("<tr data-frame=") == 6 and "course-swap" not in table
+    table = re.search(r'<table class="rl-tbl".*?</table>', html, re.S).group(0)
+    assert len(re.findall(r'<tr class="b\d[^"]*" data-frame=', table)) == 6 and "course-swap" not in table
     data = json.loads(re.search(r'<script type="application/json" class="course-swap-data">(.*?)</script>', html, re.S).group(1))
     assert [b["f"] for b in data] == [1, 2, 3, 4, 5, 6]
     assert sorted(b["k"] for b in data) == [1, 2, 3, 4, 5, 6]
@@ -674,7 +675,7 @@ def test_absent_boat_is_marked_and_left_out_of_the_prediction(tmp_path):
     s, files = _site(tmp_path)
     s.race_page("20260925", "01", race)
     html = s.files["race/20260925/kiryu-12.html"]
-    assert html.count('class="is-absent"') == 1 and html.count('absent-tag">欠場') >= 1 and "<s>" in html
+    assert html.count('<tr class="b5 is-absent"') == 1 and html.count(' is-absent"') == 2 and html.count('absent-tag">欠場') >= 1 and "<s>" in html  # 出走表の行とAIの見立ての行
     assert sitegen.absent_frames(race) == {5}
     assert sitegen.absent_frames({"result": {"order": [{"place": "欠", "frame": 3}]}}) == {3}
     ai = s.ai_block(p, {b["frame"]: b["name"] for b in rl["boats"]})
@@ -776,3 +777,46 @@ def test_top_venue_grid_keeps_official_order(tmp_path):
     assert names[0] == "桐生" and names[-1] == "大村" and len(names) == 24
     # 開催中かどうかは並びではなく見た目（開催中は vt on、開催なしは vt off）
     assert re.search(r'<a class="vt on[^"]*" href="/venue/tamagawa"', main) and re.search(r'<a class="vt off" href="/venue/toda#next-meeting"', main)
+
+
+def test_race_tabs_two_rows_summary_and_analysis_order(tmp_path):
+    """2026-12-23 タブ再編：要約帯・2段タブ（出走表／解析／展示／オッズ／結果／プレミアム）・素の出走表・解析タブの並び。"""
+    import re
+    s, files = _site(tmp_path)
+    files = files if isinstance(files, dict) else s.files
+    html = files['race/20260925/kiryu-12.html']
+    tabs = re.findall(r'<button data-t="(\w+)" role="tab">([^<]+)', html)
+    assert [t for t, _ in tabs][:5] == ['yoso', 'kaiseki', 'tenji', 'odds', 'kekka']
+    assert [x.strip() for _, x in tabs][:2] == ['出走表', '解析'] and (not sitegen.PREMIUM_TAB or tabs[5] == ('premium', 'プレミアム'))
+    assert 'class="rtabs race-tabs rt2"' in html
+    # 要約帯はタブの上。AI本命の％は予想の1着確率の最大（欠場は除く）。荒れ度は 70%以上=低・50%以上=中・それ未満=高
+    band = re.search(r'<section class="sumband".*?</section>', html, re.S).group(0)
+    assert html.index('class="sumband"') < html.index('class="rtabs race-tabs rt2"')
+    race = s.day_races['20260925'][0]
+    p = race['prediction']
+    top = max((b for b in p['boats'] if not b.get('absent')), key=lambda b: (b['p_win'], -b['frame']))
+    assert f'{top["p_win"] * 100:.0f}<i>%</i>' in band
+    rough = '低' if top['p_win'] >= 0.7 else '中' if top['p_win'] >= 0.5 else '高'
+    assert f'荒れ度 <b>{rough}</b>' in band and '締切 <b class="num">20:35</b>' in band
+    # 出走表タブ：6行・ブラシ下線・数字は全国／当地／モーター（号機は下）。解析系のブロックは置かない
+    yoso = html[html.index('data-p="yoso"'):html.index('data-p="kaiseki"')]
+    assert yoso.count('<tr class="b') == 6 and yoso.count('class="rl-brush"') == 6 and '号機</small>' in yoso
+    for x in ('AIの見立て', 'class="slip', 'id="evidence"', 'このコースの成績', '1コースの負け方', 'course-swap'):
+        assert x not in yoso, x
+    # 解析タブ：AIの見立て → 採用予想（買い目） → 見立て → 円グラフ（根拠） → コース成績 → 1コースの負け方 → くわしく（節間）
+    kai = html[html.index('data-p="kaiseki"'):html.index('data-p="tenji"')]
+    order = [kai.index(x) for x in ('AIの見立て', 'class="slip', 'id="evidence"', 'このコースの成績', 'id="kuwashiku"', 'id="setsukan"')]
+    assert order == sorted(order)
+    assert '穴・攻めの材料' in kai[kai.index('id="kuwashiku"'):]          # 穴の根拠は「くわしく」の中
+    assert 'class="prob-ring"' in kai[:kai.index('id="kuwashiku"')]      # 円グラフは「くわしく」の外（消さない）
+    # 旧ハッシュ：#setsukan・#evidence は解析タブへ
+    assert "old=h==='evidence'||h==='setsukan'" in html and "sh(old?'kaiseki'" in html
+
+
+def test_summary_band_is_not_shown_without_ai():
+    """AIの見立てがないレースでは要約帯を出さない（空欄・0%・推測値を出さない）。"""
+    s = sitegen.Site.__new__(sitegen.Site)
+    assert s.summary_band({'deadline': '10:00'}, {}, {'boats': []}) == ''
+    assert s.summary_band({'deadline': '10:00'}, {'boats': [{'frame': 1, 'p_win': None}]}, {'boats': []}) == ''
+    band = s.summary_band({'deadline': '10:00'}, {'boats': [{'frame': 1, 'p_win': .9, 'absent': True}, {'frame': 2, 'p_win': .45}]}, {'boats': [{'frame': 2, 'name': '選手'}]})
+    assert '<span class="bt bt2">2</span>選手' in band and '45<i>%</i>' in band and '荒れ度 <b>高</b>' in band and '買い目' not in band
