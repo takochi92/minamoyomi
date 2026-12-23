@@ -59,14 +59,15 @@
     }
     var legend='<p class="rv-swatches">'+kim.map(function(k,i){return '<span><i style="background:'+colors[i]+'"></i>'+k+'</span>';}).join('')+'</p>';
     var rows=Object.keys(w.remain).sort().map(function(c){var m=w.remain[c],n=m.n,p=m.places;return '<tr><th>'+esc(c)+'コース<small>'+n+'走</small></th><td>'+pc(p[1],n)+'</td><td>'+pc(p[2],n)+'</td><td>'+pc(p[1]+p[2],n)+'</td></tr>';});
-    $('course').innerHTML=section('コース別成績',stats(w.course,function(c){return c+'コース';}),'本番の進入コース別。出走数が30未満の行には「少数」と表示。')+section('コースごとの勝ち方',legend+'<div class="rv-bars">'+methods+'</div>','棒全体を各コースの全出走としています。色のない部分は1着以外・決まり手未確認。')+section('差し・まくり・まくり差しでの1着率',matrix(['コース','差し','まくり','まくり差し'],attack),'各コースの全出走が分母です。攻めた試行に対する成功率ではありません。勝者の決まり手を本人の1着だけに集計しています。')+section('艇番別成績',stats(w.frame,function(c){return c+'号艇';}))+section('1コースが逃げたときの残り方',matrix(['コース','2着','3着','2・3着'],rows),'自艇が外に入り、1コースの選手が「逃げ」で勝ったレースが分母。');
+    var nm=data.name||'',c1=w.course[1]||w.course['1']||{n:0};
+    $('course').innerHTML=section(nm?nm+'のコース別成績'+(c1.n>=5?'（1コース1着率'+pc(c1.places[0],c1.n)+'）':''):'コース別成績',stats(w.course,function(c){return c+'コース';}),'本番の進入コース別。出走数が30未満の行には「少数」と表示。')+section('コースごとの勝ち方',legend+'<div class="rv-bars">'+methods+'</div>','棒全体を各コースの全出走としています。色のない部分は1着以外・決まり手未確認。')+section('差し・まくり・まくり差しでの1着率',matrix(['コース','差し','まくり','まくり差し'],attack),'各コースの全出走が分母です。攻めた試行に対する成功率ではありません。勝者の決まり手を本人の1着だけに集計しています。')+section('艇番別成績',stats(w.frame,function(c){return c+'号艇';}))+section('1コースが逃げたときの残り方',matrix(['コース','2着','3着','2・3着'],rows),'自艇が外に入り、1コースの選手が「逃げ」で勝ったレースが分母。');
   }
   function changeWindow(key){
     var w=data.windows[key],labels={'90':'直近3か月','365':'直近1年','730':'直近2年','all':'保存全期間'};
     document.querySelectorAll('[data-rd-window]').forEach(function(b){var on=b.dataset.rdWindow===key;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on));});
     $('rd-period-label').textContent=labels[key]+' · '+date(w.from)+'〜'+date(w.through)+'の保存分';
     overview(w);courses(w);
-    $('venue').innerHTML=section('場別成績',stats(w.venue,function(j){return data.venues[j]||j;},function(j){return data.slugs&&data.slugs[j]?data.root+'venue/'+data.slugs[j]:'';}),'各場での実測成績。出走数も確認してください。');
+    $('venue').innerHTML=section((data.name?data.name+'の':'')+'場別成績',stats(w.venue,function(j){return data.venues[j]||j;},function(j){return data.slugs&&data.slugs[j]?data.root+'venue/'+data.slugs[j]:'';}),'各場での実測成績。出走数も確認してください。');
     $('exhibition').innerHTML=section('展示タイム順位別の成績',stats(w.exhibition,function(k){return k+'位';}),'6艇の展示タイムが揃ったレースだけ。同タイムは同順位（1位・1位・3位）。因果効果ではありません。');
   }
   document.querySelectorAll('[data-rd-window]').forEach(function(b){b.addEventListener('click',function(){changeWindow(b.dataset.rdWindow);});});

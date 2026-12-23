@@ -75,6 +75,7 @@ def test_dated_pages_merge_saved_details_with_results_without_inventing_predicti
         def __init__(self):self.files={};self.day_races={'20261028':[record('20261028')]}
         def put(self,path,html):self.files[path]=html
         def racer_name(self,toban,default=''):return default
+        def racer_link(self,page,toban):return None  # 名簿にない選手（リンクなしの名前）
         def race_link(self,page,date,jcd,no):return page.u(f'race/{date}/{sitegen.SLUG[jcd]}-{no}.html')
         def finished(self,r):return sitegen.Site.finished(self,r)
         def race_cards(self,*args):return sitegen.Site.race_cards(self,*args)
