@@ -555,7 +555,16 @@ def test_venue_title_sitemap_and_racer_links(tmp_path):
     s, files = _site(tmp_path)
     files = files if isinstance(files, dict) else s.files
     title = re.search(r'<title>(.*?)</title>', files['venue/edogawa.html']).group(1)
-    assert title == '江戸川競艇場（ボートレース江戸川）の今日の予想・出走表・オッズとコース別1着率｜艇ろぐ'
+    assert title == '江戸川競艇場 1コース勝率・モーター・今日の予想｜艇ろぐ'
+    venue_html = files['venue/edogawa.html']
+    assert '<h1>江戸川競艇場</h1>' in venue_html and '江戸川競艇場の水面の特徴とコース別1着率</h2>' in venue_html
+    desc = re.search(r'<meta name="description" content="(.*?)">', venue_html)[1]
+    og = re.search(r'<meta property="og:title" content="(.*?)">', venue_html)[1]
+    assert og == title and desc.startswith('江戸川競艇場（ボートレース江戸川）の') and '0.0%' not in desc
+    motor_html = files['venue/edogawa-motor.html']
+    assert re.search(r'<title>(.*?)</title>', motor_html)[1] == '江戸川 モーター 2連対率一覧｜江戸川競艇場｜艇ろぐ'
+    assert '<h1>江戸川のモーター一覧（2連対率順）</h1>' in motor_html and 'href="/venue/edogawa"' in motor_html
+    assert re.search(r'<title>(.*?)</title>', files['motor.html'])[1] == '競艇モーター 2連対率 全24場一覧｜艇ろぐ'
     pages = {public_url('/' + k) for k in files if k.endswith('.html')}
     urls = [u for k, v in files.items() if k.startswith('sitemap-') for u in re.findall(r'<loc>https://[^/]+(/[^<]*)</loc>', v)]
     assert urls and not any(u.endswith('.html') for u in urls), 'Sitemap lists only canonical URLs'
@@ -745,7 +754,13 @@ def test_venue_and_racer_pages_link_each_other_and_past_races_skip_the_st_page(t
     racer = next(v for k, v in files.items() if re.fullmatch(r'racer/\d{4}\.html', k) and 'href="/race/20260925/kiryu-12"' in v)
     assert '<a href="/venue/kiryu">桐生</a> <a href="/race/20260925/kiryu-12">12R</a>' in racer
     title = re.search(r'<title>(.*?)</title>', racer)[1]
-    assert re.fullmatch(r'.+（\d{4}）競艇選手の成績・コース別・場別・年別｜艇ろぐ', title)
+    assert re.fullmatch(r'\S+ 1コース勝率・コース別成績｜艇ろぐ', title)        # 選手名は字間スペースなし
+    name = title.split(' ')[0]
+    assert f'<h1>{name}<button' in racer and f'{name}のコース別成績' in racer
+    rdesc = re.search(r'<meta name="description" content="(.*?)">', racer)[1]
+    assert rdesc.startswith(name) and '0.0%（' not in rdesc and '%（直近1年・0走）' not in rdesc
+    # 場ページの今日のレース：選手名から選手ページへ
+    assert re.search(r'<ul class="names"><li>.*?<span><a href="/racer/\d{4}">', files['venue/kiryu.html'])
     from scraper.racer_views import stats_table
     table = stats_table({'01': {'n': 3, 'places': [1, 1, 0, 0, 0, 1], 'st': None, 'st_n': 0, 'f': 0, 'l': 0}},
                         lambda j: '桐生', lambda j: '../venue/kiryu.html')

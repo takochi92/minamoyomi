@@ -75,7 +75,15 @@ def attack_rates(w):
     return matrix(('コース','差し','まくり','まくり差し'),rows)
 
 
-def course_detail(w):
+def course_title(w, name):
+    """「桐生順平のコース別成績（1コース1着率62.5%）」。1コースの出走が5未満なら数値を付けない"""
+    if not name:
+        return 'コース別成績'
+    m=w['course'].get('1') or {}
+    return f"{name}のコース別成績（1コース1着率{rate(m['places'][0],m['n'])}）" if m.get('n',0)>=5 else f'{name}のコース別成績'
+
+
+def course_detail(w, name=''):
     wins=[]
     for c in range(1,7):
         m=w['course'].get(str(c),metric([]));n=m['n']
@@ -86,7 +94,7 @@ def course_detail(w):
     for c,m in sorted(w['remain'].items()):
         n=m['n'];p=m['places']
         rows.append(f'<tr><th>{esc(c)}コース<small>{n}走</small></th><td>{rate(p[1],n)}</td><td>{rate(p[2],n)}</td><td>{rate(sum(p[1:3]),n)}</td></tr>')
-    return section('コース別成績',stats_table(w['course'],lambda c:c+'コース'),'本番の進入コース別。出走数が30未満の行には「少数」と表示。')+section('コースごとの勝ち方',legend+'<div class="rv-bars">'+''.join(wins)+'</div>','棒全体を各コースの全出走としています。色のない部分は1着以外・決まり手未確認。')+section('差し・まくり・まくり差しでの1着率',attack_rates(w),'各コースの全出走が分母（攻めた回数あたりではありません）。')+section('艇番別成績',stats_table(w['frame'],lambda c:c+'号艇'))+section('1コースが逃げたときの残り方',matrix(('コース','2着','3着','2・3着'),rows),'自艇が外に入り、1コースの選手が「逃げ」で勝ったレースが分母。')
+    return section(course_title(w,name),stats_table(w['course'],lambda c:c+'コース'),'本番の進入コース別。出走数が30未満の行には「少数」と表示。')+section('コースごとの勝ち方',legend+'<div class="rv-bars">'+''.join(wins)+'</div>','棒全体を各コースの全出走としています。色のない部分は1着以外・決まり手未確認。')+section('差し・まくり・まくり差しでの1着率',attack_rates(w),'各コースの全出走が分母（攻めた回数あたりではありません）。')+section('艇番別成績',stats_table(w['frame'],lambda c:c+'号艇'))+section('1コースが逃げたときの残り方',matrix(('コース','2着','3着','2・3着'),rows),'自艇が外に入り、1コースの選手が「逃げ」で勝ったレースが分母。')
 
 
 def history_table(rows, venues, archive_root='../database/races.html'):

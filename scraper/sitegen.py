@@ -351,6 +351,11 @@ class Site:
     def racer_name(self, toban, fallback=""):
         return self.racers.get(toban, {}).get("name") or fallback
 
+    @staticmethod
+    def plain_name(name):
+        """title・見出し用の選手名。公式データの字間スペース（「桐 生 順 平」など）を詰める。名簿のデータ自体は変えない。"""
+        return re.sub(r'\s+', '', str(name or ''))
+
     # ------------------------------------------------------------ レース
     def reco_block(self, race, res):
         if race.get('primary_slip'):
@@ -2152,9 +2157,14 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             extras = (f'<details class="panel"><summary>展示STと本番STの比較（別集計）</summary><p class="sub">参照{sm["n"]}走。この欄は期間ボタンの対象外です。</p>{self.st_chart(ps)}</details>' if sm else '')
             extras += self.racer_neighbors(page, t, info)
             body = f'<link rel="stylesheet" href="{page.u("racer.css")}">' + rd.render(t, info, profile, meta, page, VENUES, SLUG, tod, extras)
-            self.put(page.path, page.render(f'{info["name"]}（{t}）競艇選手の成績・コース別・場別・年別｜{SITE_NAME}',
-                f'{info["name"]}のコース別・場別・年別・展示順位別成績と保存全出走結果。出走数、期間、決まり手を確認できます。', body,
-                [("racer/index.html", "選手・モーター"), ("", info["name"])]))
+            nm = self.plain_name(info["name"])
+            c1 = ((profile.get("windows") or {}).get("365", {}).get("course") or {}).get("1") or {}
+            c1n = c1.get("n") or 0
+            # 1コースの出走が少ない選手は数値を出さない（0%や少数例の率を見出しにしない）
+            desc = (f'{nm}の1コース1着率{100 * c1["places"][0] / c1n:.1f}%（直近1年・{c1n}走）、コース別・場別成績と全出走結果。'
+                    if c1n >= 5 else f'{nm}のコース別・場別・年別成績と全出走結果。出走数、期間、決まり手を確認できます。')
+            self.put(page.path, page.render(f'{nm} 1コース勝率・コース別成績｜{SITE_NAME}', desc, body,
+                [("racer/index.html", "選手・モーター"), ("", nm)]))
             listing.append(t)
         self.fav_today(today)
         self.racer_index(listing, today)
@@ -2377,7 +2387,10 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 marks.append('<span class="chip iw1">攻めあり</span>')
             if fin and r.get("hit"):
                 marks.append('<span class="chip hitc">的中</span>')
-            names = "".join(f'<li>{bt(b["frame"])}<span>{e(b.get("name", ""))}</span><small>{e(b.get("class", ""))}</small></li>' for b in boats) or f'<li class="sub">{"出走表未保存" if past else "出走表は締切2時間前ごろに表示"}</li>'
+            def who(b):
+                link = self.racer_link(page, str(b.get("toban", "")))
+                return f'<a href="{link}">{e(b.get("name", ""))}</a>' if link else e(b.get("name", ""))
+            names = "".join(f'<li>{bt(b["frame"])}<span>{who(b)}</span><small>{e(b.get("class", ""))}</small></li>' for b in boats) or f'<li class="sub">{"出走表未保存" if past else "出走表は締切2時間前ごろに表示"}</li>'
             nav = (f'<a href="{href}#kekka">出走・結果を見る</a>' if race.get('_archive_results_only') else
                    f'<a href="{href}#yoso">予想</a><a href="{href}#setsukan">節間</a><a href="{href}#tenji">展示</a><a href="{href}#odds">オッズ</a><a href="{href}#kekka">結果</a>')
             out.append(f'<article class="rcard2"><header><a href="{href}"><b>{r["rno"]}R</b></a><small>{e(race.get("race_name", ""))}</small></header>'
@@ -2424,19 +2437,21 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             links = [f'<a class="pill" href="{page.u("venue/" + SLUG[jcd] + "-motor.html")}">{e(v["name"])}のモーター一覧</a>']
             if today and not today.get("cancelled"):
                 links += [f'<a class="pill" href="{page.u("odds.html")}#{SLUG[jcd]}">今日のオッズ</a>', f'<a class="pill" href="{page.u("results.html")}#{SLUG[jcd]}">今日の結果・払戻金</a>']
-            body = f"""<h1>{e(v['name'])}ボートレース</h1>
+            body = f"""<h1>{e(v['name'])}競艇場</h1>
 <nav class="home-pills" aria-label="{e(v['name'])}のページ">{''.join(links)}</nav>
 {date_picker(page, self.idx.get('date') or self.now.strftime('%Y%m%d'), self.idx.get('date') or self.now.strftime('%Y%m%d'), jcd)}
 {todayh}
-<h2 style="margin-top:8px">{e(v['name'])}の水面の特徴とコース別成績</h2>
+<h2 style="margin-top:8px">{e(v['name'])}競艇場の水面の特徴とコース別1着率</h2>
 <p>{e(lead)}{e(v.get('note', ''))}</p>
 <p class="sub vc-meta"><span>水質：{e(v.get('water', ''))}・干満差：{'あり' if v.get('tide') else 'なし'}</span><a class="pill-link pill-link-sm" href="{page.u('venue/' + SLUG[jcd] + '-motor.html')}">モーター一覧</a></p>
 <section class="panel"><h2>コース別1着率 <small>公式・{e((load_json(Path(__file__).parent / 'venues.json', {}) or {}).get('period', ''))}</small></h2><div class="courses">{bars}</div></section>
 <section class="panel"><h2>コース別成績と決まり手 <small>直近1年・{int(vn):,}レース</small></h2><div class="tbl-wrap"><table class="t-vc"><thead><tr><th>コース</th><th class="r">1着率</th><th class="r">2連対率</th><th class="r">3連対率</th><th>決まり手（%）</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 {f'<p class="sub">1コースの負け方（全レースに対する割合）：{e(loss)}</p>' if loss else ''}</section>
 {self.venue_extra(jcd)}"""
-            self.put(page.path, page.render(f"{v['name']}競艇場（ボートレース{v['name']}）の今日の予想・出走表・オッズとコース別1着率｜{SITE_NAME}",
-                                            f"{v['name']}ボートレース場の今日の全レースの予想と、水面の特徴、コース別1着率・連対率、決まり手を公式データから集計。", body, [("", v["name"])], script=f'<script src="{page.asset("day-browser.js")}" defer></script>'))
+            vdesc = (f"{v['name']}競艇場（ボートレース{v['name']}）の1コース1着率{c1 * 100:.1f}%（直近1年）、コース別成績・決まり手と今日の全レース予想・オッズ。"
+                     if c1 else f"{v['name']}競艇場（ボートレース{v['name']}）のコース別成績・決まり手と今日の全レース予想・オッズ。")
+            self.put(page.path, page.render(f"{v['name']}競艇場 1コース勝率・モーター・今日の予想｜{SITE_NAME}",
+                                            vdesc, body, [("", v["name"])], script=f'<script src="{page.asset("day-browser.js")}" defer></script>'))
 
     def motor_pages(self):
         data = self.motor_data()
@@ -2484,7 +2499,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         body = f"""<h1>モーター一覧</h1>
 <p class="sub">場を選ぶと、各モーターの2連対率・3連対率と使用履歴が見られます。交換日は、公式で確認できた場以外は推定です。</p>
 <div class="vtiles">{''.join(cards)}</div>"""
-        self.put(page.path, page.render(f"ボートレース全24場のモーター一覧（2連対率・前節の使用者）｜{SITE_NAME}",
+        self.put(page.path, page.render(f"競艇モーター 2連対率 全24場一覧｜{SITE_NAME}",
                                         "全24場のモーターを場ごとに一覧。2連対率・3連対率と、保存済みの全使用者・期間・レースごとの着順。", body, [("", "モーター一覧")]))
 
     def _motor_page(self, jcd, v, data):
@@ -2583,7 +2598,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             # 切り替え後まもない場は、号機一覧の上に🚧の1行（判定はレースページと同じ collecting_note）
             wip = self.motor_wip_banner(jcd)
             empty_html = '<p class="empty">号機ごとの記録はまだありません。</p>' if wip else f'<p class="empty">{empty}</p>'
-            body = f"""<h1>{e(v['name'])}のモーター一覧</h1>
+            body = f"""<h1>{e(v['name'])}のモーター一覧（2連対率順）</h1>
 {wip}
 <p class="sub">号機をタップすると使用履歴が開きます（新しい順。同じ使用者の記録が2日以内で続く期間を1つにまとめたもので、公式の節区分ではありません）。{boundary_note}</p>
 <p class="sub mt-award-legend">{award_badge('finalist')} 優勝戦出走　{award_badge('champion')} 優勝戦1着</p>
@@ -2591,9 +2606,13 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
 <p class="sub mt-count-note">優出回数には優勝も含みます。</p>
 <div class="mt-list">{''.join(cards) or empty_html}</div>
 <p class="sub">データ：BOAT RACE公式の競走成績・番組表から独自集計（出走回数・連対率は S0・L0・K0 を除く）。展示の順位は、展示タイムが6艇平均より速い順。<a href="{page.u('venue/' + SLUG[jcd] + '.html')}">{e(v['name'])}の水面の特徴 →</a></p>"""
-            self.put(page.path, page.render(f"{v['name']}ボートレース場のモーター一覧（2連対率・3連対率・前節の使用者）｜{SITE_NAME}",
-                                            f"{v['name']}のモーターを2連対率・3連対率の順に一覧。保存済みの全使用者・使用期間・着順と、展示タイムの順位。", body,
-                                            [("motor.html", "モーター一覧"), ("", v["name"])], script=f'<script src="{page.asset("motor.js")}" defer></script>'))
+            # 最高の号機は全場一覧と同じ基準（20走以上）。新モーターの集計中（🚧）は数値を出さない
+            best = None if wip else max(((no, st['top2'] / st['n']) for no, m in ms.items() if (st := display_stats(m)).get('n', 0) >= 20 and 'top2' in st), key=lambda x: x[1], default=None)
+            mdesc = (f"{v['name']}競艇場のモーターを2連対率順に一覧。最高は{best[0]}号機 {best[1] * 100:.1f}%。前節の使用者・着順・展示タイム順位も確認できます。" if best else
+                     f"{v['name']}競艇場のモーター一覧。新モーターの成績は集計中です。前節の使用者・着順・展示タイム順位も確認できます。" if wip else
+                     f"{v['name']}競艇場のモーターを2連対率順に一覧。前節の使用者・着順・展示タイム順位も確認できます。")
+            self.put(page.path, page.render(f"{v['name']} モーター 2連対率一覧｜{v['name']}競艇場｜{SITE_NAME}", mdesc, body,
+                                            [("motor.html", "モーター一覧"), (f"venue/{SLUG[jcd]}.html", f"{v['name']}競艇場"), ("", "2連対率一覧")], script=f'<script src="{page.asset("motor.js")}" defer></script>'))
 
     def venue_extra(self, jcd):
         out = []
