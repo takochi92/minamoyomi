@@ -26,24 +26,24 @@
   "simulation": true,
   "period": {
     "first_date": "20261130",
-    "last_date": "20261222",
-    "days": 23,
+    "last_date": "20261223",
+    "days": 24,
     "target_days": 14,
     "status": "比較できる日数に達した（採用はオーナー判断）"
   },
   "by_scenario": {
     "blind": {
-      "races": 1430,
+      "races": 1432,
       "head_hits": 144,
-      "ticket_races": 851,
-      "tickets": 3016,
+      "ticket_races": 852,
+      "tickets": 3017,
       "hits": 25,
       "manshu_hits": 5,
-      "invested": 301600,
+      "invested": 301700,
       "refund": 1400,
       "payout": 198940.0,
-      "head_hit_rate": 0.1007,
-      "roi": 0.6643
+      "head_hit_rate": 0.1006,
+      "roi": 0.664
     },
     "c2_attack": {
       "races": 168,
@@ -59,17 +59,17 @@
       "roi": 1.0419
     },
     "kabe": {
-      "races": 201,
-      "head_hits": 103,
-      "ticket_races": 181,
-      "tickets": 758,
+      "races": 202,
+      "head_hits": 104,
+      "ticket_races": 182,
+      "tickets": 763,
       "hits": 15,
       "manshu_hits": 0,
-      "invested": 75800,
+      "invested": 76300,
       "refund": 1100,
       "payout": 43330.0,
-      "head_hit_rate": 0.5124,
-      "roi": 0.5861
+      "head_hit_rate": 0.5149,
+      "roi": 0.5823
     },
     "shibori": {
       "races": 457,
@@ -1639,19 +1639,47 @@
         "head_hit_rate": 0.1176,
         "roi": 0.0
       }
+    },
+    "20261223": {
+      "blind": {
+        "races": 2,
+        "head_hits": 0,
+        "ticket_races": 1,
+        "tickets": 1,
+        "hits": 0,
+        "manshu_hits": 0,
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "head_hit_rate": 0.0,
+        "roi": 0.0
+      },
+      "kabe": {
+        "races": 1,
+        "head_hits": 1,
+        "ticket_races": 1,
+        "tickets": 5,
+        "hits": 0,
+        "manshu_hits": 0,
+        "invested": 500,
+        "refund": 0,
+        "payout": 0,
+        "head_hit_rate": 1.0,
+        "roi": 0.0
+      }
     }
   },
   "same_races": {
     "tenkai_shadow": {
       "strategy": "tenkai_scenario_v1",
       "simulation": true,
-      "races": 1432,
+      "races": 1433,
       "hits": 59,
-      "invested": 565900,
+      "invested": 566500,
       "refund": 4000,
       "payout": 369710.0,
-      "gross_roi": 0.6603816928786005,
-      "net_roi": 0.6579640505428012,
+      "gross_roi": 0.6596822594880847,
+      "net_roi": 0.6572622222222222,
       "excluded_reason_counts": {},
       "by_model_and_month": [
         {
@@ -1679,26 +1707,26 @@
         {
           "model_version": "df2cc7f8c94daef4",
           "month": "202612",
-          "races": 1309,
+          "races": 1310,
           "hits": 53,
-          "invested": 519400,
+          "invested": 520000,
           "refund": 3600,
           "payout": 351590.0,
-          "gross_roi": 0.6838467462456681,
-          "net_roi": 0.6816401706087631
+          "gross_roi": 0.6830576923076923,
+          "net_roi": 0.6808481797056545
         }
       ]
     },
     "control_uncorrected_same_heads_same_points": {
       "strategy": "control_uncorrected",
       "simulation": true,
-      "races": 1432,
+      "races": 1433,
       "hits": 44,
-      "invested": 565900,
+      "invested": 566500,
       "refund": 4000,
       "payout": 455160.0,
-      "gross_roi": 0.8113801024916063,
-      "net_roi": 0.810037373198078,
+      "gross_roi": 0.8105207413945278,
+      "net_roi": 0.8091733333333333,
       "excluded_reason_counts": {},
       "by_model_and_month": [
         {
@@ -1726,26 +1754,26 @@
         {
           "model_version": "df2cc7f8c94daef4",
           "month": "202612",
-          "races": 1309,
+          "races": 1310,
           "hits": 39,
-          "invested": 519400,
+          "invested": 520000,
           "refund": 3700,
           "payout": 403270.0,
-          "gross_roi": 0.7835386984982672,
-          "net_roi": 0.7819856505720381
+          "gross_roi": 0.7826346153846154,
+          "net_roi": 0.7810768932791013
         }
       ]
     },
     "ana_shadow": {
       "strategy": "ana_shadow",
       "simulation": true,
-      "races": 1314,
+      "races": 1315,
       "hits": 44,
-      "invested": 447400,
+      "invested": 447800,
       "refund": 4200,
       "payout": 373530.0,
-      "gross_roi": 0.8442780509611086,
-      "net_roi": 0.8428023465703971,
+      "gross_roi": 0.8435238945958017,
+      "net_roi": 0.8420423805229937,
       "excluded_reason_counts": {
         "no_tickets": 118
       },
@@ -1775,26 +1803,26 @@
         {
           "model_version": "df2cc7f8c94daef4",
           "month": "202612",
-          "races": 1202,
+          "races": 1203,
           "hits": 40,
-          "invested": 410400,
+          "invested": 410800,
           "refund": 3800,
           "payout": 349080.0,
-          "gross_roi": 0.8598440545808966,
-          "net_roi": 0.85853418593212
+          "gross_roi": 0.8590068159688413,
+          "net_roi": 0.8576904176904177
         }
       ]
     },
     "baseline_main_sub": {
       "strategy": "existing_ai_main_sub_100_v1",
       "simulation": true,
-      "races": 1432,
+      "races": 1433,
       "hits": 392,
-      "invested": 986900,
+      "invested": 987200,
       "refund": 6900,
       "payout": 769080.0,
-      "gross_roi": 0.786280271557402,
-      "net_roi": 0.7847755102040816,
+      "gross_roi": 0.7860413290113453,
+      "net_roi": 0.7845353463225543,
       "excluded_reason_counts": {},
       "by_model_and_month": [
         {
@@ -1822,19 +1850,19 @@
         {
           "model_version": "df2cc7f8c94daef4",
           "month": "202612",
-          "races": 1309,
+          "races": 1310,
           "hits": 365,
-          "invested": 905400,
+          "invested": 905700,
           "refund": 6000,
           "payout": 705750.0,
-          "gross_roi": 0.7861166335321405,
-          "net_roi": 0.7846897931954636
+          "gross_roi": 0.7858562437893342,
+          "net_roi": 0.7844281427142381
         }
       ]
     }
   },
   "excluded_reason_counts": {
-    "no_scenario": 1239,
+    "no_scenario": 1243,
     "unsettled_result": 1
   },
   "limits": [
