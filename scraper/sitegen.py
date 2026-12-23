@@ -30,6 +30,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import arechu, coursest, fstart, ogimg, overperf, share, target_methods
+from .brush import brush_svg
 from .history import load_all, load_exstats
 from .model import KIM, load_stats
 from .predict import VENUES
@@ -1112,8 +1113,8 @@ class Site:
         return f"🚧 {note}" if note else ""
 
     @staticmethod
-    def evidence_block(page, race, p):
-        """予想に保存された根拠だけ表示。締切後に参照値を再計算しない。"""
+    def evidence_block(page, race, p, reason=True):
+        """予想に保存された根拠だけ表示。締切後に参照値を再計算しない。reason=False のときは穴の根拠の文を出さない（解析タブの「くわしく」側に出す）。"""
         if not p.get('boats'):
             return ''
         rl={b['frame']:b for b in (race.get('racelist') or {}).get('boats',[])}
@@ -1147,6 +1148,16 @@ class Site:
                          f'<div class="evidence-metric"><span>機力 · <a href="{ml}#m{e(str(mn))}">{e(str(mn) if mn is not None else "—")}号機 →</a></span><b>{e(motor)}</b><small>{e(ev.get("motor_as_of") or "参照日未保存")} · 交換日推定</small></div>'
                          f'<div class="evidence-metric"><span>本人比展示</span><b>{e(personal)}</b><small>終了済み直前2期 · マイナスは速い方向</small></div>'
                          f'<div class="evidence-metric"><span>選手のコース成績</span><b>{e(ch)}</b><small>保存時点の直近成績・少数例に注意</small></div><ul class="comments">{notes}</ul></details></article>')
+        head = Site.evidence_reason(race, p, wrap=False) if reason else ''
+        return ('<section class="evidence-panel" id="evidence"><div class="evidence-title"><div><span class="eyebrow">RACE INSIGHT</span><h2>機力・本人比展示・穴の根拠</h2></div><span class="pill">予想時の保存情報</span></div>'
+                f'{head}<div class="evidence-grid">{"".join(cards)}</div>'
+                '<p class="sub">円はAIの1着確率。内訳は「選手→機力→展示→スタート→展開・水面」の順に足したときの差の目安です（それぞれ独立した効果ではありません）。</p></section>')
+
+    @staticmethod
+    def evidence_reason(race, p, wrap=True):
+        """穴・攻めの材料（予想に保存された理由）と、研究用の締切前記録の注記。"""
+        if not p.get('boats'):
+            return ''
         bets=p.get('bets') or {}
         reason=bets.get('ana_reason') or bets.get('attack')
         outer=bool(bets.get('ana') or bets.get('seme') or p.get('ana_pick') or p.get('tsuke_pick'))
@@ -1163,10 +1174,43 @@ class Site:
             if valid_snapshot(snap,race) and not audit(row):
                 tickets=''.join(f'<span class="bet">{combo(t["combo"])}<b class="odds">{t["odds"]:g}倍</b><small>固定時AI {pct(t["probability"],1)}</small></span>' for t in shadow['tickets'])
                 shadow_note='<p class="primary-note">別の穴券を研究用に締切前記録していますが、採用券に追加しません。</p>'
-        return ('<section class="evidence-panel" id="evidence"><div class="evidence-title"><div><span class="eyebrow">RACE INSIGHT</span><h2>機力・本人比展示・穴の根拠</h2></div><span class="pill">予想時の保存情報</span></div>'
-                f'<div class="evidence-reason"><b>穴・攻めの材料</b><p>{e(reason)}</p></div>'
-                f'{shadow_note}<div class="evidence-grid">{"".join(cards)}</div>'
-                '<p class="sub">円はAIの1着確率。内訳は「選手→機力→展示→スタート→展開・水面」の順に足したときの差の目安です（それぞれ独立した効果ではありません）。</p></section>')
+        inner = f'<div class="evidence-reason"><b>穴・攻めの材料</b><p>{e(reason)}</p></div>{shadow_note}'
+        return f'<section class="evidence-panel kw-reason">{inner}</section>' if wrap else inner
+
+    @staticmethod
+    def entry_note(p):
+        """進入の前提は1行だけ（買い目・バフはこの進入が前提）。"""
+        en = [int(x) for x in p.get('entry') or []]
+        if len(en) != 6:
+            return ''
+        kind = '枠なり' if en == [1, 2, 3, 4, 5, 6] else ('進入変化あり' if p.get('entry_changed') else '進入予想')
+        return f'<p class="rl-note sub">進入は{kind} {"-".join(map(str, en))} の前提。</p>'
+
+    def summary_band(self, race, p, rl):
+        """レースの要約帯（タブの上・常に表示）。AIの見立てがないレースでは出さない（空欄・0%・推測値を出さない）。
+        荒れ度はAI本命の1着確率の言い換え：70%以上=低、50%以上70%未満=中、50%未満=高。"""
+        boats = [b for b in (p.get('boats') or []) if b.get('p_win') is not None and not b.get('absent')]
+        if not boats:
+            return ''
+        top = max(boats, key=lambda b: (b['p_win'], -b['frame']))
+        names = {b['frame']: b.get('name', '') for b in rl.get('boats', [])}
+        pw = top['p_win']
+        rough = '低' if pw >= 0.70 else '中' if pw >= 0.50 else '高'
+        facts = []
+        inp = (p.get('course_stats') or {}).get('in') or {}
+        if inp.get('starts') and inp.get('escape') is not None:
+            facts.append(f'<span>1コース逃げ率 <b>{inp["escape"] * 100:.0f}%</b></span>')
+        facts.append(f'<span>荒れ度 <b>{rough}</b></span>')
+        sel = race.get('primary_slip')
+        bets = p.get('bets') or {}
+        npts = len(sel['tickets']) if sel and sel.get('tickets') else (len(bets.get('main') or []) + len(bets.get('sub') or []) if bets.get('main') else 0)
+        if npts:
+            facts.append(f'<span>買い目 <b>{npts}点</b></span>')
+        if race.get('deadline'):
+            facts.append(f'<span>締切 <b class="num">{e(race["deadline"])}</b></span>')
+        return (f'<section class="sumband" aria-label="AIの見立ての要約"><div class="sb-lab">AI本命 <small>{e(p.get("stage", ""))}予想</small></div>'
+                f'<div class="sb-main"><span class="sb-who">{bt(top["frame"])}{e(names.get(top["frame"], ""))}</span><span class="sb-pct num">{pw * 100:.0f}<i>%</i></span></div>'
+                f'<div class="sb-facts">{"".join(facts)}</div></section>')
 
     @staticmethod
     def in_survivor_block(race):
@@ -1223,11 +1267,12 @@ class Site:
             nk = next((x for x in p.get("nokoshi") or [] if x["frame"] == f), None)
             if nk:
                 fl += f' <span class="pill noko" title="{nk["course"]}コースでイン逃げのとき2・3着に残った率（{nk["n"]}走・平均{nk["base"] * 100:.0f}%）">逃げ残し{nk["rate"] * 100:.0f}%</span>'
-            mot = b.get("motor_2") or "-"
-            mcell = (f'<a href="{page.u("venue/" + SLUG[jcd] + "-motor.html")}#m{b["motor_no"]}">{mot}<span class="sub">／{b["motor_no"]}号</span></a>'
-                     if b.get("motor_no") is not None else mot)
-            rows.append(f'<tr{' class="is-absent"' if f in absent else ""} data-frame="{f}" data-toban="{e(b.get("toban", ""))}" data-name="{e(name)}" data-motor="{jcd}-{b.get("motor_no") if b.get("motor_no") is not None else ""}"><td>{bt(f)}</td><td class="race-person"><strong class="race-name">{nm}</strong><span class="race-meta sub"><span>{e(b.get("class", ""))}</span><span class="race-region">{e(b.get("branch", ""))}</span>{fl}</span></td>'
-                        f'<td class="r num" data-label="コース">{q.get("course", f)}</td><td class="r num" data-label="全国勝率">{b.get("nat_win") or "-"}</td><td class="r num" data-label="当地勝率">{b.get("loc_win") or "-"}</td><td class="r num" data-label="モーター2連率">{mcell}</td></tr>')
+            mot = b.get("motor_2")
+            mv = f'<b>{e(str(mot))}<i>%</i></b>' if mot not in (None, '', '-') else '<b>-</b>'
+            mcell = (f'<a class="rl-mot" href="{page.u("venue/" + SLUG[jcd] + "-motor.html")}#m{b["motor_no"]}">{mv}<small>{b["motor_no"]}号機</small></a>'
+                     if b.get("motor_no") is not None else f'<span class="rl-mot">{mv}</span>')
+            rows.append(f'<tr class="b{f}{' is-absent' if f in absent else ''}" data-frame="{f}" data-toban="{e(b.get("toban", ""))}" data-name="{e(name)}" data-motor="{jcd}-{b.get("motor_no") if b.get("motor_no") is not None else ""}"><td class="rl-bt">{brush_svg(f)}{bt(f)}</td><td class="race-person"><strong class="race-name">{nm}</strong><span class="race-meta sub"><span>{e(b.get("class", ""))}</span><span class="race-region">{e(b.get("branch", ""))}</span>{fl}</span></td>'
+                        f'<td class="r num rl-n">{b.get("nat_win") or "-"}</td><td class="r num rl-n">{b.get("loc_win") or "-"}</td><td class="r num rl-m">{mcell}</td></tr>')
         w = bi.get("weather") or {}
         wind = p.get("wind") or {}
         comments = "".join(f"<li>{e(c)}</li>" for c in p.get("comments", []))
@@ -1284,28 +1329,34 @@ class Site:
 <h1 data-dl="{race.get('date', '')} {e(race.get('deadline', ''))}">{e(v)} {rno}R 予想 <span class="sub num" style="font-size:14px">締切 {e(race.get('deadline', ''))}</span></h1></div></section>
 {self.freshness_block(page, race.get('updated_at', ''), f'{d}-{jcd}-{rno}') if d == self.idx.get('date') and not res else ''}
 <div class="race-grid"><div style="display:grid;gap:16px;min-width:0">
-<nav class="rtabs race-tabs" role="tablist"><button data-t="yoso" role="tab">出走表</button><button data-t="setsukan" role="tab">節間</button><button data-t="tenji" role="tab">展示{'' if bi.get('boats') else ' <small>前</small>'}</button><button data-t="odds" role="tab">オッズ</button><button data-t="kekka" role="tab">結果{'' if res else ' <small>待ち</small>'}</button>{'<button data-t="premium" role="tab">プレミアム</button>' if PREMIUM_TAB else ''}</nav>
+{self.summary_band(race, p, rl)}
+<nav class="rtabs race-tabs rt2" role="tablist"><button data-t="yoso" role="tab">出走表</button><button data-t="kaiseki" role="tab">解析</button><button data-t="tenji" role="tab">展示{'' if bi.get('boats') else ' <small>前</small>'}</button><button data-t="odds" role="tab">オッズ</button><button data-t="kekka" role="tab">結果{'' if res else ' <small>待ち</small>'}</button>{'<button data-t="premium" role="tab">プレミアム</button>' if PREMIUM_TAB else ''}</nav>
 <div class="tabp" data-p="yoso" style="display:grid;gap:16px;min-width:0">
 {'' if rl['boats'] else '<section class="panel"><p style="margin:0">出走表はまだ取り込んでいません。締切の2時間前ごろから、予想・展示・オッズの順に自動で表示されます。</p></section>'}
-<section style="display:grid;gap:8px"><h2>出走表と予想 <small>進入 {''.join(bt(x) for x in p.get('entry', []))}{' 進入変化あり' if p.get('entry_changed') else ''}</small></h2>
-<div class="panel tbl-wrap" style="padding:4px 8px"><table class="t-race" role="table" aria-label="出走選手とコース・勝率・モーター2連率"><thead><tr><th>枠</th><th>選手</th><th class="r">コース</th><th class="r">全国勝率</th><th class="r">当地勝率</th><th class="r">モーター2連率</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
-{self.course_swap_block(page, rl, pb)}
+{f'<section class="rl-sec"><h2>出走表</h2>' if rl['boats'] else '<section class="rl-sec" hidden>'}
+<div class="rl-wrap"><table class="rl-tbl" role="table" aria-label="出走選手の級別・全国勝率・当地勝率・モーター2連率"><thead><tr><th><span class="vh">枠</span></th><th>選手</th><th class="r">全国</th><th class="r">当地</th><th class="r">モーター</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
+{self.entry_note(p)}
 </section>
-{self.cond_block(jcd, p, [{"frame": b["frame"], "name": b.get("name", ""), "toban": b.get("toban", ""), "course": pb.get(b["frame"], {}).get("course", b["frame"])} for b in rl["boats"]])}
+<section class="panel nb" id="mynote" data-date="{d}" data-jcd="{jcd}" data-venue="{e(v)}" data-rno="{rno}" hidden></section>
+</div>
+<div class="tabp" data-p="kaiseki" style="display:grid;gap:16px;min-width:0" hidden>
+{'' if p.get('boats') else '<section class="panel"><p class="sub" style="margin:0">AIの見立ては、出走表を取り込んだあとに表示します。</p></section>'}
 {self.ai_block(p, {b["frame"]: b.get("name", "") for b in rl["boats"]})}
-{f'<section class="panel"><h2>見立て</h2><ul class="comments">{comments}</ul></section>' if comments else ''}
-{self.evidence_block(page, race, p)}
 {ai_rows}
 {self.in_survivor_block(race)}
 {self.arechu_block(race, page)}
 {self.alt_block(alt_list, self.tsuke_block(race, p, res), self.ana_block(race, p)) if not race.get('primary_slip') else ''}
+{f'<section class="panel"><h2>見立て</h2><ul class="comments">{comments}</ul></section>' if comments else ''}
+{self.evidence_block(page, race, p, reason=False)}
+{self.cond_block(jcd, p, [{"frame": b["frame"], "name": b.get("name", ""), "toban": b.get("toban", ""), "course": pb.get(b["frame"], {}).get("course", b["frame"])} for b in rl["boats"]])}
+{self.course_swap_block(page, rl, pb)}
+{loss}
+<details class="kw" id="kuwashiku"><summary>くわしく <small>穴の根拠・スタート・節間の比較・今節成績</small></summary><div class="kw-b">
+{self.evidence_reason(race, p)}
 {self.worry_block(p)}
 {self.fstart_block(p)}
-{loss}
-<section class="panel nb" id="mynote" data-date="{d}" data-jcd="{jcd}" data-venue="{e(v)}" data-rno="{rno}" hidden></section>
-</div>
-<div class="tabp" data-p="setsukan" style="display:grid;gap:16px;min-width:0" hidden>
-{self.meeting_block(d, jcd, race, page)}
+<div id="setsukan">{self.meeting_block(d, jcd, race, page)}</div>
+</div></details>
 </div>
 <div class="tabp" data-p="tenji" style="display:grid;gap:16px;min-width:0" hidden>
 {self.ex_tab(d, jcd, rno, race, p)}
@@ -1324,7 +1375,7 @@ class Site:
 </div>'''}
 <script>(function(){{var bs=document.querySelectorAll('.rtabs button'),ps=document.querySelectorAll('.tabp');
 function sh(t){{bs.forEach(function(b){{b.classList.toggle('on',b.dataset.t===t);b.setAttribute('aria-selected',b.dataset.t===t)}});ps.forEach(function(x){{x.hidden=x.dataset.p!==t}});try{{history.replaceState(null,'','#'+t)}}catch(e){{}}}}
-bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(location.hash||'').slice(1);sh(h==='evidence'?'yoso':(['yoso','setsukan','tenji','odds','kekka'{",'premium'" if PREMIUM_TAB else ''}].indexOf(h)>=0?h:'{'kekka' if res else 'yoso'}'));if(h==='evidence')document.getElementById('evidence')?.scrollIntoView()}})()</script>
+bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(location.hash||'').slice(1),old=h==='evidence'||h==='setsukan';sh(old?'kaiseki':(['yoso','kaiseki','tenji','odds','kekka'{",'premium'" if PREMIUM_TAB else ''}].indexOf(h)>=0?h:'{'kekka' if res else 'yoso'}'));if(h==='setsukan'){{var k=document.getElementById('kuwashiku');if(k)k.open=true;}}if(old)document.getElementById(h)?.scrollIntoView()}})()</script>
 
 </div>
 <aside class="panel" style="display:grid;gap:6px"><h2>水面気象 <small>{e(w.get('as_of', '') or '展示前')}</small></h2>
