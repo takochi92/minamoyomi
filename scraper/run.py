@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import sys
 import time
@@ -509,6 +510,42 @@ def build_stats():
     _save(DATA / "stats.json", stats)
 
 
+LATE_DAYS = 3  # premium_motor が結果を待つ幅（前日〜3日前）と同じ
+
+
+def late_results(f: Fetcher, today: str, now: datetime) -> int:
+    """前日〜3日前で、締切を過ぎたのに結果がないレースの結果を取り直す（取り方はふだんと同じ process_race）。
+    若松のミッドナイト（12R 締切 22:50）は結果が23時すぎに出る。その日の更新は 22:57 が最後で、
+    0時台の実行は翌日のレースに切り替わるため、これが無いと結果が入らないまま残る。
+    するとプレミアム評価の夜間集計が「結果がそろわない」で止まり、会員ページに
+    「評価データの更新が遅れています」と出る（2026-12-21〜23 の若松12R）。"""
+    done = 0
+    for back in range(1, LATE_DAYS + 1):
+        date = (datetime.strptime(today, "%Y%m%d") - timedelta(days=back)).strftime("%Y%m%d")
+        idx = _load(DATA / "day-index" / f"{date}.json")
+        held = None if not idx else {v["jcd"]: v for v in idx.get("venues", []) if not v.get("cancelled")}
+        for path in sorted((DATA / "races" / date).glob("*.json")):
+            if f.exhausted:
+                return done
+            m = re.fullmatch(r"(0[1-9]|1[0-9]|2[0-4])(0[1-9]|1[0-2])", path.stem)
+            if not m or (held is not None and m[1] not in held):
+                continue
+            race = _load(path) or {}
+            outcome = race.get("result") or {}
+            if (not race.get("deadline") or outcome.get("finished") or outcome.get("cancelled")
+                    or race.get("result_tries", 0) >= 12):
+                continue
+            jcd, rno = m[1], int(m[2])
+            name = (held or {}).get(jcd, {}).get("name") or race.get("venue", "")
+            try:
+                process_race(f, date, {"jcd": jcd, "name": name}, {"rno": rno, "deadline": race["deadline"]}, now)
+                done += 1
+            except Exception:
+                if not f.exhausted:
+                    traceback.print_exc()
+    return done
+
+
 def prune(today: str):
     from .race_days import retain_completed
     retain_completed(DATA, today, KEEP_DAYS)
@@ -580,6 +617,10 @@ def main(argv=None):
 
     idx["updated_at"] = now.strftime("%Y-%m-%dT%H:%M")
     _save(DATA / "index.json", idx)
+    # 当日のレースのあとで、前の日に取り損ねた結果（深夜のレースなど）を取り直す
+    late = late_results(f, date, now)
+    if late:
+        print(f"late results: retried {late} race(s) from the previous {LATE_DAYS} days", flush=True)
     periods = motor_generation.live_periods(DATA, date, seeds)
     # 交換から何日も「集計中」のままなら、ログと台帳に残して気づけるようにする
     periods["stuck"] = [{"jcd": j, "why": why} for j, why in motor_generation.stuck(periods, motor.load(), date)]
