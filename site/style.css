@@ -1296,3 +1296,73 @@ body.home .soon3 .sc.urgent{border-color:var(--h-line)!important;border-top-colo
 .kw>summary{cursor:pointer;font-weight:700;padding:12px 2px;list-style-position:inside}
 .kw>summary small{font-weight:400;color:var(--ink2);font-size:12px;margin-left:6px}
 .kw-b{display:grid;gap:16px;padding-top:4px;min-width:0}
+/* ===== 2026-12-24 デザイン辞典の反映（本人採用）：見た目だけ（文言・数値・並び順・動きは変えない） =====
+   主分類 05 ミニマル（041・042・043・049）／09 文字組版（082・083・084・087）／10 階層（092・093）／12 AIっぽさをなくす（111・112・115・119）／055・057。
+   守ること：色の系統はそのまま（ダーク・ティール）／要約帯・2段タブ案C・艇番カラー下線・数字案H はそのまま／角丸はタブ4px・ほか2px。
+   サンプルと点検：/home/work/boatcast-check/design-dict-1224/（report.md）。各ルールの後ろの番号は辞典の番号。 */
+
+/* ===== 共通 ===== */
+/* 049 角丸：タブ4px、ほかは2px（箱・札・入力・ボタン・艇番） */
+.bt,.chip,.nb-add input,.nb-add select,.nb-memo textarea,.nb-ret,.nb-bud,.nb-add button,.nb-imp-l,.nb-del,.wx div,.slit svg,.panel{border-radius:2px}
+/* 082 行高1.6：本文と注意書き */
+main p,footer p,details.more p{line-height:1.6}
+
+/* ===== トップ ===== */
+/* 111・112・043 見出し：左の縦線をやめ、大きさと太さで区切る。文字の左端を本文（16px）にそろえる。092 本文13pxの約1.4倍 */
+body.home main h2{border-left:0;padding-left:0;font-size:18px;letter-spacing:.02em;line-height:1.35;flex-wrap:wrap;row-gap:2px}
+body.home main h2 small{font-size:12px}
+/* 084 390pxで見出しは1〜2行：左右2列の見出しは少しだけ小さく（1行に収める） */
+body.home .home-pair h2{font-size:17px;letter-spacing:0}
+/* 093 1行目は結論（まもなく締切）。キャッチコピーは一段下げる（色は本文と同じ系統・薄い灰色にはしない） */
+.home-head h1{font-size:13px;font-weight:500;letter-spacing:.02em;color:var(--h-ink2)}
+.home-date{font-size:13px;color:var(--h-ink)}
+/* 042・112 まもなく締切：箱と上の線をやめ、余白で区切る。055 時刻を主役に（24px・サンプルの38pxは大きすぎるので本人指定で抑える）。057 締切の時刻だけ朱色 */
+body.home .soon3{gap:12px}
+body.home .soon3 .sc,body.home .soon3 .sc.urgent{border:0!important;background:none;padding:0;gap:0}
+body.home .soon3 .sc b{font-size:13px}
+body.home .soon3 .sc .num{font-family:"Barlow Condensed",var(--body);font-size:24px;line-height:1.15;font-weight:700!important;color:#E3572B!important;letter-spacing:.01em}
+/* 041・112・111 本日の開催：場名の前の点をやめ、開催中は太字・開催なしは細字で分ける。043 文字の左端を列の左にそろえる */
+body.home .vtiles .vt,body.home .vtiles .vt:hover{padding:8px 4px 9px 0}
+body.home .vtiles .vt.on b::before{display:none}
+body.home .vtiles .vt b{font-size:15px}
+/* 083 薄い灰色（#5F7381・面とのコントラスト3.8）をやめ、補足と同じ色に。差は太さで付ける */
+body.home .vtiles .vt.off b{color:var(--h-ink2);font-weight:400}
+body.home .vtiles .vt.off .vt-d,body.home .vtiles .vt.off .st{color:var(--h-ink2)}
+body.home .vtiles .vt .vt-d,body.home .vtiles .vt.off .vt-d,body.home .vtiles .vt.off .st{font-size:11px}
+/* 057 朱系の赤は締切だけ：「最終日」は白の太字に */
+body.home .vtiles .vt .vt-d.fin{color:var(--h-ink)}
+/* 087・055 次のレースの時刻（桁揃えの数字）を少し大きく */
+body.home .vtiles .vt:not(.done):not(.off) .st{font-size:13px}
+body.home .vtiles .vt.done .st{font-size:11px}
+/* 043 バフ・狙い目：行の左右の2pxをなくして左端をそろえる。数字（評価）を本文より大きく */
+body.home .hl{padding:7px 0}
+body.home .hl-none{padding:8px 0}
+body.home .hl-1,body.home .hl-2{font-size:13px}
+body.home .hl-c{font-size:12px}
+body.home .hl-s{font-size:16px;font-weight:700}
+/* 111 大きなボタン：縁取りをやめ、面の色だけ */
+body.home .home-entry .hbtn{border:0}
+/* 049 ピルの丸みをやめて2px */
+body.home .pill{border-radius:2px}
+/* 115 窮屈なところは余白で：段と段の間を少し広く */
+body.home main{gap:22px}
+body.home .home-sec{gap:10px}
+
+/* ===== レースページ ===== */
+/* 093・092 題名：太さを上げ、見出し（18px）より強く。057 締切の時刻だけ朱色 */
+h1[data-dl]{font-family:var(--body);font-weight:700;font-size:22px;line-height:1.35}
+h1[data-dl] .sub{color:#E3572B;font-weight:700}
+/* 119・043 左端の2pxのずれ：要約帯・出走表・注記・「くわしく」を本文の左端（16px）にそろえる（中身・形はそのまま） */
+.sumband{padding-left:0;padding-right:0}
+.rl-tbl thead tr,.rl-tbl tbody tr{padding-left:0;padding-right:0}
+.rl-note{margin-left:0;margin-right:0}
+.kw>summary{padding-left:0;padding-right:0}
+/* 042・111・112・043 箱（選手メモ・水面気象など）：枠・影・角丸・地の色をやめ、上の罫線と余白で区切る。中の文字の左端を本文にそろえる */
+.race-grid .panel{background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:24px 0 4px}
+.race-grid .panel h2:before{display:none}
+.race-grid .panel h2{font-size:18px}
+/* 042・055 水面気象：小さな箱をやめ、数字を大きく */
+.race-grid .wx{gap:14px 12px;margin-top:6px}
+.race-grid .wx div{background:none;padding:0;border-radius:0}
+.race-grid .wx small{font-size:12px}
+.race-grid .wx b{font-size:20px;font-weight:600}
