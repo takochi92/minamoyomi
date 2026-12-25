@@ -156,7 +156,7 @@
 | 20261225 | shibori | 22 | 9.1% | 0 | 0.0% |
 | 20261225 | shibori_3 | 10 | 20.0% | 0 | 130.7% |
 
-除外：no_scenario 1426、unsettled_result 3
+除外：no_scenario 1427、unsettled_result 3
 
 - 締切前に固定した券だけ。旧記録の券を後から作らない
 - シナリオの重なり（例：shibori と blind）は、それぞれのシナリオで数える
