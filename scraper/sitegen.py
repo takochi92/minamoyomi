@@ -549,6 +549,11 @@ class Site:
         from .meeting_views import block
         return block(self, DATA, load_all, d, jcd, race, page, bt, e, SLUG)
 
+    def konsetsu_block(self, d, jcd, race):
+        """出走表の下の「今節成績」。(表の下の1行, 区画)"""
+        from .meeting_views import racelist_block
+        return racelist_block(self, DATA, load_all, d, jcd, race, bt, e)
+
     def meeting_cache_inputs(self, day):
         from .meeting_views import cache_inputs
         return cache_inputs(self, DATA, day)
@@ -571,7 +576,7 @@ class Site:
         if rows:
             reference = (f'<details class="panel ex-reference ex-compact" id="ex-reference"><summary>普段との比較／チルト</summary>'
                          f'<div class="tbl-wrap"><table class="t-ex"><thead><tr><th>艇</th><th class="r">通常の<br>展示1位率</th><th class="r">チルト</th></tr></thead><tbody>{"".join(rows)}</tbody></table></div>'
-                         '<p class="sub">展示1位率は、過去2年で展示タイムが1位だった割合（25％以上は緑）。今節平均は「節間」タブへ。</p></details>')
+                         '<p class="sub">展示1位率は、過去2年で展示タイムが1位だった割合（25％以上は緑）。今節の平均は出走表タブの「今節成績」へ。</p></details>')
         times = self.oriten_block(race, p)
         from .parts_view import block as parts_block
         parts = parts_block(race, bt)
@@ -1325,6 +1330,7 @@ class Site:
         title = f"{v}{rno}R 予想（{jdate(d)}）競艇AI予想・オッズ・展示｜{SITE_NAME}"
         desc = f"{jdate(d)}のボートレース{v} {rno}R（締切{race.get('deadline', '')}）の推奨買い目、合成オッズ、展示タイム、選手のコース別成績、結果。"
         vp = Page(page.path)
+        ks_line, ks_sec = self.konsetsu_block(d, jcd, race) if rl['boats'] else ('', '')
         body = f"""<section class="race-head"><div><span class="eyebrow">{e(v)} · {jdate(d)} · {e(race.get('race_name', ''))}</span>
 <h1 data-dl="{race.get('date', '')} {e(race.get('deadline', ''))}">{e(v)} {rno}R 予想 <span class="sub num" style="font-size:14px">締切 {e(race.get('deadline', ''))}</span></h1></div></section>
 {self.freshness_block(page, race.get('updated_at', ''), f'{d}-{jcd}-{rno}') if d == self.idx.get('date') and not res else ''}
@@ -1335,8 +1341,10 @@ class Site:
 {'' if rl['boats'] else '<section class="panel"><p style="margin:0">出走表はまだ取り込んでいません。締切の2時間前ごろから、予想・展示・オッズの順に自動で表示されます。</p></section>'}
 {f'<section class="rl-sec"><h2>出走表</h2>' if rl['boats'] else '<section class="rl-sec" hidden>'}
 <div class="rl-wrap"><table class="rl-tbl" role="table" aria-label="出走選手の級別・全国勝率・当地勝率・モーター2連率"><thead><tr><th><span class="vh">枠</span></th><th>選手</th><th class="r">全国</th><th class="r">当地</th><th class="r">モーター</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
+{ks_line}
 {self.entry_note(p)}
 </section>
+{ks_sec}
 <section class="panel nb" id="mynote" data-date="{d}" data-jcd="{jcd}" data-venue="{e(v)}" data-rno="{rno}" hidden></section>
 </div>
 <div class="tabp" data-p="kaiseki" style="display:grid;gap:16px;min-width:0" hidden>
@@ -2443,7 +2451,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 return f'<a href="{link}">{e(b.get("name", ""))}</a>' if link else e(b.get("name", ""))
             names = "".join(f'<li>{bt(b["frame"])}<span>{who(b)}</span><small>{e(b.get("class", ""))}</small></li>' for b in boats) or f'<li class="sub">{"出走表未保存" if past else "出走表は締切2時間前ごろに表示"}</li>'
             nav = (f'<a href="{href}#kekka">出走・結果を見る</a>' if race.get('_archive_results_only') else
-                   f'<a href="{href}#yoso">予想</a><a href="{href}#setsukan">節間</a><a href="{href}#tenji">展示</a><a href="{href}#odds">オッズ</a><a href="{href}#kekka">結果</a>')
+                   f'<a href="{href}#yoso">予想</a><a href="{href}#setsukan">今節</a><a href="{href}#tenji">展示</a><a href="{href}#odds">オッズ</a><a href="{href}#kekka">結果</a>')
             out.append(f'<article class="rcard2"><header><a href="{href}"><b>{r["rno"]}R</b></a><small>{e(race.get("race_name", ""))}</small></header>'
                        f'<div class="rc-st"><span class="st">{st}</span><span class="marks">{"".join(marks)}</span></div><ul class="names">{names}</ul>'
                        f'<nav class="go{" fin" if fin else ""}{" archive-result-go" if race.get("_archive_results_only") else ""}">{nav}</nav></article>')
@@ -2895,7 +2903,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         body = (f'<h1>展示タイムの見方</h1><p>本番の前に、6艇がそろって走る「展示航走」があります。そのときの直線のタイムが<b>展示タイム</b>。数字が小さいほど速く、モーターの調子の目安になります。</p>'
                 f'{secs}'
                 '<section class="panel"><h2>見るときのコツ</h2><ul class="comments"><li>同じレースの<b>6艇の中で何番目か</b>を見る（場や天気で全体のタイムが変わるため）。</li>'
-                '<li>その選手の<b>いつもの順位</b>と比べる。艇ろぐの「節間」タブに今節の平均、「展示」タブにいつもの1位率があります。</li>'
+                '<li>その選手の<b>いつもの順位</b>と比べる。艇ろぐでは、今節の平均は出走表タブの「今節成績」と解析タブの「くわしく」、いつもの1位率は「展示」タブにあります。</li>'
                 '<li>ただし、展示が速い艇はみんな気づくので、オッズも下がります。展示だけで買うと、もうけは出にくいです。</li></ul></section>'
                 + self.guide_foot(page, page.path))
         self.put(page.path, page.render(f"展示タイムの見方｜展示1位の艇は本当に勝つ？（過去2年のデータ）｜{SITE_NAME}", "ボートレースの展示タイムの見方。コースごとに、展示タイムの順位と1着率の関係を過去2年の公式データで集計。展示1位の艇はどれくらい勝つのかを解説。", body, [("guide/index.html", "初心者ガイド"), ("", "展示タイムの見方")]))
