@@ -125,8 +125,35 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
-      - name: 公式サイトから取得して予想を更新
-        run: python -m scraper.run
+      # 締切が近いレースは、取ったらすぐ公開する（展示・オッズ・結果を早く出す。2026-12-25）。
+      # 以前は全レースの取得（約270秒）が終わるまで待ってから公開していたため、取得から表示まで約6分半かかっていた。
+      # 先の公開は、近いレースが変わり、かつ残りの取得が多い回だけ（少ない回はすぐ下の通常の公開が来る）。
+      # ここで失敗しても、下の通常の取得・公開で全部やり直すので止めない。
+      - name: 締切が近いレースを先に取得（締切35分前〜締切30分後）
+        id: near
+        continue-on-error: true
+        run: python -m scraper.run --phase near
+      - name: 変更のない公開ページの再利用データを取得
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/sitegen
+          key: public-site-v1-${{ github.run_id }}
+          restore-keys: public-site-v1-
+      - name: 締切が近いレースを先に公開（全ページを生成）
+        id: sitegen_near
+        if: steps.near.outputs.publish_early == 'true'
+        continue-on-error: true
+        run: python -m scraper.sitegen --cache-dir .cache/sitegen
+      - name: 締切が近いレースを先に公開（Cloudflare Pages）
+        if: env.HAS_CF == 'true' && steps.near.outputs.publish_early == 'true' && steps.sitegen_near.outcome == 'success'
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy site --project-name=${{ vars.CF_PROJECT_NAME }} --branch=main --commit-dirty=true
+      - name: 公式サイトから取得して予想を更新（残り。最後に展示の表示用の再確認）
+        run: python -m scraper.run --phase rest
       - name: 締切前固定券の前向き仮想成績を集計
         run: python -m tools.forward_ana_review --output site/data/forward_ana.json
       - name: イン残り高配当の研究券を集計
@@ -137,12 +164,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add site/data
           git diff --cached --quiet || (git commit -q -m "data $(TZ=Asia/Tokyo date +%m/%d-%H:%M)" && (for i in 1 2 3 4; do git pull -q --rebase -X theirs && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 15; done; exit 1))
-      - name: 変更のない公開ページの再利用データを取得
-        uses: actions/cache/restore@v4
-        with:
-          path: .cache/sitegen
-          key: public-site-v1-${{ github.run_id }}
-          restore-keys: public-site-v1-
       - name: 最新レースを優先して全ページを生成（変更済みの入力は再生成）
         id: sitegen
         run: python -m scraper.sitegen --cache-dir .cache/sitegen
@@ -154,7 +175,7 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy site --project-name=${{ vars.CF_PROJECT_NAME }} --branch=main --commit-dirty=true
       - name: 次回の更新に使う公開ページを保存
-        if: steps.sitegen.outputs.cache_changed == 'true'
+        if: steps.sitegen.outputs.cache_changed == 'true' || steps.sitegen_near.outputs.cache_changed == 'true'
         uses: actions/cache/save@v4
         with:
           path: .cache/sitegen

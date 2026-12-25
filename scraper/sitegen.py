@@ -75,6 +75,20 @@ def buff_tier(bf, course=None, cls=None) -> str | None:
     return None
 
 
+def _has_exhibit(before) -> bool:
+    return any(b.get("exhibit_time") for b in (before or {}).get("boats", []))
+
+
+def shown_before(race) -> dict:
+    """展示タブの表示に使う直前情報。通常の取得（before）に展示タイムがまだなければ、
+    公開直前の再確認（before_live）を使う。予想・バフ・オッズの計算は before だけを使う（run.recheck_exhibition）。"""
+    before = race.get("before") or {}
+    if _has_exhibit(before):
+        return before
+    live = race.get("before_live") or {}
+    return live if _has_exhibit(live) else before
+
+
 def absent_frames(race) -> set:
     """欠場の艇（公式データだけ：出走表・直前情報の行の is-miss、結果の「欠」）。推測では決めない"""
     out = {b["frame"] for b in ((race.get("racelist") or {}).get("boats") or []) if b.get("absent")}
@@ -556,7 +570,8 @@ class Site:
     def ex_tab(self, d, jcd, rno, race, p):
         """6艇のタイム一覧を先頭に。重複しない補足比較は閉じておく。"""
         rl = (race.get("racelist") or {}).get("boats") or []
-        bi = race.get("before") or {}
+        bi = shown_before(race)
+        live = bool(race.get("before_live")) and bi is race.get("before_live")   # 再確認の分を表示している
         bx = {b["frame"]: b for b in bi.get("boats", [])}
         rows = []
         for b in rl:
@@ -579,14 +594,15 @@ class Site:
         st_link = Page(f"race/{d}/{SLUG[jcd]}-{rno}.html").u(f'race/{d}/{SLUG[jcd]}-{rno}-st.html') if d == (getattr(self, "idx", None) or {}).get("date") else ""
         slit = self.slit_block(race, st_link)
         waiting = '<p class="sub">展示の取得待ちです。取得できた項目から表示します。</p>' if not bx else ''
-        return times + parts + reference + waiting + slit
+        early = '<p class="ex-data-status">展示は先に表示しています（AI予想への反映は次の更新）。</p>' if live else ''
+        return early + times + parts + reference + waiting + slit
 
     def oriten_block(self, race, fallback=None):
         """展示の数字（公式の展示タイム＋各場のオリジナル展示データ）。各項目で速い順に順位をつける"""
         from .meeting_views import late_exhibition
-        late = None if race.get("oriten") else late_exhibition(self, DATA, race)
-        ot = race.get("oriten") or late
-        bi = race.get("before") or {}
+        late = None if race.get("oriten") or race.get("oriten_live") else late_exhibition(self, DATA, race)
+        ot = race.get("oriten") or race.get("oriten_live") or late
+        bi = shown_before(race)
         ex = {str(b["frame"]): b.get("exhibit_time") for b in bi.get("boats", [])}
         for b in (fallback or {}).get('boats', []):
             key = str(b['frame'])
@@ -719,7 +735,7 @@ class Site:
                 '</g>')
 
     def slit_block(self, race, link="", se=None, result=False):
-        bi = race.get("before") or {}
+        bi = shown_before(race)
         se = se if se is not None else (bi.get("start_exhibition") or [])
         if len(se) != 6:
             return ""

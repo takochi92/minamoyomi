@@ -1,7 +1,12 @@
 """定期実行のエントリポイント。GitHub Actions から 5 分おきに呼ばれる想定。
 
-  python -m scraper.run            # 通常更新
+  python -m scraper.run            # 通常更新（全部を1回で）
   python -m scraper.run --now 2026-09-25T15:30   # 時刻を指定して動作確認
+  python -m scraper.run --phase near   # 締切が近いレースだけ先に取る（このあと公開して、展示・オッズ・結果を早く出す）
+  python -m scraper.run --phase rest   # 残りを取る（near で取ったレースは取り直さない）。最後に展示の表示用の再確認
+
+near と rest を続けて実行すると、取得するレースと回数は「全部を1回で」と同じ（上限 400 回・270 秒も2回の合計で守る）。
+rest の最後の再確認だけが追加の取得で、締切25分前〜締切で展示タイムがまだ取れていないレースの直前情報を1回ずつ読む。
 
 1回の実行でやること:
   1. その日の最初の実行なら、開催場一覧と締切時刻を取得
@@ -14,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import sys
@@ -196,6 +202,90 @@ def judge(race: dict):
 ODDS_EARLY_EVERY = 10       # 締切35分前より前のオッズ（表示用）を取り直す間隔（分）
 ODDS_EARLY_MAX_COUNT = 250  # 1回の更新で、公式への取得がこの回数に達したら、締切35分前より前のオッズは次の回へ（上限は400回）
 
+# --phase near で先に取るレース：締切35分前〜締切（直前情報・オッズ）と、締切後30分まで（結果）
+NEAR_BEFORE_MIN = 35
+NEAR_AFTER_MIN = 30
+# rest の最後の、展示の表示用の再確認（締切25分前〜締切で、展示タイムがまだのレースだけ。1レース1回）
+RECHECK_BEFORE_MIN = 25
+RECHECK_MAX_REQUESTS = 30   # 1回の更新での上限（400回の上限の内側）
+RECHECK_BUDGET = 45         # 秒
+# 残りの取得がこれより少ない回は、先の公開をしない（すぐ通常の公開が来るので、公開を2回にすると回が長くなるだけ）
+EARLY_PUBLISH_MIN_REST = 40  # 取得の回数の見積もり（1回約1秒）
+PHASE_STATE = Path(os.environ.get("RUN_PHASE_STATE", ROOT / ".cache" / "run_phase.json"))
+
+
+def rest_estimate(date: str, idx: dict, now: datetime, done: set) -> int:
+    """rest で公式に取りに行く回数のおおよその見積もり（出走表・締切35分より前のオッズ・結果）。保存済みのデータを見るだけ"""
+    n = 0
+    for v in idx.get("venues", []):
+        for r in v.get("races", []):
+            if f'{v["jcd"]}-{r["rno"]}' in done:
+                continue
+            dl = _dl(date, r["deadline"])
+            race = _load(race_path(date, v["jcd"], r["rno"])) or {}
+            outcome = race.get("result") or {}
+            if "racelist" not in race:
+                n += 1 if now <= dl + timedelta(minutes=30) else 0
+            elif now < dl and "odds_pre" not in race:
+                early = race.get("odds_early")
+                if not early or _age_min(date, early.get("at", ""), now) >= ODDS_EARLY_EVERY:
+                    n += 2
+            elif (now >= dl + timedelta(minutes=12) and not outcome.get("finished")
+                  and not outcome.get("cancelled") and race.get("result_tries", 0) < 12):
+                n += 2
+    return n
+
+
+def has_exhibit(before) -> bool:
+    """直前情報に展示タイムが1艇でもあるか"""
+    return any(b.get("exhibit_time") for b in (before or {}).get("boats", []))
+
+
+def is_near(date: str, deadline: str, now: datetime) -> bool:
+    dl = _dl(date, deadline)
+    return dl - timedelta(minutes=NEAR_BEFORE_MIN) <= now < dl + timedelta(minutes=NEAR_AFTER_MIN)
+
+
+def recheck_exhibition(f, date: str, idx: dict, now: datetime) -> dict:
+    """展示の表示用の再確認。締切25分前〜締切で、展示タイムがまだ取れていないレースだけ、公式の直前情報を1回読む。
+    取れたら before_live（詳細展示が出ていれば oriten_live も）に入れるだけ。
+    予想・バフ・オッズ・買い目・研究記録は before（通常の取得）だけを使うので、ここでは変わらない（次の通常の取得で反映）。"""
+    out = {"read": 0, "found": 0}
+    todo = []
+    for v in idx.get("venues", []):
+        for r in v.get("races", []):
+            dl = _dl(date, r["deadline"])
+            if dl - timedelta(minutes=RECHECK_BEFORE_MIN) <= now < dl:
+                todo.append((dl, v, r))
+    for dl, v, r in sorted(todo, key=lambda x: x[0]):
+        path = race_path(date, v["jcd"], r["rno"])
+        race = _load(path)
+        if not race or not race.get("racelist") or has_exhibit(race.get("before")) or has_exhibit(race.get("before_live")):
+            continue
+        if f.exhausted:
+            break
+        try:
+            bi = parse.parse_beforeinfo(f.beforeinfo(v["jcd"], r["rno"], date))
+        except Exception:
+            if not f.exhausted:
+                traceback.print_exc()
+            continue
+        out["read"] += 1
+        got = datetime.now(JST)
+        if not has_exhibit(bi) or got >= dl:
+            continue
+        race["before_live"] = dict(bi, fetched_at=got.isoformat())
+        if bi.get("exhibition_done") and hasattr(f, "oriten") and not f.exhausted:
+            try:
+                ot = parse.parse_oriten(f.oriten(v["jcd"], r["rno"], date))
+            except Exception:
+                ot = None
+            if ot:
+                race["oriten_live"] = ot
+        _save(path, race)
+        out["found"] += 1
+    return out
+
 
 def has_odds(v) -> bool:
     """3連単オッズに数字が1つでもあるか。発売前の公式ページは全部 0.0"""
@@ -219,7 +309,8 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime) -> dict
     # pre-race update atomic, including odds-based ticket filtering and snapshots.
     locked_fields = ('racelist', 'race_name', 'before', 'oriten', 'before_final', 'prediction',
                      'start_timing', 'start_slit', 'odds_pre', 'odds_early', 'value', 'reco', 'honmei',
-                     'seme', 'tsuke', 'win_odds', 'primary_slip', 'arechu_pick', 'research_snapshot', 'research_fetched_at')
+                     'seme', 'tsuke', 'win_odds', 'primary_slip', 'arechu_pick', 'research_snapshot', 'research_fetched_at',
+                     'before_live', 'oriten_live')
     prior = deepcopy({k: race[k] for k in locked_fields if k in race}) if now < dl else {}
     changed = False
     if race.get('deadline') != r['deadline']:
@@ -253,6 +344,11 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime) -> dict
                 mark_fetched(race, 'oriten', datetime.now(JST))
         if bi["exhibition_done"] and now >= dl - timedelta(minutes=8):
             race["before_final"] = True
+        # 通常の取得で展示が取れたら、表示用の再確認（recheck_exhibition）の分はもう使わない
+        if has_exhibit(bi):
+            race.pop("before_live", None)
+        if race.get("oriten"):
+            race.pop("oriten_live", None)
         changed = True
 
     from .predict import PRED_VERSION
@@ -563,12 +659,35 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--now", help="JST 時刻 (例 2026-09-25T15:30)")
     ap.add_argument("--max-requests", type=int, default=400)
+    ap.add_argument("--phase", choices=("all", "near", "rest"), default="all",
+                    help="near：締切が近いレースだけ先に取る／rest：残り（near の分は取り直さない）／all：全部を1回で")
     a = ap.parse_args(argv)
     now = datetime.fromisoformat(a.now).replace(tzinfo=JST) if a.now else datetime.now(JST)
     date = now.strftime("%Y%m%d")
+    started = time.time()
     f = Fetcher(max_requests=a.max_requests)
 
     idx = _load(DATA / "index.json")
+    if a.phase == "near":
+        return main_near(f, idx, date, now, started)
+    # rest：同じ回の near の分を引き継ぐ（取ったレースは飛ばす。回数と時間の上限は2回の合計で守る）
+    done = set()
+    if a.phase == "rest":
+        state = _load(PHASE_STATE) or {}
+        try:
+            fresh = state.get("date") == date and 0 <= (now - datetime.fromisoformat(state["now"])).total_seconds() <= 15 * 60
+        except (KeyError, TypeError, ValueError):
+            fresh = False
+        if fresh:
+            done = set(state.get("done") or [])
+            if hasattr(f, "count"):
+                f.count = max(getattr(f, "count", 0), int(state.get("count") or 0))
+            if hasattr(f, "budget"):
+                f.budget = max(30.0, f.budget - float(state.get("elapsed") or 0))
+        try:
+            PHASE_STATE.unlink()
+        except OSError:
+            pass
     if not idx or idx.get("date") != date:
         # 日付が変わったら（深夜0時台の実行）その日のレースに切り替え、出走表を一斉に取り込む。
         # 22時〜0時は前日のまま（当日の結果ページがそのまま見られる）
@@ -589,7 +708,7 @@ def main(argv=None):
                     traceback.print_exc()
 
     # 締切の近い順に処理（リクエスト上限に達しても直近レースを優先）
-    jobs = [(v, r) for v in idx["venues"] for r in v["races"]]
+    jobs = [(v, r) for v in idx["venues"] for r in v["races"] if f'{v["jcd"]}-{r["rno"]}' not in done]
     jobs.sort(key=lambda x: abs((_dl(date, x[1]["deadline"]) - now).total_seconds()))
     summaries = {}
     from . import motor, motor_generation
@@ -635,6 +754,69 @@ def main(argv=None):
     arechu_pick.update_ledger(DATA, sorted({date, (datetime.strptime(date, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")}))
     prune(date)
     print(f"done: {f.count} requests in {time.time() - getattr(f, 'started', time.time()):.0f}s{' (budget reached; rest next run)' if f.exhausted else ''}", flush=True)
+    if a.phase == "rest":
+        # 公開の直前に、展示の表示用の再確認（上限 400 回の内側で、最大 30 回・45 秒）
+        allow = min(RECHECK_MAX_REQUESTS, a.max_requests - int(getattr(f, "count", 0)))
+        if allow > 0:
+            g = Fetcher(max_requests=allow)
+            if hasattr(g, "budget"):
+                g.budget = RECHECK_BUDGET
+            rc = recheck_exhibition(g, date, idx, datetime.now(JST))
+            print(f"exhibition recheck: read {rc['read']}, found {rc['found']}", flush=True)
+    return 0
+
+
+def main_near(f, idx, date: str, now: datetime, started: float) -> int:
+    """締切が近いレース（締切35分前〜締切30分後）だけを先に処理する。日付の切り替え・集計・片づけは rest に任せる。
+    GitHub Actions では、このあとすぐページを作って公開する（publish_early=true のとき）。
+    先に公開するのは、変わったレースがあり、かつ rest の取得が多い（すぐには通常の公開が来ない）回だけ。"""
+    stamp = now.strftime("%Y-%m-%dT%H:%M")
+    processed, changed, rest = [], False, 0
+    if idx and idx.get("date") == date:
+        jobs = [(v, r) for v in idx["venues"] for r in v["races"] if is_near(date, r["deadline"], now)]
+        jobs.sort(key=lambda x: abs((_dl(date, x[1]["deadline"]) - now).total_seconds()))
+        summaries = {}
+
+        def one(job):
+            v, r = job
+            if f.exhausted:
+                return
+            try:
+                race = process_race(f, date, v, r, now)
+            except Exception:
+                if not f.exhausted:
+                    traceback.print_exc()
+                return
+            summaries[(v["jcd"], r["rno"])] = summarize(race)
+            processed.append(f'{v["jcd"]}-{r["rno"]}')
+
+        with ThreadPoolExecutor(WORKERS) as ex:
+            list(ex.map(one, jobs))
+        # process_race は変わったレースだけ updated_at をこの回の時刻にして保存する
+        for k in processed:
+            jcd, rno = k.split("-")
+            if (_load(race_path(date, jcd, int(rno))) or {}).get("updated_at") == stamp:
+                changed = True
+                break
+        if summaries:
+            for v in idx["venues"]:
+                v["races"] = [summaries.get((v["jcd"], r["rno"]), r) for r in v["races"]]
+            if changed:
+                idx["updated_at"] = stamp
+            _save(DATA / "index.json", idx)
+        if changed:
+            rest = rest_estimate(date, idx, now, set(processed))
+    publish = changed and rest >= EARLY_PUBLISH_MIN_REST
+    elapsed = time.time() - started
+    PHASE_STATE.parent.mkdir(parents=True, exist_ok=True)
+    PHASE_STATE.write_text(json.dumps({"date": date, "now": now.isoformat(), "done": sorted(processed),
+                                       "count": int(getattr(f, "count", 0)), "elapsed": round(elapsed, 1)}), encoding="utf-8")
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a", encoding="utf-8") as fh:
+            fh.write(f"near_changed={str(changed).lower()}\npublish_early={str(publish).lower()}\n")
+    print(f"near: {len(processed)} race(s), {getattr(f, 'count', 0)} requests in {elapsed:.0f}s, changed={changed}, "
+          f"rest estimate {rest} requests, publish_early={publish}", flush=True)
     return 0
 
 
