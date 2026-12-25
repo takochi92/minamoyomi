@@ -572,6 +572,19 @@ class Site:
         from .meeting_views import cache_inputs
         return cache_inputs(self, DATA, day)
 
+    def live_ex_on(self, d, race) -> bool:
+        """展示の速報（site/live-exhibition.js）を待つページか。今日・結果前・出走表あり・静的にまだ展示がないレースだけ。
+        速報は表示だけで、予想・買い目・バフの計算は静的の取得（before）のまま。"""
+        return (d == (getattr(self, "idx", None) or {}).get("date") and not (race.get("result") or {}).get("finished")
+                and bool((race.get("racelist") or {}).get("boats")) and bool(race.get("deadline"))
+                and not _has_exhibit(shown_before(race)))
+
+    def slit_boat_files(self):
+        """スタート展示の艇の絵（img/slit-boat-N.svg）。静的の図と速報の図の両方が使う"""
+        for f, (hull, ink) in self.BOAT.items():
+            self.bins[f'img/slit-boat-{f}.svg'] = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 70">'
+                + self.boat_svg(165, 35, hull, ink, f) + '</svg>').encode('utf-8')
+
     def ex_tab(self, d, jcd, rno, race, p):
         """6艇のタイム一覧を先頭に。重複しない補足比較は閉じておく。"""
         rl = (race.get("racelist") or {}).get("boats") or []
@@ -600,6 +613,15 @@ class Site:
         slit = self.slit_block(race, st_link)
         waiting = '<p class="sub">展示の取得待ちです。取得できた項目から表示します。</p>' if not bx else ''
         early = '<p class="ex-data-status">展示は先に表示しています（AI予想への反映は次の更新）。</p>' if live else ''
+        if self.live_ex_on(d, race):
+            # 速報の差し込み口。届くまでは見えない（静的の表示は変えない）
+            page = Page(f"race/{d}/{SLUG[jcd]}-{rno}.html")
+            early = '<p id="live-ex-status" class="ex-data-status" hidden></p>'
+            waiting = f'<div data-live-ex-wait>{waiting}</div>' if waiting else ''
+            if not slit:
+                self.slit_boat_files()
+                link = f' data-st-link="{e(st_link)}"' if st_link else ''
+                slit = f'<div id="live-ex-slit" data-boats-root="{page.u("img/")}"{link} hidden></div>'
         return early + times + parts + reference + waiting + slit
 
     def oriten_block(self, race, fallback=None):
@@ -793,9 +815,7 @@ class Site:
         if not d or jcd not in SLUG or not rno:
             return static
         page = Page(f'race/{d}/{SLUG[jcd]}-{rno}.html')
-        for f, (hull, ink) in self.BOAT.items():
-            self.bins[f'img/slit-boat-{f}.svg'] = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 70">'
-                + self.boat_svg(165, 35, hull, ink, f) + '</svg>').encode('utf-8')
+        self.slit_boat_files()
         deadline = f'{d[:4]}-{d[4:6]}-{d[6:]}T{race.get("deadline", "23:59")}:00+09:00'
         animation = f'''<section class="panel slit-animation" data-source="{page.u(f'data/races/{d}/{jcd}{int(rno):02d}.json')}" data-boats-root="{page.u('img/')}" data-deadline="{deadline}">
 <h2>予想スリット動画 <small>目安ST＋行き足＋伸び</small></h2>
@@ -1402,16 +1422,21 @@ function sh(t){{bs.forEach(function(b){{b.classList.toggle('on',b.dataset.t===t)
 bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(location.hash||'').slice(1),old=h==='evidence'||h==='setsukan';sh(old?'kaiseki':(['yoso','kaiseki','tenji','odds','kekka'{",'premium'" if PREMIUM_TAB else ''}].indexOf(h)>=0?h:'{'kekka' if res else 'yoso'}'));if(h==='setsukan'){{var k=document.getElementById('kuwashiku');if(k)k.open=true;}}if(old)document.getElementById(h)?.scrollIntoView()}})()</script>
 
 </div>
-<aside class="panel" style="display:grid;gap:6px"><h2>水面気象 <small>{e(w.get('as_of', '') or '展示前')}</small></h2>
-<div class="wx"><div><small>風</small><b>{e(wind.get('type', '-'))}</b></div><div><small>風速</small><b>{w.get('wind_speed', '-')}m</b></div><div><small>波高</small><b>{w.get('wave_cm', '-')}cm</b></div>
-<div><small>天候</small><b style="font-family:var(--body)">{e(w.get('weather', '-') or '-')}</b></div><div><small>気温</small><b>{w.get('air_temp', '-')}℃</b></div><div><small>水温</small><b>{w.get('water_temp', '-')}℃</b></div></div>
+<aside class="panel" style="display:grid;gap:6px"><h2>水面気象 <small data-wx="as_of">{e(w.get('as_of', '') or '展示前')}</small></h2>
+<div class="wx"><div><small>風</small><b>{e(wind.get('type', '-'))}</b></div><div><small>風速</small><b data-wx="wind_speed">{w.get('wind_speed', '-')}m</b></div><div><small>波高</small><b data-wx="wave_cm">{w.get('wave_cm', '-')}cm</b></div>
+<div><small>天候</small><b style="font-family:var(--body)" data-wx="weather">{e(w.get('weather', '-') or '-')}</b></div><div><small>気温</small><b data-wx="air_temp">{w.get('air_temp', '-')}℃</b></div><div><small>水温</small><b data-wx="water_temp">{w.get('water_temp', '-')}℃</b></div></div>
 <p class="sub"><a href="{vp.u('venue/' + SLUG[jcd] + '.html')}">{e(v)}の水面の特徴とコース別成績 →</a></p>
 <div class="ad-slot" data-slot="race_side"></div></aside></div>"""
         live = {"date": d, "jcd": jcd, "rno": rno, "deadline": race.get("deadline", ""), "historical": d < self.idx.get('date', d),
                 "bets": race['primary_slip']['tickets'] if race.get('primary_slip') else ([b["combo"] for b in (race.get("reco") or {}).get("bets", [])] if (race.get("reco") or {}).get("verdict") == "自信あり" else []), "targets": self.targets_in(jcd, rno) if d == self.idx.get("date") else [],
                 "odds": self.shown_odds(race).get("v"), "odds_at": self.shown_odds(race).get("at", ""), "odds_final": bool(self.shown_odds(race).get("final")),
                 "p3": (race.get("prediction") or {}).get("p3")}
+        live_ex = self.live_ex_on(d, race)
+        if live_ex:
+            live["live_ex"] = True
         script = f'<script>window.__RACE__={json.dumps(live)};</script><script src="{page.asset("pick.js")}"></script><script src="{page.asset("live.js")}"></script>'
+        if live_ex:
+            script += f'<script src="{page.asset("live-exhibition.js")}" defer></script>'
         # 小さい字の説明（根拠・検証の数字）は「くわしく」に畳む
         import re as _re
         body = _re.sub(r'<p class="sub">(.*?)</p>', lambda m: f'<details class="more"><summary>くわしく</summary><p>{m.group(1)}</p></details>', body, flags=_re.S)
