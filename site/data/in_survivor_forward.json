@@ -15,13 +15,13 @@
   "baseline_on_same_races": {
     "strategy": "existing_ai_main_sub_100_v1",
     "simulation": true,
-    "races": 506,
-    "hits": 134,
-    "invested": 264800,
+    "races": 510,
+    "hits": 136,
+    "invested": 266100,
     "refund": 2300,
-    "payout": 175680.0,
-    "gross_roi": 0.6721299093655589,
-    "net_roi": 0.6692571428571429,
+    "payout": 176730.0,
+    "gross_roi": 0.6727921833897031,
+    "net_roi": 0.6699393479909022,
     "excluded_reason_counts": {},
     "settled_details": [
       {
@@ -5570,11 +5570,55 @@
       },
       {
         "date": "20261224",
+        "jcd": "09",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261224",
+        "jcd": "15",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 590.0,
+        "hit": true
+      },
+      {
+        "date": "20261224",
         "jcd": "18",
         "rno": 2,
         "model_version": "df2cc7f8c94daef4",
         "status": "settled",
         "invested": 700,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261224",
+        "jcd": "19",
+        "rno": 9,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 300,
+        "refund": 0,
+        "payout": 460.0,
+        "hit": true
+      },
+      {
+        "date": "20261224",
+        "jcd": "19",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 400,
         "refund": 0,
         "payout": 0,
         "hit": false
@@ -5639,25 +5683,25 @@
       {
         "model_version": "df2cc7f8c94daef4",
         "month": "202612",
-        "races": 155,
-        "hits": 40,
-        "invested": 85000,
+        "races": 159,
+        "hits": 42,
+        "invested": 86300,
         "refund": 0,
-        "payout": 50970.0,
-        "gross_roi": 0.5996470588235294,
-        "net_roi": 0.5996470588235294
+        "payout": 52020.0,
+        "gross_roi": 0.6027809965237544,
+        "net_roi": 0.6027809965237544
       }
     ]
   },
   "shadow": {
     "strategy": "in_survivor_value_v1",
     "simulation": true,
-    "races": 506,
+    "races": 510,
     "hits": 0,
-    "invested": 55800,
+    "invested": 56200,
     "refund": 400,
     "payout": 0,
-    "gross_roi": 0.007168458781362007,
+    "gross_roi": 0.0071174377224199285,
     "net_roi": 0.0,
     "excluded_reason_counts": {},
     "settled_details": [
@@ -11207,8 +11251,52 @@
       },
       {
         "date": "20261224",
+        "jcd": "09",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261224",
+        "jcd": "15",
+        "rno": 11,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261224",
         "jcd": "18",
         "rno": 2,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261224",
+        "jcd": "19",
+        "rno": 9,
+        "model_version": "df2cc7f8c94daef4",
+        "status": "settled",
+        "invested": 100,
+        "refund": 0,
+        "payout": 0,
+        "hit": false
+      },
+      {
+        "date": "20261224",
+        "jcd": "19",
+        "rno": 11,
         "model_version": "df2cc7f8c94daef4",
         "status": "settled",
         "invested": 100,
@@ -11276,9 +11364,9 @@
       {
         "model_version": "df2cc7f8c94daef4",
         "month": "202612",
-        "races": 155,
+        "races": 159,
         "hits": 0,
-        "invested": 17000,
+        "invested": 17400,
         "refund": 0,
         "payout": 0,
         "gross_roi": 0.0,
@@ -11287,17 +11375,17 @@
     ]
   },
   "excluded_reason_counts": {
-    "entry_mismatch": 2832,
-    "no_tickets": 2569,
-    "missing_exhibition_model_decision": 2569,
-    "unverified_inputs": 2569,
-    "no_research_tickets": 13132,
-    "missing_fixed_decision": 2569,
-    "fixed_tickets_mismatch": 2832,
-    "missing_or_invalid_timestamps": 2703,
-    "missing_or_changed_protocol": 2832,
-    "fingerprint_mismatch": 2832,
-    "incomplete_odds": 396
+    "fingerprint_mismatch": 2668,
+    "missing_exhibition_model_decision": 2405,
+    "missing_or_changed_protocol": 2668,
+    "fixed_tickets_mismatch": 2668,
+    "no_research_tickets": 13128,
+    "entry_mismatch": 2668,
+    "missing_or_invalid_timestamps": 2539,
+    "unverified_inputs": 2405,
+    "no_tickets": 2405,
+    "missing_fixed_decision": 2405,
+    "incomplete_odds": 389
   },
   "limits": [
     "券は締切前のオッズ・予想・選手のコース成績から固定し、後から追加しない",
