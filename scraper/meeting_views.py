@@ -120,3 +120,47 @@ def block(site, data, load_history, day, jcd, race, page, bt, esc, slug):
             '<div class="meeting-results-scroll"><table class="meeting-results-table"><thead><tr><th>艇・選手</th>'
             +''.join(f'<th scope="col">{md(d)}</th>' for d in days)+'</tr></thead>'
             +f'<tbody>{"".join(finishes)}</tbody></table></div></section>')
+
+
+def racelist_block(site, data, load_history, day, jcd, race, bt, esc):
+    """出走表の下の「今節成績」（6艇の日ごとの着順と平均展示）。2026-12-25。
+    数字は解析タブ「節間の比較」と同じ集計（records.summary）を使う。当日分の範囲も同じ（表示中のレース以降の結果も含む）。
+    返り値は (出走表の表の下に出す1行, 出走表のあとに置く区画)。6艇とも記録がない初日は1行だけ、それ以外で記録がなければ何も出さない。"""
+    boats = (race.get('racelist') or {}).get('boats', [])
+    feed = context(site, data, day, jcd) if boats else None
+    if not feed:
+        return '', ''
+    records = index(site, data, load_history)
+    start = datetime.strptime(feed['start'], '%Y%m%d')
+    rows = []
+    for b in boats:
+        s = records.summary(jcd, str(b.get('toban', '')), feed['start'], feed['end'], day)
+        by_day = {}
+        for r in s['results']:
+            n = (datetime.strptime(r['date'], '%Y%m%d') - start).days + 1
+            by_day.setdefault(n, []).append(str(r['place']))
+        rows.append((b, by_day, s['ex']))
+    days = sorted({n for _, by_day, _ in rows for n in by_day})
+    if not days and all(ex is None for _, _, ex in rows):
+        if day == feed['start']:
+            return '<p class="ks-none"><span class="ks-lab">今節</span>初日のため、成績・平均展示はまだありません</p>', ''
+        return '', ''
+    body = []
+    for b, by_day, ex in rows:
+        cells = []
+        for n in days:
+            fin = by_day.get(n)
+            if not fin:
+                cells.append('<td class="dc"><span class="ks-dash" aria-label="記録なし">–</span></td>')
+                continue
+            chips = ''.join(f'<span class="ks-c{" w" if p == "1" else ("" if p.isdigit() else " x")} num">{esc(p)}</span>' for p in fin)
+            said = '・'.join(p + '着' if p.isdigit() else p for p in fin)
+            cells.append(f'<td class="dc"><span class="ks-cs" aria-label="{n}日目 {esc(said)}">{chips}</span></td>')
+        average = f'<b class="num">{ex:.2f}</b>' if ex is not None else '<span class="ks-dash" aria-label="記録なし">–</span>'
+        body.append(f'<tr><td class="ks-p"><span class="ks-who">{bt(b["frame"])}<span class="ks-nm">{esc(b.get("name", ""))}</span></span></td>'
+                    + ''.join(cells) + f'<td class="ks-ex">{average}</td></tr>')
+    # 7日以上の開催（最終日に7列）は、札と列を少し詰めて390pxに収める
+    head = ('<th class="l" scope="col">艇・選手</th>' + ''.join(f'<th class="dh" scope="col">{n}日目</th>' for n in days)
+            + '<th class="exh" scope="col">平均展示</th>')
+    return '', (f'<section class="rl-sec ks-sec" aria-label="今節成績"><h2>今節成績</h2>'
+                f'<table class="ks-tbl{" many" if len(days) >= 7 else ""}"><thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table></section>')

@@ -1366,3 +1366,34 @@ h1[data-dl] .sub{color:#E3572B;font-weight:700}
 .race-grid .wx div{background:none;padding:0;border-radius:0}
 .race-grid .wx small{font-size:12px}
 .race-grid .wx b{font-size:20px;font-weight:600}
+/* 今節成績（出走表の下・案3改B 2026-12-25）：6艇の日ごとの着順を小さな札で。平均展示は札のすぐ右。
+   表の幅は中身に合わせて左に寄せる（390px いっぱいに散らさない）。箱で囲まず、上の罫線と余白で区切る。
+   それでも幅が足りない極端な場合（狭い画面で7日以上など）は、ページではなくこの区画の中だけを横に動かす */
+.ks-sec{grid-template-columns:minmax(0,1fr);border-top:1px solid var(--line);padding-top:20px;margin-top:4px;overflow-x:auto}
+.ks-tbl{width:auto;max-width:100%;justify-self:start;border-collapse:collapse;margin-top:6px}
+.ks-tbl th,.ks-tbl td{padding:0;border:0}
+.ks-tbl thead th{font-size:10px;font-weight:400;line-height:1.25;color:var(--ink2);padding:0 0 3px;text-align:center;white-space:nowrap;letter-spacing:.02em}
+.ks-tbl thead th.l{text-align:left}
+.ks-tbl tbody tr{border-top:1px solid var(--line)}
+.ks-tbl tbody tr:last-child{border-bottom:1px solid var(--line)}
+.ks-tbl tbody td{height:34px;vertical-align:middle;text-align:center}
+.ks-tbl td.ks-p{text-align:left;padding-right:10px}
+.ks-who{display:flex;align-items:center;gap:8px}
+/* 名前は切らない。幅が足りないときは姓と名の間で2行にする */
+.ks-nm{font-size:13px;line-height:1.25;color:var(--ink);white-space:normal;word-break:keep-all}
+.ks-tbl .bt{width:22px;height:22px;min-width:22px;font-size:13px;line-height:22px;flex:none}
+/* 札：同じ日の2走は1pxで隣り合わせ、日と日の間は6px。ほかの着は面の色、1着だけティール。角丸2px */
+.ks-tbl .dc,.ks-tbl .dh{padding-left:3px;padding-right:3px}
+.ks-cs{display:flex;justify-content:center;gap:1px}
+.ks-c{display:inline-flex;align-items:center;justify-content:center;min-width:14px;height:18px;padding:0 2px;box-sizing:border-box;border-radius:2px;background:var(--surface2);color:var(--ink2);font-size:12px;line-height:1}
+.ks-c.w{background:color-mix(in srgb,var(--accent) 16%,var(--surface2));color:var(--accent);font-weight:700}
+/* 7日以上の開催：札と列を少し詰める（390pxで7日分が収まる幅） */
+.ks-tbl.many .dc,.ks-tbl.many .dh{padding-left:2px;padding-right:2px}
+.ks-tbl.many .ks-c{min-width:12px;padding:0 1px}
+.ks-dash{font-size:12px;line-height:1.3;color:var(--ink2)}
+.ks-tbl .ks-ex,.ks-tbl .exh{padding-left:10px;text-align:left}
+.ks-ex b{font-size:13px;font-weight:600;color:var(--ink);letter-spacing:.01em}
+/* 初日で6艇とも記録がない：区画は出さず、出走表の下に1行だけ */
+.ks-lab{font-style:normal;font-size:10px;line-height:1.4;color:var(--ink2);letter-spacing:.04em;white-space:nowrap}
+.ks-none{margin:8px 0 0;font-size:12px;line-height:1.5;color:var(--ink2)}
+.ks-none .ks-lab{margin-right:8px}
