@@ -26,8 +26,8 @@
   "simulation": true,
   "period": {
     "first_date": "20261130",
-    "last_date": "20261226",
-    "days": 27,
+    "last_date": "20261227",
+    "days": 28,
     "target_days": 14,
     "status": "比較できる日数に達した（採用はオーナー判断）"
   },
@@ -85,7 +85,7 @@
       "roi": 0.6443
     },
     "shibori_3": {
-      "races": 454,
+      "races": 455,
       "head_hits": 78,
       "ticket_races": 286,
       "tickets": 921,
@@ -94,7 +94,7 @@
       "invested": 92100,
       "refund": 300,
       "payout": 40570.0,
-      "head_hit_rate": 0.1718,
+      "head_hit_rate": 0.1714,
       "roi": 0.4438
     }
   },
@@ -1907,6 +1907,21 @@
         "head_hit_rate": 0.0,
         "roi": 0.0
       }
+    },
+    "20261227": {
+      "shibori_3": {
+        "races": 1,
+        "head_hits": 0,
+        "ticket_races": 0,
+        "tickets": 0,
+        "hits": 0,
+        "manshu_hits": 0,
+        "invested": 0,
+        "refund": 0,
+        "payout": 0,
+        "head_hit_rate": 0.0,
+        "roi": null
+      }
     }
   },
   "same_races": {
@@ -2102,7 +2117,7 @@
     }
   },
   "excluded_reason_counts": {
-    "no_scenario": 1470,
+    "no_scenario": 1471,
     "unsettled_result": 3
   },
   "limits": [
