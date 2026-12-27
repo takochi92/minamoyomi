@@ -47,5 +47,5 @@ def render(page, report):
 <details class="sw-method"><summary>必要点の計算について</summary><p>現在級：{class_note}の適用級。審査対象期と級の適用期は別です。</p><p>必要点＝目標勝率×（いまの出走数＋残り走数）−いまの着順点の合計（整数に切り上げ）。今後の事故・欠場・同着は無いと仮定した目安です。</p></details>
 <p class="sub" id="sw-count" aria-live="polite"></p><div class="sw-list" id="sw-list"></div><button class="btn" id="sw-more" type="button" hidden>もっと見る</button>
 <noscript><p>一覧の表示には JavaScript が必要です。</p></noscript></section>
-<p class="sub"><a href="{page.u('racer/index.html')}">選手・モーター検索へ戻る →</a></p>
+<p class="sub"><a href="{page.u('racer/index.html')}">情報検索へ戻る →</a></p>
 <script id="sw-data" type="application/json">{payload}</script><script src="{page.asset('season.js')}" defer></script>'''
