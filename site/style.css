@@ -1406,3 +1406,7 @@ h1[data-dl] .sub{color:#E3572B;font-weight:700}
 .info-search{display:flex;gap:8px;margin:12px 0}.info-search input{flex:1;min-width:0;font-size:16px;padding:10px 12px}
 h1 small{font-size:.5em;color:var(--ink2);font-weight:500;margin-left:6px}
 #racer-directory>summary{cursor:pointer;list-style:none}#racer-directory>summary h2{display:inline}
+
+/* 検索の受け皿（2026-12-28）：トップの見出しは「今日の競艇予想」。今までの一言は見出しの下に小さく残す */
+.home-head h1{color:var(--h-head);font-weight:700}
+.home-head h1 small{display:block;margin:1px 0 0;font-size:11px;font-weight:500;color:var(--h-ink2);letter-spacing:.02em}

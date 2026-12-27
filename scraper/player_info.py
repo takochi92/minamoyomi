@@ -135,7 +135,7 @@ def hub(page, prizes, final=False, women=None, women_final=False):
     from .sitegen import Site
     stamp=(closed_label(prizes) if final else f'公式掲載 {date(prizes.get("through"))}まで') if prizes else '公式データを確認中'
     women_stamp=closed_label(women) if women and women_final else '女子の賞金争いを見る'
-    return f'''<h1>選手情報 <small>情報検索</small></h1>
+    return f'''<h1>競艇選手情報 <small>F・休み・期末ボーダー・賞金</small></h1>
 <form class="info-search" action="{page.u('racer/index.html')}" method="get" role="search"><input type="search" name="q" placeholder="名前・よみ・登録番号" aria-label="選手をさがす"><button type="submit" class="btn">さがす</button></form>
 {Site.info_tiles(page)}
 <p class="sub">賞金：<a href="{page.u('players-prizes.html')}">{e(stamp)} →</a>　女子：<a href="{page.u('players-prizes-women.html')}">{e(women_stamp)} →</a>　<a href="{page.u('database/events.html')}">年別の優勝戦 →</a></p>'''

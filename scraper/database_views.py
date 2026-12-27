@@ -153,7 +153,7 @@ def catalog_pages(site,Page,venues):
     from .championships import ROOT as CHAMPIONSHIPS, records as championship_records
     cats=read_json(CHAMPIONSHIPS/'categories.json.gz',[])
     detailed={(r['category'],r['number']):r for r in championship_records()}
-    put('championships.html','SG・PG1・G1公式記録集','<p>公式記録集の歴代優勝者と、取得済みの決勝出走表を掲載します。現在の公式記録集の分類で、当時の格付を推定しません。</p>'+cards([(f'title-{c["id"]}.html',c['name'],c['group']) for c in cats]))
+    put('championships.html','SG・PG1・G1 歴代優勝者（公式記録集）','<p>公式記録集の歴代優勝者と、取得済みの決勝出走表を掲載します。現在の公式記録集の分類で、当時の格付を推定しません。</p>'+cards([(f'title-{c["id"]}.html',c['name'],c['group']) for c in cats]))
     def winner_text(detail,r):
         """優勝者の名前（文字だけ）。決勝出走表があればその1着、なければ記録集の表記（艇種のかっこは外す）"""
         if detail:
