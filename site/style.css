@@ -1406,3 +1406,12 @@ h1[data-dl] .sub{color:#E3572B;font-weight:700}
 .info-search{display:flex;gap:8px;margin:12px 0}.info-search input{flex:1;min-width:0;font-size:16px;padding:10px 12px}
 h1 small{font-size:.5em;color:var(--ink2);font-weight:500;margin-left:6px}
 #racer-directory>summary{cursor:pointer;list-style:none}#racer-directory>summary h2{display:inline}
+
+/* スマホのナビの文字切れ修正（2026-12-28）：ヘッダーの backdrop-filter がナビの固定位置の基準をヘッダーに変え、
+   ナビがヘッダーの下端から上へはみ出していた（iPhone は下の安全領域の余白の分さらに上へずれ、文字が半分切れる）。
+   位置は今の見た目どおり上のまま、ヘッダーの中の普通の行にする。ロゴは今もナビの下に隠れていたので出さない */
+@media (max-width:720px){
+  .top .wrap{padding-inline:0;min-height:0;gap:0}
+  .top .brand,.top .tagline{display:none}
+  .nav{position:static;width:100%;overflow:visible;padding:4px;backdrop-filter:none}
+}
