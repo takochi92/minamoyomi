@@ -9,6 +9,8 @@
   }
   function storageLabel() { return Account.state().user ? 'このアカウントに同期' : 'この端末だけに保存'; }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  // 選手名の字間スペース（「江 口 晃 生」）を詰める。リンク文字だけ。2026-12-28
+  function tight(s) { return String(s == null ? "" : s).replace(/([一-龥々〆ヵヶぁ-んァ-ヶー])[ 　]+(?=[一-龥々〆ヵヶぁ-んァ-ヶー])/g, "$1"); }
   function yen(n) { return (n < 0 ? "-" : "") + "¥" + Math.abs(Math.round(n)).toLocaleString("ja-JP"); }
   function num(v) { var n = parseInt(String(v || "").replace(/[^\d]/g, ""), 10); return isNaN(n) ? 0 : n; }
   function today() { var n = new Date(Date.now() + (new Date().getTimezoneOffset() + 540) * 60000); return n.getFullYear() + ("0" + (n.getMonth() + 1)).slice(-2) + ("0" + n.getDate()).slice(-2); }
@@ -297,7 +299,7 @@
       Object.keys(D.fav).forEach(function (t) { if (R[t]) on.push(t); });
       on.sort(function (a, b) { return (R[a][0][3] || "").localeCompare(R[b][0][3] || ""); });
       el.innerHTML = '<h2>今日出走するお気に入り <small>' + on.length + "人／☆" + favN() + '人・<a href="' + ROOT + 'racer/#fav">一覧</a></small></h2>' +
-        (on.length ? '<ul class="fav-ul">' + on.map(function (t) { return '<li><a href="' + ROOT + "racer/" + esc(t) + '"><b>★ ' + esc(D.fav[t].name) + "</b></a> " + raceChips(R[t]) + "</li>"; }).join("") + "</ul>"
+        (on.length ? '<ul class="fav-ul">' + on.map(function (t) { return '<li><a href="' + ROOT + "racer/" + esc(t) + '"><b>★ ' + esc(tight(D.fav[t].name)) + "</b></a> " + raceChips(R[t]) + "</li>"; }).join("") + "</ul>"
           : '<p class="sub" style="margin:0">今日はお気に入りの選手の出走はありません。</p>');
       el.hidden = false;
     });
