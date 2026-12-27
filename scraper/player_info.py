@@ -139,7 +139,8 @@ def hub(page, prizes, final=False, women=None, women_final=False):
 <a href="{page.u('database/season.html')}"><h2>期末勝率・A1/A2ボーダー</h2><p>現在の参考勝率、あと何走で何点・何着が必要かを確認。</p><span>期末の条件を見る →</span></a>
 <a href="{page.u('players-prizes.html')}"><h2>賞金・グランプリ</h2><p>総合ランキングと18位ライン。</p><span>{e(stamp)} →</span></a>
 <a href="{page.u('players-prizes-women.html')}"><h2>女子賞金・クイーンズクライマックス</h2><p>女子ランキングと12位ライン。</p><span>{e(women_stamp)} →</span></a>
-</div><p class="sub"><a href="{page.u('racer/index.html')}">通常の選手・モーター検索 →</a></p>'''
+<a href="{page.u('database/championships.html')}"><h2>SG・G1の歴代優勝者</h2><p>公式記録集の歴代優勝者と決勝出走表。</p><span>大会を選ぶ →</span></a>
+</div><p class="sub"><a href="{page.u('racer/index.html')}">通常の選手・モーター検索 →</a>　<a href="{page.u('database/events.html')}">年別の優勝戦 →</a></p>'''
 
 
 def f_page(page, data):

@@ -1,6 +1,6 @@
 """Public official-data catalogue; separate from recommendations and results ROI."""
 from __future__ import annotations
-import html, json
+import html, json, re
 from datetime import datetime
 from collections import defaultdict
 from . import racer_database as rd
@@ -72,10 +72,11 @@ def catalog_pages(site,Page,venues):
     terms=periods();summary=read_json(BASE/'summary.json.gz',{});roster={**catalog['roster'],**site.racers}
     vn=lambda j:venues.get(j,{}).get('name',j)
     name=lambda t:f'<a href="../racer/{e(t)}.html">{e(roster.get(t,{}).get("name",t))}</a>'
-    def put(path,title,body):
+    def put(path,title,body,desc=None,head=None):
+        # head：<title> の文（なければ見出しと同じ）。desc：説明文（なければ定型文）
         p=Page('database/'+path)
         back='<nav class="db-nav"><a href="index.html">データバンク</a><a href="../racer/index.html">選手検索</a><a href="coverage.html">収録状況</a></nav>'
-        site.put(p.path,p.render(title+'｜艇ろぐ',title+'。公式成績の保存分を期間・件数つきで掲載。',f'<link rel="stylesheet" href="../racer.css">{back}<h1>{e(title)}</h1>{body}',[('database/index.html','データバンク'),('',title)]))
+        site.put(p.path,p.render((head or title)+'｜艇ろぐ',desc or title+'。公式成績の保存分を期間・件数つきで掲載。',f'<link rel="stylesheet" href="../racer.css">{back}<h1>{e(title)}</h1>{body}',[('database/index.html','データバンク'),('',title)]))
     def cards(items):return '<div class="db-cards">'+''.join(f'<a class="panel" href="{e(url)}"><b>{e(title)}</b><span>{e(note)}</span></a>' for url,title,note in items)+'</div>'
     stats=f'<div class="rd-summary db-summary"><div><span>掲載選手</span><strong>{len(roster):,}</strong><small>過去掲載選手を含む</small></div><div><span>公式期別</span><strong>{len(terms)}期</strong><small>公式公表ファイル</small></div><div><span>保存結果</span><strong>{catalog["races"]:,}</strong><small>レース</small></div><div><span>最終結果日</span><strong>{rd.date(catalog["through"])[5:]}</strong><small>{catalog["through"][:4]}年</small></div></div>'
     put('index.html','選手データバンク',f'<p>選手の得意コース、過去の期別成績、場の傾向を、出走数と期間を確かめながら比較できます。</p>{stats}'+cards([
@@ -153,6 +154,12 @@ def catalog_pages(site,Page,venues):
     cats=read_json(CHAMPIONSHIPS/'categories.json.gz',[])
     detailed={(r['category'],r['number']):r for r in championship_records()}
     put('championships.html','SG・PG1・G1公式記録集','<p>公式記録集の歴代優勝者と、取得済みの決勝出走表を掲載します。現在の公式記録集の分類で、当時の格付を推定しません。</p>'+cards([(f'title-{c["id"]}.html',c['name'],c['group']) for c in cats]))
+    def winner_text(detail,r):
+        """優勝者の名前（文字だけ）。決勝出走表があればその1着、なければ記録集の表記（艇種のかっこは外す）"""
+        if detail:
+            got=[site.plain_name(roster.get(x['player'],{}).get('name',x['player'])) for div in detail['divisions'] for x in div if x['place']=='1']
+            if got:return got
+        return [re.sub(r'\s+','',re.sub(r'（[^）]*）','',w)) for w in r.get('winners_label') or [] if w.strip()]
     for cat in cats:
         records=read_json(CHAMPIONSHIPS/'lists'/(cat['id']+'.json.gz'),{}).get('records',[])
         rows=[]
@@ -173,9 +180,19 @@ def catalog_pages(site,Page,venues):
                     result.append([e(x['place']),name(x['player'])+extra,e(fields.get('ST'))+'<small>'+e(fields.get('コース'))+'コース</small>'])
                 body+=rd.section('決勝出走表'+(f' {i}' if len(detail['divisions'])>1 else ''),matrix(['着','選手','ST・進入'],result))
             body+=f'<p><a href="{e(r["source"])}">公式の原記録を確認 →</a></p><p class="sub">公式記録にも未記載・調査に基づく項目があります。「-」を0や記録なしに置き換えません。</p>'
-            put(f'champion-{r["category"]}-{r["number"]}.html',r['name']+' '+r['edition'],body)
+            # タイトルに年と優勝者を入れる（同じ回に複数の決勝がある昔の大会も見分けられる。「◯◯ 2018 優勝」で探す人向け）
+            champ='・'.join(winner_text(detail,r)) or '原記録で確認'
+            put(f'champion-{r["category"]}-{r["number"]}.html',r['name']+' '+r['edition'],body,
+                desc=f'{r["name"]} {r["edition"]}（{rd.date(r["date"])}・{r["venue"]}）の決勝出走表。優勝は{champ}。',
+                head=f'{r["name"]} {r["edition"]}（{r["date"][:4]}年）優勝 {champ}')
         listing=matrix(['決勝日・場','優勝者','大会'],rows) if records else f'<p>この分類の一覧は取得待ちです。<a href="{e(cat["source"])}">公式の記録集を見る →</a></p>'
-        put(f'title-{cat["id"]}.html',cat['name']+' 歴代記録',rd.section('公式記録集の掲載分',listing))
+        dated=sorted((r for r in records if r.get('date')),key=lambda r:r['date'])
+        latest=dated[-1] if dated else None
+        lw='・'.join(winner_text(detailed.get((latest['category'],latest['number'])),latest)) if latest else ''
+        tdesc=(f'{cat["name"]}の歴代優勝者{len(records)}大会分（{dated[0]["edition"]} {dated[0]["date"][:4]}年〜{latest["edition"]} {latest["date"][:4]}年）。'
+               +(f'直近は{latest["venue"]}で{lw}が優勝。' if lw else '')) if dated else None
+        put(f'title-{cat["id"]}.html',cat['name']+' 歴代記録',rd.section('公式記録集の掲載分',listing),
+            desc=tdesc,head=cat['name']+' 歴代優勝者・決勝結果')
     audit=catalog.get('daily_files',{});pc=read_json(BASE/'period_coverage.json',{})
     coverage=rd.section('現在の保存状況',f'<p>競走結果：{rd.date(catalog["from"])}〜{rd.date(catalog["through"])} · {catalog["races"]:,}レース<br>期別ファイル：公式一覧{pc.get("listed","—")}件中{len(terms)}件保存<br>日別追加取得：{audit.get("saved",0):,}日保存・{audit.get("unavailable",0):,}日未確認<br>集計基準日：{rd.date(catalog["as_of"])}（当日分を除外）</p><p>未確認日は非開催と同一視しません。旧保存履歴と追加Kファイルの重複は日付・場・Rで統合しています。</p>')
     source_days={d:v for path in (BASE/'sources').glob('*.json.gz') for d,v in read_json(path,{}).items()}

@@ -10,3 +10,12 @@
   Cache-Control: no-cache
 /data/motor-periods.json
   Cache-Control: no-cache, no-store, must-revalidate
+# sitegen が読む本文の部品（ページではない）。検索に出さない（2026-12-27）
+/about_body
+  X-Robots-Tag: noindex
+/about_body.html
+  X-Robots-Tag: noindex
+/install_body
+  X-Robots-Tag: noindex
+/install_body.html
+  X-Robots-Tag: noindex
