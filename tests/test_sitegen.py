@@ -765,7 +765,7 @@ def test_venue_and_racer_pages_link_each_other_and_past_races_skip_the_st_page(t
     title = re.search(r'<title>(.*?)</title>', racer)[1]
     assert re.fullmatch(r'\S+ 1コース勝率・コース別成績｜艇ろぐ', title)        # 選手名は字間スペースなし
     name = title.split(' ')[0]
-    assert f'<h1>{name}<button' in racer and f'{name}のコース別成績' in racer
+    assert f'<div class="rd-name"><h1>{name}</h1><button' in racer and f'{name}のコース別成績' in racer
     rdesc = re.search(r'<meta name="description" content="(.*?)">', racer)[1]
     assert rdesc.startswith(name) and '0.0%（' not in rdesc and '%（直近1年・0走）' not in rdesc
     # 場ページの今日のレース：選手名から選手ページへ
