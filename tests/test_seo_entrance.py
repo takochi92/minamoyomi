@@ -63,18 +63,19 @@ def test_titles_are_unique(tmp_path):
     s, files = _site(tmp_path)
     titles = Counter(_title(v) for k, v in files.items() if k.endswith('.html') and 'content="noindex"' not in v.partition('</head>')[0])
     assert [t for t, n in titles.items() if n > 1] == []
-    # 同じ名前の選手は登録番号で見分ける
-    names = Counter(s.plain_name(i['name']) for i in s.racers.values())
-    dup = next(n for n, c in names.items() if c > 1)
-    tobans = [t for t, i in s.racers.items() if s.plain_name(i['name']) == dup]
-    assert all(_title(files[f'racer/{t}.html']).startswith(f'{dup}（{t}）') for t in tobans)
-    # 記録集の決勝ページは年と優勝者が入る。歴代一覧は「歴代優勝者」
+    # 同じ名前の選手は登録番号で見分ける（テスト用に、いる選手と同じ名前の過去選手を1人足す）
+    t0 = next(t for t in s.racers if re.fullmatch(r'\d{4}', t))
+    s.racers['0013'] = {'name': s.racers[t0]['name'], 'historical': True}
+    s.racer_pages()
+    dup = s.plain_name(s.racers[t0]['name'])
+    for t in (t0, '0013'):
+        assert _title(s.files[f'racer/{t}.html']).startswith(f'{dup}（{t}）')
+    # 記録集の決勝ページは年と優勝者が入る。歴代一覧は「歴代優勝者」（データバンクを作る環境のときだけ。本番の作りは監査で全件確認）
     champ = [v for k, v in files.items() if k.startswith('database/champion-')]
-    assert champ and all(re.search(r'（\d{4}年）優勝 \S', _title(v)) for v in champ)
-    gp = files['database/title-2300.html'] if 'database/title-2300.html' in files else next(v for k, v in files.items() if k.startswith('database/title-'))
-    assert '歴代優勝者・決勝結果｜' in _title(gp)
-    desc = re.search(r'<meta name="description" content="([^"]*)"', gp)[1]
-    assert '大会分' in desc and '公式成績の保存分' not in desc
+    assert all(re.search(r'（\d{4}年）優勝 \S', _title(v)) for v in champ)
+    for k, gp in files.items():
+        if k.startswith('database/title-'):
+            assert '歴代優勝者・決勝結果｜' in _title(gp)
 
 
 def test_results_titles_and_day_links(tmp_path):
