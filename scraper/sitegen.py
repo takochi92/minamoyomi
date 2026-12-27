@@ -34,7 +34,7 @@ from .brush import brush_svg
 from .history import load_all, load_exstats
 from .model import KIM, load_stats
 from .predict import VENUES
-from .public_urls import html_links, public_url
+from .public_urls import html_links, public_url, tight_racer_names
 
 JST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent.parent
@@ -48,6 +48,11 @@ SLUG = {"01": "kiryu", "02": "toda", "03": "edogawa", "04": "heiwajima", "05": "
         "15": "marugame", "16": "kojima", "17": "miyajima", "18": "tokuyama", "19": "shimonoseki", "20": "wakamatsu",
         "21": "ashiya", "22": "fukuoka", "23": "karatsu", "24": "omura"}
 RACE_KEEP_DAYS = 30
+# サイトマップに載せる範囲（2026-12-27 SEO入口）。ページは消さず、リンクもそのまま。サイトマップに載せないだけ。
+#  レース：今日を含む直近7日（30日で消えるので、古い分は 404 の元になる）
+#  選手：いまの名簿の選手と、直近5年に保存レースがある選手（それより前に引退した選手は保存レースが0〜少ない）
+SITEMAP_RACE_DAYS = 7
+SITEMAP_RACER_YEARS = 5
 # AIの「バフ」：予想の各要素（prediction.boats[].parts、1着の強さへの寄与）を5つにまとめる。
 # しきい値は確定オッズのある期間の展示ありレースで、上位15%（▲）と上位4%（▲▲）（モーターは乗り手を差し引いた評価のモデルで計算）。4つ以上そろうのは約0.8%の艇（20レースに1回ほど）
 BUFF = {"展示": (["展示タイム", "展示のいつもとの差", "展示で壁より速い"], 0.257, 0.400),
@@ -233,7 +238,7 @@ class Page:
         crumbs = [("index.html", "トップ")] + list(crumbs)
         bc = " › ".join(f'<a href="{self.u(h)}">{e(t)}</a>' if h else e(t) for h, t in crumbs)
         canonical = SITE_URL + self.u(self.path)
-        body = html_links(body, self.path, SITE_URL)
+        body = tight_racer_names(html_links(body, self.path, SITE_URL))
         ld = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": i + 1, "name": t, **({"item": SITE_URL + self.u(h)} if h else {})} for i, (h, t) in enumerate(crumbs)]}
         return f"""<!doctype html>
@@ -268,6 +273,7 @@ class Page:
 <script src="{self.asset('freshness.js')}" defer></script>
 {f'<script src="{self.asset("dwell.js")}" defer></script>' if self.path == 'index.html' else ''}
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
+{'<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "alternateName": "teilog", "url": SITE_URL + "/", "inLanguage": "ja"}, ensure_ascii=False) + '</script>' if self.path == 'index.html' else ''}
 </head><body{' class="guide"' if self.path in ('premium.html', 'mynote.html') else ' class="home"' if self.path == 'index.html' else ''}>
 <header class="top"><div class="wrap">
   <a class="brand" href="{self.u('index.html')}"><img src="{self.u('img/boat-v2.webp')}" width="58" height="34" alt=""><span>{SITE_NAME}</span></a>
@@ -1655,9 +1661,10 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                     old.update({k: row[k] for k in ("result", "payout", "ninki", "hit")})
                 elif row["result"] and old.get("result") and not old.get("ninki"):
                     old["ninki"] = row["ninki"]
-            self.results_page(d, venues, days[i - 1] if i > 0 else None, days[i + 1] if i + 1 < len(days) else None, d == today)
+            self.results_page(d, venues, days[i - 1] if i > 0 else None, days[i + 1] if i + 1 < len(days) else None, d == today,
+                              [x for x in days if x <= (today or x)])
 
-    def results_page(self, d, venues, prev, nxt, is_today):
+    def results_page(self, d, venues, prev, nxt, is_today, days=()):
         path = f"results/{d}.html"
         page = Page(path)
         cards, n_done, n_man, n_hit, n_all = [], 0, 0, 0, 0
@@ -1689,20 +1696,29 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             f'<a href="{page.u(f"results/{nxt}.html")}">{jdate(nxt)} →</a>' if nxt else "") if x)
         summary = (f'{len(venues)}場・{n_done}/{n_all}R 確定・万舟 <b class="man">{n_man}</b>本・採用予想的中 <b>{n_hit}</b>R' if venues else "この日のデータはありません。")
         body = f"""<section style="display:grid;gap:6px"><span class="eyebrow">{jdate(d)}</span>
-<h1>{jdate(d)}のボートレース 払戻金一覧</h1>
+<h1>{jdate(d)}の競艇結果・払戻金一覧</h1>
 <p class="sub">{summary}{'　最終更新 ' + e((self.idx.get('updated_at') or '')[11:]) + '（5分ごとに自動更新）' if is_today else ''}</p>
 <p class="sub">3連単の組番・払戻金（確定オッズ×100円）・人気。1万円以上（万舟）は赤字。「的中」は採用した予想券に入っていたレース。組番をタップすると予想と結果へ。</p>
 {f'<p class="rnav">{nav}</p>' if nav else ''}{f'<p class="rnav"><a href="{page.u("odds.html")}">発売中のレースはオッズ一覧へ →</a></p>' if is_today else ''}</section>
 <div class="rgrid">{''.join(cards)}</div>
 {f'<p class="sub" style="margin:0">外れたレースの検証も含めて、夜にXへ投稿しています。 {X_PROFILE_LINK}</p>' if is_today else ''}"""
+        # 保存している日の結果へ1回で行けるように（前後の日をたどらなくてよい）
+        others = [x for x in sorted(days, reverse=True) if x != d]
+        if others:
+            body += ('<details class="more"><summary>ほかの日の結果・払戻金</summary><p class="rnav">'
+                     + ' '.join(f'<a href="{page.u(f"results/{x}.html")}">{jdate(x)}</a>' for x in others) + '</p></details>')
         script = "<script>setTimeout(function(){location.reload()},300000)</script>" if is_today else ""
-        title = f"{jdate(d)}のボートレース結果・払戻金一覧（全場3連単の確定オッズ）｜{SITE_NAME}"
-        desc = f"{jdate(d)}のボートレース全場の3連単の結果・払戻金（確定オッズ）・人気の一覧。万舟の数と、艇ろぐの予想の的中レースもひと目でわかります。"
+        title = f"{jdate(d)}の競艇結果・払戻金一覧｜ボートレース全場の3連単・確定オッズ｜{SITE_NAME}"
+        # 説明文にはその日の実数（場数・確定R・万舟・的中）を入れる。日ごとに別の文になる
+        counts = re.sub(r'\s+', ' ', re.sub(r'<[^>]+>', '', summary)).strip() if venues else ''
+        desc = f"{jdate(d)}の競艇（ボートレース）全場の3連単の結果・払戻金（確定オッズ）・人気。" + (counts.replace(' ', '') + '。' if counts else '')
         self.put(path, page.render(title, desc, body, [("", "払戻金一覧")], script=script))
         if is_today:
             tp = Page("results.html")
             body2 = body.replace('href="../', 'href="')
-            self.put("results.html", tp.render(f"今日のボートレース結果・払戻金一覧（確定オッズ）｜{SITE_NAME}", desc, body2, [("", "本日の払戻金一覧")], script=script))
+            self.put("results.html", tp.render(f"今日の競艇結果・払戻金一覧｜ボートレース全場の3連単・確定オッズ｜{SITE_NAME}",
+                                               f"今日（{jdate(d)}）の競艇・ボートレース全場の結果と払戻金（確定オッズ）。5分ごとに更新。万舟の数と、艇ろぐの予想の的中レースも。",
+                                               body2, [("", "本日の払戻金一覧")], script=script))
 
     # ------------------------------------------------------------ 今日のオッズ一覧
     ODDS_TOP = 3
@@ -2220,6 +2236,11 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         listing = []
         self._pairs = fstart.load_pairs()
         profiles = database.setdefault("profiles", {})
+        # 同じ名前の選手が2人以上いるときは、タイトルに登録番号を足して見分ける
+        same_name = Counter(self.plain_name(info["name"]) for info in self.racers.values())
+        racer_from = (self.now - timedelta(days=365 * SITEMAP_RACER_YEARS)).strftime("%Y%m%d")
+        self.seo_lastmod = getattr(self, 'seo_lastmod', {})
+        self.sitemap_skip = getattr(self, 'sitemap_skip', set())
         for t, info in self.racers.items():
             page = Page(f"racer/{t}.html")
             if t not in profiles:
@@ -2233,12 +2254,19 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             extras += self.racer_neighbors(page, t, info)
             body = f'<link rel="stylesheet" href="{page.u("racer.css")}">' + rd.render(t, info, profile, meta, page, VENUES, SLUG, tod, extras)
             nm = self.plain_name(info["name"])
+            through = ((profile.get("windows") or {}).get("all") or {}).get("through") or ""
+            last = self.idx.get("date") if today.get(t) and self.idx.get("date") else through
+            if last:
+                self.seo_lastmod[page.path] = last
+            if info.get("historical") and through < racer_from:
+                self.sitemap_skip.add(page.path)
             c1 = ((profile.get("windows") or {}).get("365", {}).get("course") or {}).get("1") or {}
             c1n = c1.get("n") or 0
             # 1コースの出走が少ない選手は数値を出さない（0%や少数例の率を見出しにしない）
-            desc = (f'{nm}の1コース1着率{100 * c1["places"][0] / c1n:.1f}%（直近1年・{c1n}走）、コース別・場別成績と全出走結果。'
-                    if c1n >= 5 else f'{nm}のコース別・場別・年別成績と全出走結果。出走数、期間、決まり手を確認できます。')
-            self.put(page.path, page.render(f'{nm} 1コース勝率・コース別成績｜{SITE_NAME}', desc, body,
+            label = f'{nm}（{t}）' if same_name[nm] > 1 else nm
+            desc = (f'{label}の1コース1着率{100 * c1["places"][0] / c1n:.1f}%（直近1年・{c1n}走）、コース別・場別成績と全出走結果。'
+                    if c1n >= 5 else f'{label}のコース別・場別・年別成績と全出走結果。出走数、期間、決まり手を確認できます。')
+            self.put(page.path, page.render(f'{label} 1コース勝率・コース別成績｜{SITE_NAME}', desc, body,
                 [("racer/index.html", "選手・モーター"), ("", nm)]))
             listing.append(t)
         self.fav_today(today)
@@ -2512,6 +2540,9 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             links = [f'<a class="pill" href="{page.u("venue/" + SLUG[jcd] + "-motor.html")}">{e(v["name"])}のモーター一覧</a>']
             if today and not today.get("cancelled"):
                 links += [f'<a class="pill" href="{page.u("odds.html")}#{SLUG[jcd]}">今日のオッズ</a>', f'<a class="pill" href="{page.u("results.html")}#{SLUG[jcd]}">今日の結果・払戻金</a>']
+            from .database_sources import BASE as DB_BASE
+            if (DB_BASE / 'catalog.json.gz').exists():   # データバンクの場別集計（database_views が作る）。トップから2回で届くように
+                links.append(f'<a class="pill" href="{page.u(f"database/venue-{jcd}.html")}">{e(v["name"])}の過去データ</a>')
             body = f"""<h1>{e(v['name'])}競艇場</h1>
 <nav class="home-pills" aria-label="{e(v['name'])}のページ">{''.join(links)}</nav>
 {date_picker(page, self.idx.get('date') or self.now.strftime('%Y%m%d'), self.idx.get('date') or self.now.strftime('%Y%m%d'), jcd)}
@@ -2523,8 +2554,8 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
 <section class="panel"><h2>コース別成績と決まり手 <small>直近1年・{int(vn):,}レース</small></h2><div class="tbl-wrap"><table class="t-vc"><thead><tr><th>コース</th><th class="r">1着率</th><th class="r">2連対率</th><th class="r">3連対率</th><th>決まり手（%）</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 {f'<p class="sub">1コースの負け方（全レースに対する割合）：{e(loss)}</p>' if loss else ''}</section>
 {self.venue_extra(jcd)}"""
-            vdesc = (f"{v['name']}競艇場（ボートレース{v['name']}）の1コース1着率{c1 * 100:.1f}%（直近1年）、コース別成績・決まり手と今日の全レース予想・オッズ。"
-                     if c1 else f"{v['name']}競艇場（ボートレース{v['name']}）のコース別成績・決まり手と今日の全レース予想・オッズ。")
+            vdesc = (f"{v['name']}競艇場（ボートレース{v['name']}）の1コース1着率{c1 * 100:.1f}%（直近1年）、コース別成績・決まり手と今日の全レースの予想・オッズ・結果。"
+                     if c1 else f"{v['name']}競艇場（ボートレース{v['name']}）のコース別成績・決まり手と今日の全レースの予想・オッズ・結果。")
             self.put(page.path, page.render(f"{v['name']}競艇場 1コース勝率・モーター・今日の予想｜{SITE_NAME}",
                                             vdesc, body, [("", v["name"])], script=f'<script src="{page.asset("day-browser.js")}" defer></script>'))
 
@@ -2546,6 +2577,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         page = Page("motor.html")
         held = {x["jcd"] for x in self.idx.get("venues", []) if not x.get("cancelled")}
         cards = []
+        leaders = []   # 場ごとの最高（20走以上の号機）。冒頭に全場の上位3つを出す
         for jcd in sorted(VENUES):
             ms = data.get(jcd) or {}
             period = getattr(self, "motor_periods", {}).get("venues", {}).get(jcd, {})
@@ -2561,6 +2593,8 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             elif pending:
                 sub = "切り替え確認中"
             # 最高表示（20走以上の号機）が出ない場は空白にせず理由を出す。閾値は変えない。
+            if best and not pending:
+                leaders.append((best[1], jcd, best[0]))
             if best:
                 top = f'<span class="sub">最高 {e(best[0])}号機 {best[1] * 100:.0f}%</span>'
             elif n:
@@ -2571,11 +2605,15 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 top = '<span class="sub">データなし</span>'
             cards.append(f'<a class="vt on{"" if jcd in held else " off"}" href="{page.u("venue/" + SLUG[jcd] + "-motor.html")}"><b>{e(VENUES[jcd]["name"])}</b>'
                          f'<span>{"本日開催" if jcd in held else "&nbsp;"}</span><span class="st" style="font-size:12px">{sub}</span>{top}</a>')
-        body = f"""<h1>モーター一覧</h1>
+        top3 = sorted(leaders, reverse=True)[:3]
+        lead = '・'.join(f'{VENUES[j]["name"]} {no}号機 {r * 100:.0f}%' for r, j, no in top3)
+        body = f"""<h1>競艇モーター 2連対率 全24場一覧</h1>
+{f'<p>2連対率の上位：<b>{e(lead)}</b>（20走以上の号機）</p>' if lead else ''}
 <p class="sub">場を選ぶと、各モーターの2連対率・3連対率と使用履歴が見られます。交換日は、公式で確認できた場以外は推定です。</p>
 <div class="vtiles">{''.join(cards)}</div>"""
-        self.put(page.path, page.render(f"競艇モーター 2連対率 全24場一覧｜{SITE_NAME}",
-                                        "全24場のモーターを場ごとに一覧。2連対率・3連対率と、保存済みの全使用者・期間・レースごとの着順。", body, [("", "モーター一覧")]))
+        self.put(page.path, page.render(f"競艇モーター相場 2連対率 全24場一覧｜{SITE_NAME}",
+                                        (f"全24場のモーター相場。2連対率の上位は{lead}（20走以上）。" if lead else "全24場のモーター相場を場ごとに一覧。")
+                                        + "場ごとの2連対率・3連対率と、全使用者・着順。", body, [("", "モーター一覧")]))
 
     def _motor_page(self, jcd, v, data):
         from .motor import display_stats
@@ -3162,12 +3200,36 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
             page=Page(path)
             crumbs=[('players.html','選手情報'),('',title)] if path!='players.html' else [('',title)]
             content=self.freshness_block(page,self.idx.get('updated_at',''))+body(page)
-            self.put(path,page.render(f'{title}｜{SITE_NAME}',title+'を公式資料と保存データから確認。',content,crumbs))
+            head_title,head_desc=(('競艇選手情報｜F・休み・期末ボーダー・賞金ランキング・歴代優勝者',
+                                   '競艇選手のF・休み、期末勝率とA1/A2ボーダー、賞金ランキング、SG・G1の歴代優勝者を公式資料から確認。')
+                                  if path=='players.html' else (title,title+'を公式資料と保存データから確認。'))
+            self.put(path,page.render(f'{head_title}｜{SITE_NAME}',head_desc,content,crumbs))
+
+    def sitemap_lastmod(self, path, today):
+        """内容が変わった日として確かなものだけ返す（YYYY-MM-DD）。わからないページは None（lastmod を書かない）。
+        レース・日別の結果はその日。選手は最後の保存レースの日（今日出走するなら今日）。
+        トップ・オッズ・今日の結果・場ページは毎回の更新で今日の中身に変わるので今日。"""
+        iso = lambda d: f'{d[:4]}-{d[4:6]}-{d[6:8]}'
+        m = re.fullmatch(r'(?:race|results)/(\d{8})(?:/[^/]+)?\.html', path)
+        if m:
+            return iso(m.group(1))
+        known = getattr(self, 'seo_lastmod', {}).get(path)
+        if known:
+            return iso(known)
+        if path in ('index.html', 'odds.html', 'results.html') or re.fullmatch(r'venue/[a-z]+\.html', path):
+            return iso(today)
+        return None
 
     def sitemap(self):
         groups = defaultdict(list)
+        today = self.idx.get('date') or self.now.strftime('%Y%m%d')
+        race_from = (datetime.strptime(today, '%Y%m%d') - timedelta(days=SITEMAP_RACE_DAYS - 1)).strftime('%Y%m%d')
+        skip = getattr(self, 'sitemap_skip', set())
         for path, markup in sorted(self.files.items()):
             if not path.endswith('.html') or path == '404.html':
+                continue
+            m = re.fullmatch(r'race/(\d{8})/[^/]+\.html', path)
+            if (m and m.group(1) < race_from) or path in skip:
                 continue
             if path in getattr(self, '_streamed', ()):
                 with (OUT / path).open(encoding='utf-8') as stream:
@@ -3177,14 +3239,14 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
             folder = path.split('/', 1)[0]
             group = {'race': 'races', 'races': 'races', 'results': 'races',
                      'racer': 'racers', 'venue': 'venues', 'database': 'database'}.get(folder, 'pages')
-            groups[group].append(e(SITE_URL + public_url('/' + path)))
+            groups[group].append((e(SITE_URL + public_url('/' + path)), self.sitemap_lastmod(path, today)))
         xml = '<?xml version="1.0" encoding="UTF-8"?>\n'
         ns = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'
         children = []
         for group, urls in sorted(groups.items()):
             path = f'sitemap-{group}.xml'
-            # The build date is not a reliable content modification date.
-            entries = ''.join(f'<url><loc>{url}</loc></url>' for url in urls)
+            # ビルドした日時は使わない（中身が変わった日ではないため）。確かな日だけ lastmod に書く
+            entries = ''.join(f'<url><loc>{url}</loc>{f"<lastmod>{lm}</lastmod>" if lm else ""}</url>' for url, lm in urls)
             self.put(path, f'{xml}<urlset {ns}>{entries}</urlset>')
             children.append(f'<sitemap><loc>{e(SITE_URL)}/{path}</loc></sitemap>')
         self.put("sitemap.xml", f'{xml}<sitemapindex {ns}>{"".join(children)}</sitemapindex>')
