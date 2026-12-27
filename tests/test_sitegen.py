@@ -160,7 +160,7 @@ def test_pages_and_links(tmp_path):
         for href in re.findall(r'<a\b[^>]*\shref="(/[^"]*)"', files[path]):
             target = urlsplit(href).path
             assert target in routes or target == '/about', (path, href)
-    assert 'href="/racer/4872">山下 流心</a>' in race_html
+    assert 'href="/racer/4872">山下流心</a>' in race_html
 
 
 def test_st_page_uses_saved_local_estimate_and_separates_meeting(tmp_path):
@@ -239,13 +239,11 @@ def test_seo_basics(tmp_path):
     entries = [loc.text for child in children
                for loc in ElementTree.fromstring(files[child]).findall('s:url/s:loc', ns)]
     assert len(entries) == len(set(entries))
-    # 2026-12-27：載せないのは、7日より前のレースと、昔に引退した選手（s.sitemap_skip）だけ。ページ自体は残る
+    # 2026-12-27：載せないのは7日より前のレースだけ（テストのデータは今日の分だけ）。ページ自体は残る
     expected = {sitegen.SITE_URL + sitegen.public_url('/' + p)
                 for p, markup in files.items()
-                if p.endswith('.html') and p != '404.html' and 'content="noindex"' not in markup
-                and p not in s.sitemap_skip}
+                if p.endswith('.html') and p != '404.html' and 'content="noindex"' not in markup}
     assert set(entries) == expected
-    assert all(p in files for p in s.sitemap_skip)
     assert sitegen.SITE_URL + '/guide/' in entries
     assert all(not urlsplit(url).path.endswith('.html') for url in entries)
     assert '/mynote' not in {urlsplit(url).path for url in entries}

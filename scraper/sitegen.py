@@ -50,9 +50,8 @@ SLUG = {"01": "kiryu", "02": "toda", "03": "edogawa", "04": "heiwajima", "05": "
 RACE_KEEP_DAYS = 30
 # サイトマップに載せる範囲（2026-12-27 SEO入口）。ページは消さず、リンクもそのまま。サイトマップに載せないだけ。
 #  レース：今日を含む直近7日（30日で消えるので、古い分は 404 の元になる）
-#  選手：いまの名簿の選手と、直近5年に保存レースがある選手（それより前に引退した選手は保存レースが0〜少ない）
+#  選手の絞り込み（名簿＋直近5年）は、ビルドキャッシュで選手ページを作り直さない回にも同じ結果になる作りが要るので保留
 SITEMAP_RACE_DAYS = 7
-SITEMAP_RACER_YEARS = 5
 # AIの「バフ」：予想の各要素（prediction.boats[].parts、1着の強さへの寄与）を5つにまとめる。
 # しきい値は確定オッズのある期間の展示ありレースで、上位15%（▲）と上位4%（▲▲）（モーターは乗り手を差し引いた評価のモデルで計算）。4つ以上そろうのは約0.8%の艇（20レースに1回ほど）
 BUFF = {"展示": (["展示タイム", "展示のいつもとの差", "展示で壁より速い"], 0.257, 0.400),
@@ -365,6 +364,14 @@ class Site:
 
     def race_link(self, page, d, jcd, rno):
         return page.u(f"race/{d}/{SLUG[jcd]}-{rno}.html")
+
+    def databank_ready(self):
+        """データバンクのページ（database/）を作るか。racer_database.load と同じ条件（集計済みの catalog が今日以前）"""
+        if not hasattr(self, '_databank_ready'):
+            from .database_sources import BASE as DB_BASE, read_json as db_read
+            catalog = db_read(DB_BASE / 'catalog.json.gz') or {}
+            self._databank_ready = bool(catalog) and catalog.get('as_of', '9') <= self.now.strftime('%Y%m%d')
+        return self._databank_ready
 
     def racer_link(self, page, toban):
         return page.u(f"racer/{toban}.html") if toban in self.racers else None
@@ -2238,9 +2245,6 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         profiles = database.setdefault("profiles", {})
         # 同じ名前の選手が2人以上いるときは、タイトルに登録番号を足して見分ける
         same_name = Counter(self.plain_name(info["name"]) for info in self.racers.values())
-        racer_from = (self.now - timedelta(days=365 * SITEMAP_RACER_YEARS)).strftime("%Y%m%d")
-        self.seo_lastmod = getattr(self, 'seo_lastmod', {})
-        self.sitemap_skip = getattr(self, 'sitemap_skip', set())
         for t, info in self.racers.items():
             page = Page(f"racer/{t}.html")
             if t not in profiles:
@@ -2254,12 +2258,6 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             extras += self.racer_neighbors(page, t, info)
             body = f'<link rel="stylesheet" href="{page.u("racer.css")}">' + rd.render(t, info, profile, meta, page, VENUES, SLUG, tod, extras)
             nm = self.plain_name(info["name"])
-            through = ((profile.get("windows") or {}).get("all") or {}).get("through") or ""
-            last = self.idx.get("date") if today.get(t) and self.idx.get("date") else through
-            if last:
-                self.seo_lastmod[page.path] = last
-            if info.get("historical") and through < racer_from:
-                self.sitemap_skip.add(page.path)
             c1 = ((profile.get("windows") or {}).get("365", {}).get("course") or {}).get("1") or {}
             c1n = c1.get("n") or 0
             # 1コースの出走が少ない選手は数値を出さない（0%や少数例の率を見出しにしない）
@@ -2540,8 +2538,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             links = [f'<a class="pill" href="{page.u("venue/" + SLUG[jcd] + "-motor.html")}">{e(v["name"])}のモーター一覧</a>']
             if today and not today.get("cancelled"):
                 links += [f'<a class="pill" href="{page.u("odds.html")}#{SLUG[jcd]}">今日のオッズ</a>', f'<a class="pill" href="{page.u("results.html")}#{SLUG[jcd]}">今日の結果・払戻金</a>']
-            from .database_sources import BASE as DB_BASE
-            if (DB_BASE / 'catalog.json.gz').exists():   # データバンクの場別集計（database_views が作る）。トップから2回で届くように
+            if self.databank_ready():   # データバンクの場別集計（database_views が作る）。トップから2回で届くように
                 links.append(f'<a class="pill" href="{page.u(f"database/venue-{jcd}.html")}">{e(v["name"])}の過去データ</a>')
             body = f"""<h1>{e(v['name'])}競艇場</h1>
 <nav class="home-pills" aria-label="{e(v['name'])}のページ">{''.join(links)}</nav>

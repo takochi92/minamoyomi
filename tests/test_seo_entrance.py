@@ -39,23 +39,6 @@ def test_sitemap_scope_and_lastmod(tmp_path):
     got = _entries(s.files)
     assert '/race/20260918/kiryu-1' not in got and old in s.files
     assert got['/race/20260919/kiryu-1'] == '2026-09-19'
-    # 昔に引退した選手（保存レースが5年より前まで・または0）は載せない。いまの名簿の選手は載せる
-    s.racers['0013'] = {'name': '昔 の 選手', 'historical': True, 'period': '公式大会記録 1980/01/01'}
-    s.racer_pages()
-    s.sitemap()
-    got = _entries(s.files)
-    files = s.files
-    racers = [k for k in files if re.fullmatch(r'racer/\d+\.html', k)]
-    assert 'racer/0013.html' in s.sitemap_skip and 'racer/0013.html' in files
-    skipped = [k for k in racers if k in s.sitemap_skip]
-    kept = [k for k in racers if k not in s.sitemap_skip]
-    assert skipped and kept and len(kept) > 1000
-    assert all('過去の公式記録に掲載' in files[k] for k in skipped[:50])
-    assert not any(s.racers[k[6:-5]].get('historical') is not True for k in skipped)
-    assert all(public_url('/' + k) not in got for k in skipped)
-    # 選手の lastmod は最後の保存レースの日（今日より先にはならない）
-    lms = [got[public_url('/' + k)] for k in kept]
-    assert sum(v is not None for v in lms) > 1000 and max(v for v in lms if v) <= '2026-09-25'
 
 
 def test_titles_are_unique(tmp_path):
