@@ -122,4 +122,6 @@
 
   var h = location.hash;
   if (h === "#motor") show("m"); else if (h === "#fav") show("f");
+  // 選手情報（/players）の検索欄から来たとき：?q= の語で選手をさがした状態にする（2026-12-27）
+  try { var q0 = new URLSearchParams(location.search).get("q"); if (q0 && $("q")) { $("q").value = q0.slice(0, 40); $("q").dispatchEvent(new Event("input")); } } catch (e) {}
 })();

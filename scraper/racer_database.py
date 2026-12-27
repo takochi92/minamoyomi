@@ -174,7 +174,7 @@ def render(toban, info, data, meta, page, venues, slugs, today_html="", extras="
     w = data["windows"]["365"]
     m = w["total"]
     n, p = m["n"], m["places"]
-    head = f'''<header class="rd-hero"><a class="rd-back" href="index.html">← 選手・モーター検索</a>
+    head = f'''<header class="rd-hero"><a class="rd-back" href="index.html">← 情報検索</a>
 <div class="rd-heading"><div><span class="eyebrow">RACER DATABASE / 登録番号 {esc(toban)}</span><h1>{esc(name)}<button type="button" class="fav-btn" data-toban="{esc(toban)}" data-name="{esc(info['name'])}" aria-label="お気に入り" aria-pressed="false" hidden>☆</button></h1>
 <p>{(esc(unicodedata.normalize('NFKC', info['kana'])) + ' · ') if info.get('kana') else ''}{esc(info.get('branch') or '所属未確認')} · {class_label}{(' · '+str(info['ki'])+'期') if info.get('ki') else ''} · <a href="{page.u('motor.html')}">モーター相場を見る →</a></p><p class="sub">{('過去の公式記録に掲載（現在の登録状況は未確認） · ' if info.get('historical') else '')}{esc(info.get('period',''))}</p><a href="{page.u('database/index.html')}">選手データバンク →</a></div><div class="rd-official"><small>公式期別勝率</small><strong>{format(info['win'], '.2f') if info.get('win') is not None else '—'}</strong><small>{esc(info.get('period') or meta.get('roster_source', '適用期未確認'))}</small></div></div>
 <p class="sub">下の1着率・連対率は、艇ろぐが保存したレースから数えた値です。</p></header>

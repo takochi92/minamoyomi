@@ -998,7 +998,7 @@ body{background:var(--bg)}
 .nav .nav-login.is-in{color:var(--nav-ink)}
 @media (min-width:721px) and (max-width:1180px){.tagline{display:none}}
 @media (max-width:720px){
-  .nav{background:rgba(5,8,11,.97);grid-template-columns:repeat(7,1fr)}
+  .nav{background:rgba(5,8,11,.97);grid-template-columns:repeat(6,1fr)}
   .nav a{margin:0;padding:4px 1px;border-radius:0;border-bottom:0;border-top:2px solid transparent;color:var(--nav-ink)}
   .nav a[aria-current="page"]{background:none;color:var(--accent);border-top-color:var(--accent)}
   .nav .nav-login{color:var(--accent)}
@@ -1397,3 +1397,12 @@ h1[data-dl] .sub{color:#E3572B;font-weight:700}
 .ks-lab{font-style:normal;font-size:10px;line-height:1.4;color:var(--ink2);letter-spacing:.04em;white-space:nowrap}
 .ks-none{margin:8px 0 0;font-size:12px;line-height:1.5;color:var(--ink2)}
 .ks-none .ks-lab{margin-right:8px}
+
+/* 情報検索の分類タイル（2026-12-27）：2列の小さなタイル。390px で横にはみ出さない */
+.info-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.info-tiles a{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink);min-width:0}
+.info-tiles b{font-size:14px}.info-tiles small{font-size:11px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(min-width:721px){.info-tiles{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.info-search{display:flex;gap:8px;margin:12px 0}.info-search input{flex:1;min-width:0;font-size:16px;padding:10px 12px}
+h1 small{font-size:.5em;color:var(--ink2);font-weight:500;margin-left:6px}
+#racer-directory>summary{cursor:pointer;list-style:none}#racer-directory>summary h2{display:inline}

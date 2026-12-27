@@ -105,3 +105,21 @@ def test_fragment_pages_are_noindex_by_header():
     for path in ('/about_body', '/install_body'):
         block = headers.split('\n' + path + '\n', 1)[1].split('\n/', 1)[0]
         assert 'X-Robots-Tag: noindex' in block
+
+
+def test_info_search_nav_and_hub(tmp_path):
+    """情報検索（2026-12-27）：ナビは1項目、/racer/ と /players に同じ分類タイル。長い一覧は「もっと見る」。URL は変えない"""
+    from test_sitegen import _site
+    s, files = _site(tmp_path)
+    nav = files['venue/kiryu.html'].split('<nav class="nav">', 1)[1].split('</nav>', 1)[0]
+    assert nav.count('情報検索') == 2 and '選手情報' not in nav and 'href="/players"' not in nav
+    assert 'href="/racer/" data-k="search"' in nav
+    tiles = lambda h: re.findall(r'<nav class="info-tiles"[^>]*>(.*?)</nav>', h, re.S)[0]
+    assert tiles(files['racer/index.html']) == tiles(files['players.html'])
+    for href in ('/players-f', '/database/season', '/players-prizes', '/players-prizes-women', '/database/branches',
+                 '/database/terms', '/database/championships', '/database/', '/racer/#motor'):
+        assert f'href="{href}"' in tiles(files['racer/index.html']), href
+    idx = files['racer/index.html']
+    assert '<h1>情報検索 <small>選手・モーター検索</small></h1>' in idx and _title(idx).startswith('情報検索｜')
+    assert 'sw-links' not in idx and 'もっと見る（' in idx
+    assert 'action="/racer/"' in files['players.html'] and 'aria-current=page' in files['players.html'].split('data-k="search"', 1)[1][:20]

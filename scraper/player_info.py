@@ -131,16 +131,14 @@ def closed_label(report):
 
 
 def hub(page, prizes, final=False, women=None, women_final=False):
+    """選手情報（/players）。情報検索（/racer/）と同じ検索欄・分類タイル。各ページへの道は分類タイルにまとめる"""
+    from .sitegen import Site
     stamp=(closed_label(prizes) if final else f'公式掲載 {date(prizes.get("through"))}まで') if prizes else '公式データを確認中'
     women_stamp=closed_label(women) if women and women_final else '女子の賞金争いを見る'
-    return f'''<h1>選手情報</h1><p class="sub">F・休み、期末勝率、年末の賞金争いをまとめて確認。</p>
-<div class="pi-hub">
-<a href="{page.u('players-f.html')}"><h2>F・休みの確認</h2><p>出走表のF本数・F2以上、公式記載の未消化休み、期またぎFの確認。</p><span>選手名・登録番号で検索 →</span></a>
-<a href="{page.u('database/season.html')}"><h2>期末勝率・A1/A2ボーダー</h2><p>現在の参考勝率、あと何走で何点・何着が必要かを確認。</p><span>期末の条件を見る →</span></a>
-<a href="{page.u('players-prizes.html')}"><h2>賞金・グランプリ</h2><p>総合ランキングと18位ライン。</p><span>{e(stamp)} →</span></a>
-<a href="{page.u('players-prizes-women.html')}"><h2>女子賞金・クイーンズクライマックス</h2><p>女子ランキングと12位ライン。</p><span>{e(women_stamp)} →</span></a>
-<a href="{page.u('database/championships.html')}"><h2>SG・G1の歴代優勝者</h2><p>公式記録集の歴代優勝者と決勝出走表。</p><span>大会を選ぶ →</span></a>
-</div><p class="sub"><a href="{page.u('racer/index.html')}">通常の選手・モーター検索 →</a>　<a href="{page.u('database/events.html')}">年別の優勝戦 →</a></p>'''
+    return f'''<h1>選手情報 <small>情報検索</small></h1>
+<form class="info-search" action="{page.u('racer/index.html')}" method="get" role="search"><input type="search" name="q" placeholder="名前・よみ・登録番号" aria-label="選手をさがす"><button type="submit" class="btn">さがす</button></form>
+{Site.info_tiles(page)}
+<p class="sub">賞金：<a href="{page.u('players-prizes.html')}">{e(stamp)} →</a>　女子：<a href="{page.u('players-prizes-women.html')}">{e(women_stamp)} →</a>　<a href="{page.u('database/events.html')}">年別の優勝戦 →</a></p>'''
 
 
 def f_page(page, data):
