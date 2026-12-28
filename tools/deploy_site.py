@@ -11,6 +11,8 @@ Pages は1回の公開で2万ファイルまで（超えると "Pages only suppo
   最後の生成が作った一覧（sitegen の .cache/sitegen-made.txt）・git が追跡しているファイル・data/ のどれでもないものを
   「前の生成の残り」として数える。LIMIT 以上のときだけ、それを送らない（先の公開がない回と同じ中身になる）。
 - 数と内訳は、毎回 GitHub の注記（::notice:: など）にも出す。注記はログと違い、権限なしで API から読める。
+- build_cache の一時ファイル（*.build-cache-tmp）は、上限に関係なく送らない（2026-12-28：同じ回の2回目の生成で
+  選手ページ・選手の全出走結果・データバンクの一時ファイルが残り、送るファイルが 23,320 になった。原因は build_cache で直した）。
 python tools/deploy_site.py [site] [dist]
 """
 from __future__ import annotations
@@ -46,6 +48,11 @@ def keep_from(site: Path) -> str:
 def skip(rel: str, oldest: str) -> bool:
     m = re.match(r'data/races/(\d{8})/', rel)
     return bool(m and m.group(1) < oldest)
+
+
+def is_tmp(rel: str) -> bool:
+    from scraper.build_cache import TMP_SUFFIX
+    return rel.endswith(TMP_SUFFIX)
 
 
 def category(rel: str) -> str:
@@ -88,11 +95,14 @@ def top(counter, n=8):
 def build(site: Path, dist: Path, made=None, tracked=None, limit=None) -> dict:
     limit = LIMIT if limit is None else limit
     oldest = keep_from(site)
-    rels, skipped = [], 0
+    rels, skipped, tmp = [], 0, collections.Counter()
     for dirpath, dirnames, filenames in os.walk(site):
         dirnames[:] = [d for d in dirnames if d not in ('.git', 'node_modules', '__pycache__')]
         for name in filenames:
             rel = (Path(dirpath) / name).relative_to(site).as_posix()
+            if is_tmp(rel):
+                tmp[category(rel)] += 1
+                continue
             if skip(rel, oldest):
                 skipped += 1
                 continue
@@ -118,7 +128,8 @@ def build(site: Path, dist: Path, made=None, tracked=None, limit=None) -> dict:
     return {'total': sum(sent.values()), 'skipped_old_race_data': skipped, 'oldest_race_data': oldest,
             'by_category': sent.most_common(), 'leftovers': len(left), 'leftovers_by_category': left_cat.most_common(),
             'dropped_leftovers': dropped, 'made_list': made is not None, 'tracked_list': tracked is not None,
-            '_sent': sent, '_left': left_cat}
+            'tmp_not_sent': sum(tmp.values()), 'tmp_by_category': tmp.most_common(),
+            '_sent': sent, '_left': left_cat, '_tmp': tmp}
 
 
 def main(argv=None):
@@ -137,11 +148,15 @@ def main(argv=None):
         print(f'  {n:6d} {k}', flush=True)
     if r['leftovers']:
         print('leftovers by category: ' + top(r['_left'], 15), flush=True)
+    if r['tmp_not_sent']:
+        print(f"build_cache temporary files not sent: {r['tmp_not_sent']} ({top(r['_tmp'], 15)})", flush=True)
     if not (r['made_list'] and r['tracked_list']):
         print('note: 生成の一覧または git の一覧が読めないため、前の生成の残りは数えていません', flush=True)
     summary = f"{r['total']} / {LIMIT}（前の生成の残り {r['leftovers']}・送らなかった {r['dropped_leftovers']}）内訳 {top(r['_sent'])}"
     if r['leftovers']:
         summary += f"。残りの内訳 {top(r['_left'])}"
+    if r['tmp_not_sent']:
+        summary += f"。一時ファイル（送らない）{r['tmp_not_sent']}：{top(r['_tmp'])}"
     if r['total'] >= LIMIT:
         print(f'::error title=Cloudflare Pages の上限を超えます::{summary}', flush=True)
         print(f'ERROR: Cloudflare Pages の上限 {LIMIT} ファイルを超えます（{r["total"]}）。上の内訳の大きいものを減らす', flush=True)
