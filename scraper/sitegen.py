@@ -35,6 +35,7 @@ from .history import load_all, load_exstats
 from .model import KIM, load_stats
 from .predict import VENUES
 from .public_urls import html_links, public_url, tight_racer_names
+from .race_status import ALERT_DELAY_MIN, alerts, delay_min   # 天候などの遅れ・中止の帯（2026-12-28）
 
 JST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent.parent
@@ -1380,7 +1381,8 @@ class Site:
         vp = Page(page.path)
         ks_line, ks_sec = self.konsetsu_block(d, jcd, race) if rl['boats'] else ('', '')
         body = f"""<section class="race-head"><div><span class="eyebrow">{e(v)} · {jdate(d)} · {e(race.get('race_name', ''))}</span>
-<h1 data-dl="{race.get('date', '')} {e(race.get('deadline', ''))}">{e(v)} {rno}R 予想 <span class="sub num" style="font-size:14px">締切 {e(race.get('deadline', ''))}</span></h1></div></section>
+<h1 data-dl="{race.get('date', '')} {e(race.get('deadline', ''))}">{e(v)} {rno}R 予想 <span class="sub num" style="font-size:14px">締切 {e(race.get('deadline', ''))}{f"（予定 {e(race['deadline_sched'])}）" if race.get('deadline_sched') and not res else ''}</span></h1></div></section>
+{self.race_status_block(d, jcd, race)}
 {self.freshness_block(page, race.get('updated_at', ''), f'{d}-{jcd}-{rno}') if d == self.idx.get('date') and not res else ''}
 <div class="race-grid"><div style="display:grid;gap:16px;min-width:0">
 {self.summary_band(race, p, rl)}
@@ -1506,7 +1508,9 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 chips.insert(0, '<span class="chip hitc">的中</span>')
             tag = "".join(chips)
             resh = f'{combo(r["result"])}<br><span class="num sub">{yen(r.get("payout"))}</span>' if r.get("result") and self.finished(r) else ""
-            rows.append(f'<tr data-dl="{d} {r["deadline"]}"><td><a href="{self.race_link(page, d, jcd, r["rno"])}"><strong>{r["rno"]}R</strong></a></td><td class="num">{r["deadline"]}</td><td>{tag}</td><td>{resh}</td></tr>')
+            dlh = (f'<span class="pill ra-pill">{e(r["cancelled"])}</span>' if r.get("cancelled") and not r.get("result")
+                   else r["deadline"] + (f' <small class="ra-sched">予定 {e(r["sched"])}</small>' if r.get("sched") else ""))
+            rows.append(f'<tr data-dl="{d} {r["deadline"]}"><td><a href="{self.race_link(page, d, jcd, r["rno"])}"><strong>{r["rno"]}R</strong></a></td><td class="num">{dlh}</td><td>{tag}</td><td>{resh}</td></tr>')
         return "".join(rows)
 
     @staticmethod
@@ -1516,6 +1520,39 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
 
     def finished(self, r):
         return bool(r.get("result")) and r["deadline"] <= self.now.strftime("%H:%M")
+
+    def status_alert_block(self, page, jcd=None):
+        """天候などによる中止・順延・締切の遅れ（race_status.alerts）。今日のトップ・場ページの上に目立つ帯で出す"""
+        if not self.idx or self.idx.get("date") != self.now.strftime("%Y%m%d"):
+            return ""
+        items = alerts(self.idx, self.now, jcd)
+        if not items:
+            return ""
+        lis = []
+        for it in items:
+            where = (self.race_link(page, self.idx["date"], it["jcd"], it["rno"]) if it.get("rno")
+                     else page.u(f'venue/{SLUG[it["jcd"]]}.html'))
+            name = "" if jcd else f'<a href="{where}">{e(it["name"])}</a> '
+            text = e(it["text"]) if not jcd or not it.get("rno") else f'<a href="{where}">{e(it["text"])}</a>'
+            lis.append(f'<li class="{"ra-late" if it["kind"] == "遅延" else "ra-stop"}"><b>{e(it["kind"])}</b>{name}{text}</li>')
+        return f'<section class="race-alert" role="status"><h2>天候などによる変更 <small>公式の発表から</small></h2><ul>{"".join(lis)}</ul></section>'
+
+    def race_status_block(self, d, jcd, race):
+        """レースページの上の帯：中止（公式の状態・結果ページ）と、5分以上の締切の遅れ"""
+        res = race.get("result") or {}
+        if res.get("finished"):
+            return ""
+        cancel = race.get("stopped") or ("中止" if res.get("cancelled") else "")
+        venue = Page(f"race/{d}/{SLUG[jcd]}-{race['rno']}.html").u(f"venue/{SLUG[jcd]}.html")
+        if cancel:
+            return (f'<section class="race-alert ra-race" role="status"><h2>このレースは{e(cancel)}です <small>公式の発表から</small></h2>'
+                    f'<p>ほかのレースの状況は<a href="{venue}">{e(VENUES[jcd]["name"])}のページ</a>へ。</p></section>')
+        if d == self.idx.get("date") and race.get("deadline_sched"):
+            late = delay_min({"deadline": race.get("deadline", ""), "sched": race["deadline_sched"]})
+            if late >= ALERT_DELAY_MIN:
+                return (f'<section class="race-alert ra-race ra-late" role="status"><h2>締切が遅れています <small>公式の発表から</small></h2>'
+                        f'<p>締切 <b class="num">{e(race["deadline"])}</b>（予定 {e(race["deadline_sched"])}・{late}分遅れ）</p></section>')
+        return ""
 
     def venue_tile(self, page, jcd, v):
         """トップの24場グリッドの1マス。開催中＝点・場名・○日目・次の締切。休み＝グレーで次回の開始日。格はG1以上だけ"""
@@ -1537,8 +1574,10 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             st = "中止"
         else:
             hm = self.now.strftime("%H:%M")
-            nxt = next((r for r in v["races"] if r["deadline"] > hm and not r.get("result")), None)
-            rest = ",".join(f'{r["rno"]}@{r["deadline"]}' for r in v["races"] if r["deadline"] > hm and not r.get("result"))
+            nxt = next((r for r in v["races"] if r["deadline"] > hm and not r.get("result") and not r.get("cancelled")), None)
+            rest = ",".join(f'{r["rno"]}@{r["deadline"]}' for r in v["races"] if r["deadline"] > hm and not r.get("result") and not r.get("cancelled"))
+            if not nxt and v.get("stop"):
+                end = v["stop"]["label"]   # 天候などで以降中止・順延（race_status）
             st = (f'<span data-dl="{self.idx.get("date")} {nxt["deadline"]}" data-next="{rest}" data-end="{end}">{nxt["rno"]}R <span class="num">{nxt["deadline"]}</span></span>'
                   if nxt else end)
         g = v.get("grade", "")
@@ -1607,7 +1646,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         soon = []
         for v in self.idx.get("venues", []):
             for r in v["races"]:
-                if not r.get("result") and r["deadline"] > self.now.strftime("%H:%M") and not v.get("cancelled"):
+                if not r.get("result") and r["deadline"] > self.now.strftime("%H:%M") and not v.get("cancelled") and not r.get("cancelled"):
                     soon.append((r["deadline"], v, r))
         soon.sort(key=lambda x: x[0])
         # 24場を公式の場番号順（01桐生〜24大村）で全部並べる。開催中かどうかは点・色で見せ、順番は変えない（2026-12-20）
@@ -1615,7 +1654,8 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         soonh = []
         for k, (_, v, r) in enumerate(soon[:8]):
             soonh.append(f'<a class="sc" data-dl="{d} {r["deadline"]}" data-soon="1"{" hidden" if k >= 3 else ""} href="{self.race_link(page, d, v["jcd"], r["rno"])}">'
-                         f'<b>{e(v["name"])} {r["rno"]}R</b><span class="num">{r["deadline"]}</span></a>')
+                         f'<b>{e(v["name"])} {r["rno"]}R</b><span class="num">{r["deadline"]}</span>'
+                         f'{"<small class=" + chr(34) + "ra-sched" + chr(34) + ">遅延</small>" if delay_min(r) >= ALERT_DELAY_MIN else ""}</a>')
         soonh = "".join(soonh)
         hon_cards, hon_done = [], []
         for v in self.idx.get("venues", []):
@@ -1652,6 +1692,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         anah = self.home_race_group('条件に合うレース', '検証中・高配当を示すものではありません', [c for _, _, c in ana_cards], ana_done)
         pickup = self.arechu_top(page)
         body = f"""<section class="home-head"><img class="home-boat" src="{page.u('img/boat-sm.webp')}" width="168" height="100" alt="" aria-hidden="true"><h1>今日の競艇予想<small>水面の変化を、穴の根拠へ。</small></h1><span class="home-date">{jdate(d)}</span>{self.freshness_block(page, self.idx.get('updated_at', ''))}</section>
+{self.status_alert_block(page)}
 {f'<section class="home-sec" data-tap="soon"><h2>まもなく締切 <a class="pill pill-s" href="{page.u("odds.html")}">オッズ一覧</a></h2><div class="soon3" data-soon-max="3">{soonh}</div></section>' if soonh else ''}
 <section id="held-races" class="home-sec" data-tap="venue"><h2>本日の開催 <small>{len(held)}場</small></h2><div class="vtiles">{tiles}</div></section>
 <nav class="home-entry home-main3" aria-label="一覧"><a class="hbtn" data-tap="odds" href="{page.u('odds.html')}">オッズ一覧</a><a class="hbtn" data-tap="results" href="{page.u('results.html')}">払戻金</a><a class="hbtn" data-tap="motor" href="{page.u('motor.html')}">モーター相場</a></nav>
@@ -2518,6 +2559,10 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 st = f'<span class="pill hit">結果 {combo(r["result"])} {yen(r.get("payout"))}</span>' if r.get("result") else '<span class="pill">確定</span>'
             else:
                 st = '<span class="sub">結果未保存</span>' if past else f'<span class="num" data-dl="{d} {r["deadline"]}">{r["deadline"]}締切</span>'
+                if r.get("cancelled"):
+                    st = f'<span class="pill ra-pill">{e(r["cancelled"])}</span>'
+                elif r.get("sched") and not past:
+                    st += f' <small class="ra-sched">予定 {e(r["sched"])}</small>'
             marks = []
             if r.get("hon"):
                 marks.append('<span class="chip hm">イン優勢</span>')
@@ -2581,6 +2626,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 links.append(f'<a class="pill" href="{page.u(f"database/venue-{jcd}.html")}">{e(v["name"])}の過去データ</a>')
             body = f"""<h1>{e(v['name'])}競艇場 <small>今日の予想・結果</small></h1>
 <nav class="home-pills" aria-label="{e(v['name'])}のページ">{''.join(links)}</nav>
+{self.status_alert_block(page, jcd)}
 {date_picker(page, self.idx.get('date') or self.now.strftime('%Y%m%d'), self.idx.get('date') or self.now.strftime('%Y%m%d'), jcd)}
 {todayh}
 <h2 style="margin-top:8px">{e(v['name'])}競艇場の水面の特徴とコース別1着率</h2>
