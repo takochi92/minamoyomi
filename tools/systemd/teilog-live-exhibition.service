@@ -1,0 +1,20 @@
+# 艇ろぐ 展示の速報（homesv の常駐）。公式の直前情報を20秒おきに読み、Supabase の関数 live-exhibition へ送る。
+# 置き場所：~/.config/systemd/user/teilog-live-exhibition.service
+# 合言葉は ~/.config/teilog-live/env（TEILOG_LIVE_WRITE_KEY=…、chmod 600）。このファイルには書かない。
+# 動かすコードは ~/teilog-live（main の作業コピー）。手順は報告書（report-impl.md）の「本人の作業」。
+[Unit]
+Description=teilog live exhibition (official beforeinfo -> Supabase)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/teilog-live
+EnvironmentFile=%h/.config/teilog-live/env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=%h/teilog-live/.venv/bin/python tools/live_exhibition_poller.py
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=default.target

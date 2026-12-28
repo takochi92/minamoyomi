@@ -4,3 +4,7 @@
 # 入口での JWT 検査を切る。会員かどうかは関数の中でログイン情報と Stripe を見て確かめている。
 [functions.premium]
 verify_jwt = false
+
+# live-exhibition は、homesv の常駐から合言葉（x-teilog-live-key）だけで来るため、入口での JWT 検査を切る。
+[functions.live-exhibition]
+verify_jwt = false

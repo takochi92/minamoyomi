@@ -63,6 +63,7 @@ on:
       - 'site/style.css'
       - 'site/pick.js'
       - 'site/live.js'
+      - 'site/live-exhibition.js'
       - 'site/app.js'
       - 'site/config.js'
       - 'site/note.js'
