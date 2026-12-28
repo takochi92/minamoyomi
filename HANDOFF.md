@@ -1,5 +1,13 @@
 # 艇ろぐ 引き継ぎメモ
 
+## 2026-12-27 SEO入口・抜け穴（サイトマップの範囲・lastmod・選手リンクの字間）
+
+- サイトマップ：レースは今日を含む直近7日だけ（SITEMAP_RACE_DAYS）。ページは消さない・noindex にしない。選手の絞り込み（名簿＋直近5年）は、ビルドキャッシュの回にも同じ結果になる作りが要るので保留（sitemap の sitemap_skip・seo_lastmod は受け口だけ）。
+- lastmod：確かな日だけ（レース・日別結果＝その日、トップ・オッズ・今日の結果・場ページ＝今日）。選手・読みもの等は書かない。
+- 選手ページへのリンク文字は字間スペースを詰める（public_urls.tight_racer_names、Page.render で全ページ）。data-name は元のまま。選手ページに読み（カナ）を表示。
+- 重複 title の解消（同名選手は登録番号、記録集の決勝は年と優勝者）。歴代一覧は「歴代優勝者・決勝結果」。結果ページは「競艇結果・払戻金一覧」＋全日へのリンク。モーター一覧は冒頭に上位号機の実数。トップに WebSite の JSON-LD。
+- 報告：/home/work/boatcast-check/seo-entrance-1227/report.md
+
 ## 2026-12-25 展示の速報（Supabase Realtime）
 
 - しくみ：homesv の常駐 `tools/live_exhibition_poller.py` が、締切25分前〜展示が出るまでのレースだけ公式の直前情報を20秒おきに読み、関数 `live-exhibition`（合言葉 x-teilog-live-key）経由で表 `live_exhibition` に書く。ページ `site/live-exhibition.js` は Realtime の Postgres Changes で受け取り、展示タブ（展示T・順位・チルト・スタート展示の図）・水面気象・タブの「前」・要約帯の「展示 速報あり」をその場で更新する。

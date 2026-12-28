@@ -109,7 +109,7 @@ def test_pages_and_links(tmp_path):
     top = files['index.html']
     assert '<body class="home">' in top
     main = top[top.index('<main'):top.index('</main>')]
-    assert '<h1>水面の変化を、穴の根拠へ。</h1>' in main
+    assert '<h1>今日の競艇予想<small>水面の変化を、穴の根拠へ。</small></h1>' in main
     assert 'insight-hero' not in main and 'この予想について' not in main and '判定済み' not in main
     # 旧ヒーローのボートは見出しの横に小さく（縮小版 boat-sm.webp）
     assert 'class="home-boat" src="img/boat-sm.webp"' in main
@@ -160,7 +160,7 @@ def test_pages_and_links(tmp_path):
         for href in re.findall(r'<a\b[^>]*\shref="(/[^"]*)"', files[path]):
             target = urlsplit(href).path
             assert target in routes or target == '/about', (path, href)
-    assert 'href="/racer/4872">山下 流心</a>' in race_html
+    assert 'href="/racer/4872">山下流心</a>' in race_html
 
 
 def test_st_page_uses_saved_local_estimate_and_separates_meeting(tmp_path):
@@ -223,7 +223,7 @@ def test_motor_history_has_all_users_dates_and_official_result_links():
 
 
 def test_seo_basics(tmp_path):
-    _, files = _site(tmp_path)
+    s, files = _site(tmp_path)
     page = files["race/20260925/kiryu-12.html"]
     assert "<title>桐生12R 予想" in page and 'rel="canonical"' in page and "BreadcrumbList" in page
     assert "20歳未満" in page and "保証するものではありません" in page
@@ -239,6 +239,7 @@ def test_seo_basics(tmp_path):
     entries = [loc.text for child in children
                for loc in ElementTree.fromstring(files[child]).findall('s:url/s:loc', ns)]
     assert len(entries) == len(set(entries))
+    # 2026-12-27：載せないのは7日より前のレースだけ（テストのデータは今日の分だけ）。ページ自体は残る
     expected = {sitegen.SITE_URL + sitegen.public_url('/' + p)
                 for p, markup in files.items()
                 if p.endswith('.html') and p != '404.html' and 'content="noindex"' not in markup}
@@ -246,7 +247,13 @@ def test_seo_basics(tmp_path):
     assert sitegen.SITE_URL + '/guide/' in entries
     assert all(not urlsplit(url).path.endswith('.html') for url in entries)
     assert '/mynote' not in {urlsplit(url).path for url in entries}
-    assert all('<lastmod>' not in files[child] for child in children)
+    # lastmod は確かな日だけ（レースはその日、トップは今日）。読みものには書かない。今日より先の日付はない
+    lastmod = {loc.text: (u.find('s:lastmod', ns).text if u.find('s:lastmod', ns) is not None else None)
+               for child in children for u in ElementTree.fromstring(files[child]).findall('s:url', ns) for loc in [u.find('s:loc', ns)]}
+    assert lastmod[sitegen.SITE_URL + '/race/20260925/kiryu-12'] == '2026-09-25'
+    assert lastmod[sitegen.SITE_URL + '/'] == '2026-09-25'
+    assert lastmod[sitegen.SITE_URL + '/guide/'] is None
+    assert all(v is None or (re.fullmatch(r'\d{4}-\d{2}-\d{2}', v) and v <= '2026-09-25') for v in lastmod.values())
     assert f'Sitemap: {sitegen.SITE_URL}/sitemap.xml' in files['robots.txt']
 
     directory = set(re.findall(r'href="(/racer/list/\d+)"', files['racer/index.html']))
@@ -558,14 +565,15 @@ def test_venue_title_sitemap_and_racer_links(tmp_path):
     title = re.search(r'<title>(.*?)</title>', files['venue/edogawa.html']).group(1)
     assert title == '江戸川競艇場 1コース勝率・モーター・今日の予想｜艇ろぐ'
     venue_html = files['venue/edogawa.html']
-    assert '<h1>江戸川競艇場</h1>' in venue_html and '江戸川競艇場の水面の特徴とコース別1着率</h2>' in venue_html
+    assert '<h1>江戸川競艇場 <small>今日の予想・結果</small></h1>' in venue_html and '江戸川競艇場の水面の特徴とコース別1着率</h2>' in venue_html
     desc = re.search(r'<meta name="description" content="(.*?)">', venue_html)[1]
     og = re.search(r'<meta property="og:title" content="(.*?)">', venue_html)[1]
     assert og == title and desc.startswith('江戸川競艇場（ボートレース江戸川）の') and '0.0%' not in desc
     motor_html = files['venue/edogawa-motor.html']
     assert re.search(r'<title>(.*?)</title>', motor_html)[1] == '江戸川 モーター 2連対率一覧｜江戸川競艇場｜艇ろぐ'
     assert '<h1>江戸川のモーター一覧（2連対率順）</h1>' in motor_html and 'href="/venue/edogawa"' in motor_html
-    assert re.search(r'<title>(.*?)</title>', files['motor.html'])[1] == '競艇モーター 2連対率 全24場一覧｜艇ろぐ'
+    assert re.search(r'<title>(.*?)</title>', files['motor.html'])[1] == '競艇モーター相場 2連対率 全24場一覧｜艇ろぐ'
+    assert '<h1>競艇モーター 2連対率 全24場一覧</h1>' in files['motor.html']
     pages = {public_url('/' + k) for k in files if k.endswith('.html')}
     urls = [u for k, v in files.items() if k.startswith('sitemap-') for u in re.findall(r'<loc>https://[^/]+(/[^<]*)</loc>', v)]
     assert urls and not any(u.endswith('.html') for u in urls), 'Sitemap lists only canonical URLs'
@@ -757,7 +765,7 @@ def test_venue_and_racer_pages_link_each_other_and_past_races_skip_the_st_page(t
     title = re.search(r'<title>(.*?)</title>', racer)[1]
     assert re.fullmatch(r'\S+ 1コース勝率・コース別成績｜艇ろぐ', title)        # 選手名は字間スペースなし
     name = title.split(' ')[0]
-    assert f'<h1>{name}<button' in racer and f'{name}のコース別成績' in racer
+    assert f'<div class="rd-name"><h1>{name}</h1><button' in racer and f'{name}のコース別成績' in racer
     rdesc = re.search(r'<meta name="description" content="(.*?)">', racer)[1]
     assert rdesc.startswith(name) and '0.0%（' not in rdesc and '%（直近1年・0走）' not in rdesc
     # 場ページの今日のレース：選手名から選手ページへ
