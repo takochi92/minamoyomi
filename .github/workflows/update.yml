@@ -145,14 +145,20 @@ jobs:
         if: steps.near.outputs.publish_early == 'true'
         continue-on-error: true
         run: python -m scraper.sitegen --cache-dir .cache/sitegen
-      - name: 締切が近いレースを先に公開（Cloudflare Pages）
+      # Cloudflare Pages は1回の公開で2万ファイルまで。送るフォルダ（dist）を作り、数を数えてログに出す（2026-12-28）
+      - name: 締切が近いレースを先に公開（送るフォルダを作る）
+        id: dist_near
         if: env.HAS_CF == 'true' && steps.near.outputs.publish_early == 'true' && steps.sitegen_near.outcome == 'success'
+        continue-on-error: true
+        run: python tools/deploy_site.py site dist
+      - name: 締切が近いレースを先に公開（Cloudflare Pages）
+        if: env.HAS_CF == 'true' && steps.near.outputs.publish_early == 'true' && steps.sitegen_near.outcome == 'success' && steps.dist_near.outcome == 'success'
         continue-on-error: true
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy site --project-name=${{ vars.CF_PROJECT_NAME }} --branch=main --commit-dirty=true
+          command: pages deploy dist --project-name=${{ vars.CF_PROJECT_NAME }} --branch=main --commit-dirty=true
       - name: 公式サイトから取得して予想を更新（残り。最後に展示の表示用の再確認）
         run: python -m scraper.run --phase rest
       - name: 締切前固定券の前向き仮想成績を集計
@@ -168,13 +174,16 @@ jobs:
       - name: 最新レースを優先して全ページを生成（変更済みの入力は再生成）
         id: sitegen
         run: python -m scraper.sitegen --cache-dir .cache/sitegen
+      - name: Cloudflare Pages へ公開（送るフォルダを作る・2万ファイルの上限を確かめる）
+        if: env.HAS_CF == 'true'
+        run: python tools/deploy_site.py site dist
       - name: Cloudflare Pages へ公開
         if: env.HAS_CF == 'true'
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy site --project-name=${{ vars.CF_PROJECT_NAME }} --branch=main --commit-dirty=true
+          command: pages deploy dist --project-name=${{ vars.CF_PROJECT_NAME }} --branch=main --commit-dirty=true
       - name: 次回の更新に使う公開ページを保存
         if: steps.sitegen.outputs.cache_changed == 'true' || steps.sitegen_near.outputs.cache_changed == 'true'
         uses: actions/cache/save@v4

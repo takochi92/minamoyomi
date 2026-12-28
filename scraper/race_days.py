@@ -9,6 +9,18 @@ from pathlib import Path
 import re
 
 
+# レースのページ（race/日付/場-R）を作るのは今日を含む直近何日か（2026-12-28）。Cloudflare Pages は1回の公開で2万ファイルまで。
+# 31日分（約5100ページ）作ると全体が2万を超えて公開が止まった。サイトマップは直近7日なので、その2倍の14日にする。
+# それより古い日はレースのページを作らず、日付の開催ページ（races/日付、noindex・1か月分）へ 301 で送る（sitegen の _redirects）。
+# 公開するフォルダの生のレースデータ（data/races/日付）も同じ日数だけ送る（tools/deploy_site.py）
+RACE_PAGE_DAYS = 14
+
+
+def race_page_from(today: str) -> str:
+    """レースのページを作るいちばん古い日（今日を含む直近 RACE_PAGE_DAYS 日）"""
+    return (datetime.strptime(today, '%Y%m%d') - timedelta(days=RACE_PAGE_DAYS - 1)).strftime('%Y%m%d')
+
+
 def bounds(today):
     day = datetime.strptime(today, '%Y%m%d').date()
     year, month = (day.year, day.month - 1) if day.month > 1 else (day.year - 1, 12)
