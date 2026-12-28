@@ -113,7 +113,32 @@ jobs:
     steps:
       - name: 開始時刻を記録（次の更新は、ここから5分あける）
         run: echo "UPDATE_STARTED=$(date +%s)" >> "$GITHUB_ENV"
-      - uses: actions/checkout@v4
+      # どの手順も、止まったら数分で打ち切る（2026-12-28 19:49、checkout がふだん約40秒のところ24分止まった。
+      # 25分の上限で取り消されるまで取得・公開が31分止まり、大村10R の結果が締切38分後まで出なかった）。
+      # 上限は、ふだんの最長（日付切替・全部作り直しの回を含む）の約2倍。打ち切った回も、最後の「次の更新を起動」は動く。
+      # checkout：git は 1KB/秒未満が60秒続いたら打ち切る（checkout の中のやり直しが効く）。それでも4分で終わらなければ1回やり直す。
+      - name: リポジトリを取得
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 4
+        uses: actions/checkout@v4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/scraper/database/player_history/
+            !/scraper/database/races/
+            !/research/
+      - name: リポジトリを取得（やり直し：1回目が止まった・失敗したとき）
+        if: steps.checkout.outcome == 'failure'
+        timeout-minutes: 5
+        uses: actions/checkout@v4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
@@ -122,10 +147,12 @@ jobs:
             !/scraper/database/races/
             !/research/
       - uses: actions/setup-python@v5
+        timeout-minutes: 4
         with:
           python-version: "3.12"
           cache: pip
       - run: pip install -r requirements.txt
+        timeout-minutes: 5
       # 締切が近いレースは、取ったらすぐ公開する（展示・オッズ・結果を早く出す。2026-12-25）。
       # 以前は全レースの取得（約270秒）が終わるまで待ってから公開していたため、取得から表示まで約6分半かかっていた。
       # 先の公開は、近いレースが変わり、かつ残りの取得が多い回だけ（少ない回はすぐ下の通常の公開が来る）。
@@ -133,8 +160,12 @@ jobs:
       - name: 締切が近いレースを先に取得（締切35分前〜締切30分後）
         id: near
         continue-on-error: true
+        timeout-minutes: 6
         run: python -m scraper.run --phase near
+      # 取れなくても止めない（sitegen は全部作り直す。途中まで展開されたものは、build_cache が中身を確かめて使わない）
       - name: 変更のない公開ページの再利用データを取得
+        continue-on-error: true
+        timeout-minutes: 4
         uses: actions/cache/restore@v4
         with:
           path: .cache/sitegen
@@ -144,28 +175,35 @@ jobs:
         id: sitegen_near
         if: steps.near.outputs.publish_early == 'true'
         continue-on-error: true
+        timeout-minutes: 13
         run: python -m scraper.sitegen --cache-dir .cache/sitegen
       # Cloudflare Pages は1回の公開で2万ファイルまで。送るフォルダ（dist）を作り、数を数えてログに出す（2026-12-28）
       - name: 締切が近いレースを先に公開（送るフォルダを作る）
         id: dist_near
         if: env.HAS_CF == 'true' && steps.near.outputs.publish_early == 'true' && steps.sitegen_near.outcome == 'success'
         continue-on-error: true
+        timeout-minutes: 3
         run: python tools/deploy_site.py site dist
       - name: 締切が近いレースを先に公開（Cloudflare Pages）
         if: env.HAS_CF == 'true' && steps.near.outputs.publish_early == 'true' && steps.sitegen_near.outcome == 'success' && steps.dist_near.outcome == 'success'
         continue-on-error: true
+        timeout-minutes: 5
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=${{ vars.CF_PROJECT_NAME }} --branch=main --commit-dirty=true
       - name: 公式サイトから取得して予想を更新（残り。最後に展示の表示用の再確認）
+        timeout-minutes: 10
         run: python -m scraper.run --phase rest
       - name: 締切前固定券の前向き仮想成績を集計
+        timeout-minutes: 4
         run: python -m tools.forward_ana_review --output site/data/forward_ana.json
       - name: イン残り高配当の研究券を集計
+        timeout-minutes: 4
         run: python -m tools.in_survivor_forward --output site/data/in_survivor_forward.json
       - name: データをコミット
+        timeout-minutes: 5
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -173,19 +211,25 @@ jobs:
           git diff --cached --quiet || (git commit -q -m "data $(TZ=Asia/Tokyo date +%m/%d-%H:%M)" && (for i in 1 2 3 4; do git pull -q --rebase -X theirs && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 15; done; exit 1))
       - name: 最新レースを優先して全ページを生成（変更済みの入力は再生成）
         id: sitegen
+        timeout-minutes: 15
         run: python -m scraper.sitegen --cache-dir .cache/sitegen
       - name: Cloudflare Pages へ公開（送るフォルダを作る・2万ファイルの上限を確かめる）
         if: env.HAS_CF == 'true'
+        timeout-minutes: 3
         run: python tools/deploy_site.py site dist
       - name: Cloudflare Pages へ公開
         if: env.HAS_CF == 'true'
+        timeout-minutes: 6
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=${{ vars.CF_PROJECT_NAME }} --branch=main --commit-dirty=true
+      # 公開のあと。保存できなくても次の回が少し遅くなるだけなので止めない
       - name: 次回の更新に使う公開ページを保存
         if: steps.sitegen.outputs.cache_changed == 'true' || steps.sitegen_near.outputs.cache_changed == 'true'
+        continue-on-error: true
+        timeout-minutes: 4
         uses: actions/cache/save@v4
         with:
           path: .cache/sitegen

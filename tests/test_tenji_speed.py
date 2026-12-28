@@ -182,7 +182,7 @@ def test_update_workflow_publishes_close_races_first_without_blocking():
     first_publish = update.index('締切が近いレースを先に公開（Cloudflare Pages）')
     assert near < update.index('actions/cache/restore@v4') < first_publish < rest < update.index('データをコミット')
     block = update[near - 200:rest]
-    assert block.count('continue-on-error: true') == 4                        # 先の取得・生成・送るフォルダ（2万ファイルの確認）・公開は失敗しても止めない
+    assert block.count('continue-on-error: true') == 5                        # 先の取得・再利用データ（12/28 止まり対策）・生成・送るフォルダ（2万ファイルの確認）・公開は失敗しても止めない
     assert "steps.near.outputs.publish_early == 'true'" in block              # 変わらない回・残りが少ない回は飛ばす
     assert update.count('actions/cache/restore@v4') == 1
     assert "steps.sitegen_near.outputs.cache_changed == 'true'" in update
