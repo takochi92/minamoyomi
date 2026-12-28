@@ -26,14 +26,14 @@
   "simulation": true,
   "period": {
     "first_date": "20261130",
-    "last_date": "20261227",
-    "days": 28,
+    "last_date": "20261228",
+    "days": 29,
     "target_days": 14,
     "status": "比較できる日数に達した（採用はオーナー判断）"
   },
   "by_scenario": {
     "blind": {
-      "races": 1744,
+      "races": 1745,
       "head_hits": 167,
       "ticket_races": 1043,
       "tickets": 3712,
@@ -42,7 +42,7 @@
       "invested": 371200,
       "refund": 1400,
       "payout": 226660.0,
-      "head_hit_rate": 0.0958,
+      "head_hit_rate": 0.0957,
       "roi": 0.6144
     },
     "c2_attack": {
@@ -1974,6 +1974,21 @@
         "head_hit_rate": 0.2727,
         "roi": 0.0312
       }
+    },
+    "20261228": {
+      "blind": {
+        "races": 1,
+        "head_hits": 0,
+        "ticket_races": 0,
+        "tickets": 0,
+        "hits": 0,
+        "manshu_hits": 0,
+        "invested": 0,
+        "refund": 0,
+        "payout": 0,
+        "head_hit_rate": 0.0,
+        "roi": null
+      }
     }
   },
   "same_races": {
@@ -2169,7 +2184,7 @@
     }
   },
   "excluded_reason_counts": {
-    "no_scenario": 1534,
+    "no_scenario": 1536,
     "unsettled_result": 3
   },
   "limits": [
