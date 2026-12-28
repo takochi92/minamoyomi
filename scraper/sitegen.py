@@ -3342,6 +3342,15 @@ def main():
     cache = BuildCache(args.cache_dir, source_revision(ROOT)) if args.cache_dir else None
     s.build(cache)
     s.write()
+    if cache:
+        # 作ったページが git の「追跡していないファイル」に見えると、次に作るときの鍵が変わり全部作り直しになる
+        # （2026-12-28：先の公開が約9分かかり、展示が締切に間に合わなかった）。起きたらログに出す（.gitignore に足す）
+        if source_revision(ROOT) != cache.revision:
+            import subprocess
+            rows = subprocess.run(['git', 'status', '--porcelain', '--untracked-files=all', '--', 'scraper', 'history',
+                                   'site', 'requirements.txt', ':!site/data'], cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
+            print(f'WARNING build_cache: 作ったページで鍵が変わりました（{len(rows)}件、.gitignore に足す）: '
+                  + ' '.join(r[3:] for r in rows[:20]), flush=True)
 
 
 if __name__ == "__main__":

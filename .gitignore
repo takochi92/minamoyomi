@@ -42,3 +42,11 @@ private/
 .wrangler/
 supabase/.temp/
 site/premium.html
+# 下も sitegen が毎回作るページ。ここにないと「追跡していないファイル」に見え、build_cache の鍵（source_revision）が
+# 変わって全部作り直しになる。1回の更新で2回作る（先の公開と通常の公開、2026-12-25〜）と、毎回2回とも全部作り直しに
+# なっていた（先の公開が約9分、更新の間隔が約22分。2026-12-28 展示の遅れ）。新しいページを足したらここにも足す
+site/odds.html
+site/players*.html
+site/races.html
+site/races/
+site/img/slit-boat-*.svg
