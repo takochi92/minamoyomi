@@ -3424,6 +3424,23 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
                 for p in sorted(folder.glob('*.json'))]
 
 
+MADE_LIST = ROOT / '.cache' / 'sitegen-made.txt'
+
+
+def record_made(site, path=MADE_LIST):
+    """この回に作った公開ファイルの一覧を残す（2026-12-28）。
+    update は1回に2度ページを作る（先の公開と通常の公開）。tools/deploy_site.py はこの一覧で、
+    最後の生成が作っていない site/ のファイル（先の生成の残り）を数え、上限を超えるときは送らない。
+    data/players・data/database（write_database_assets の出力）は一覧に入れず、deploy_site がいつも送る。"""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = sorted(set(site.files) | set(site.bins))
+    tmp = path.with_name(path.name + '.tmp')
+    tmp.write_text('\n'.join(rows) + '\n', encoding='utf-8')
+    tmp.replace(path)
+    return len(rows)
+
+
 def main():
     import argparse
     from .build_cache import BuildCache, source_revision
@@ -3436,6 +3453,7 @@ def main():
     cache = BuildCache(args.cache_dir, source_revision(ROOT)) if args.cache_dir else None
     s.build(cache)
     s.write()
+    record_made(s)
     if cache:
         # 作ったページが git の「追跡していないファイル」に見えると、次に作るときの鍵が変わり全部作り直しになる
         # （2026-12-28：先の公開が約9分かかり、展示が締切に間に合わなかった）。起きたらログに出す（.gitignore に足す）

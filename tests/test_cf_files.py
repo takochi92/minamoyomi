@@ -105,3 +105,86 @@ def test_update_workflow_deploys_the_counted_folder():
     assert "steps.dist_near.outcome == 'success'" in wf
     gi = (ROOT / '.gitignore').read_text(encoding='utf-8')
     assert '/dist/' in gi and 'site/_redirects' in gi
+
+
+def test_deploy_site_drops_only_leftovers_of_an_earlier_build_when_over_the_limit(tmp_path, monkeypatch, capsys):
+    """12/28 昼：先の公開があった回だけ、最後の公開がこの手順で止まった（先の公開のときは1万8千未満）。
+    最後の生成が作っておらず、git も追跡しておらず、data/ でもないもの（前の生成の残り）は、上限を超えるときだけ送らない。"""
+    sys.path.insert(0, str(ROOT))
+    from tools import deploy_site as D
+    site = _site_dir(tmp_path)
+    (site / 'race' / '20261228' / 'old-1.html').write_text('<html>', encoding='utf-8')   # 前の生成の残り
+    (site / 'race' / '20261228' / 'old-2.html').write_text('<html>', encoding='utf-8')
+    made = {'index.html', 'race/20261228/kiryu-1.html'}
+    tracked = {'_headers'}
+    # 上限の下：今まで通り全部送る（残りは数えて注記に出すだけ）
+    r = D.build(site, tmp_path / 'dist', made, tracked)
+    assert r['total'] == 8 and r['leftovers'] == 2 and r['dropped_leftovers'] == 0
+    assert dict(r['leftovers_by_category']) == {'race/': 2}
+    # 上限以上：残りだけ送らない。data/（取得したデータ）・git の追跡・この回に作ったものは送る
+    r = D.build(site, tmp_path / 'dist', made, tracked, limit=8)
+    assert r['total'] == 6 and r['dropped_leftovers'] == 2
+    dist = tmp_path / 'dist'
+    assert not (dist / 'race' / '20261228' / 'old-1.html').exists()
+    assert (dist / 'race' / '20261228' / 'kiryu-1.html').exists() and (dist / '_headers').exists()
+    assert (dist / 'data' / 'races' / '20261228' / '0101.json').exists() and (dist / 'data' / 'index.json').exists()
+    assert (site / 'race' / '20261228' / 'old-1.html').exists()   # site/ の中は消さない
+    # 一覧が読めないときは、今まで通り（残りを見分けない）
+    r = D.build(site, tmp_path / 'dist', None, tracked, limit=8)
+    assert r['leftovers'] == 0 and r['total'] == 8
+    # main：上限を超えても残りを除けば下回るなら公開する。注記（権限なしで読める）に数と内訳
+    monkeypatch.setattr(D, 'read_made', lambda path=None: made)
+    monkeypatch.setattr(D, 'git_tracked', lambda s: tracked)
+    monkeypatch.setattr(D, 'LIMIT', 8)
+    assert D.main([str(site), str(dist)]) == 0
+    out = capsys.readouterr().out
+    assert '::warning title=前の生成の残りを送りませんでした::6 / 8（前の生成の残り 2・送らなかった 2）' in out and 'race/ 2' in out
+    # 残りを除いても上限以上なら止める（エラーの注記に内訳）
+    monkeypatch.setattr(D, 'LIMIT', 5)
+    assert D.main([str(site), str(dist)]) == 1
+    out = capsys.readouterr().out
+    assert '::error title=Cloudflare Pages の上限を超えます::6 / 5' in out
+    # ふだん：数と内訳を notice の注記に出す
+    monkeypatch.setattr(D, 'LIMIT', 20000)
+    assert D.main([str(site), str(dist)]) == 0
+    assert '::notice title=Cloudflare Pages に送るファイル::8 / 20000（前の生成の残り 2・送らなかった 0）' in capsys.readouterr().out
+
+
+def test_deploy_site_reports_a_crash_as_an_annotation(tmp_path, monkeypatch, capsys):
+    sys.path.insert(0, str(ROOT))
+    from tools import deploy_site as D
+    def boom(*a, **k):
+        raise PermissionError('dist/x を消せません')
+    monkeypatch.setattr(D, 'build', boom)
+    assert D.main([str(tmp_path / 'site'), str(tmp_path / 'dist')]) == 1
+    assert '::error title=送るフォルダを作れません::PermissionError: dist/x を消せません' in capsys.readouterr().out
+
+
+def test_git_tracked_lists_paths_relative_to_site(tmp_path):
+    import subprocess
+    sys.path.insert(0, str(ROOT))
+    from tools import deploy_site as D
+    repo = tmp_path / 'repo'
+    (repo / 'site' / 'img').mkdir(parents=True)
+    (repo / 'site' / 'img' / 'a.png').write_bytes(b'x')
+    (repo / 'site' / 'index.html').write_text('x', encoding='utf-8')
+    subprocess.run(['git', 'init', '-q', str(repo)], check=True)
+    subprocess.run(['git', '-C', str(repo), 'add', 'site/img/a.png'], check=True)
+    assert D.git_tracked(repo / 'site') == {'img/a.png'}
+    assert D.git_tracked(tmp_path / 'not-a-repo') is None
+
+
+def test_sitegen_records_what_it_made(tmp_path):
+    from types import SimpleNamespace
+    from scraper import sitegen
+    s = SimpleNamespace(files={'index.html': '<html>', 'racer/1.html': ''}, bins={'og/20261228/kiryu-1.png': b'x'})
+    path = tmp_path / '.cache' / 'sitegen-made.txt'
+    assert sitegen.record_made(s, path) == 3
+    sys.path.insert(0, str(ROOT))
+    from tools import deploy_site as D
+    assert D.read_made(path) == {'index.html', 'racer/1.html', 'og/20261228/kiryu-1.png'}
+    assert sitegen.MADE_LIST == D.MADE   # 書く場所と読む場所が同じ
+    assert '.cache/' in (ROOT / '.gitignore').read_text(encoding='utf-8')   # 一覧はコミットしない（build_cache の鍵の外）
+    src =(ROOT / 'scraper' / 'sitegen.py').read_text(encoding='utf-8')
+    main = src[src.index('def main():'):]
+    assert main.index('s.write()') < main.index('record_made(s)')   # 書いたあとに一覧を残す
