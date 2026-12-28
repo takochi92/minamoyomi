@@ -364,9 +364,9 @@ class Site:
         return v[0], v[1], v[2], overperf.score(v[1], v[2])
 
     def race_page_from(self):
-        """レースのページを作るいちばん古い日（RACE_PAGE_DAYS）"""
-        today = (getattr(self, "idx", None) or {}).get("date") or self.now.strftime("%Y%m%d")
-        return (datetime.strptime(today, "%Y%m%d") - timedelta(days=RACE_PAGE_DAYS - 1)).strftime("%Y%m%d")
+        """レースのページを作るいちばん古い日（race_days.RACE_PAGE_DAYS）"""
+        from .race_days import race_page_from
+        return race_page_from((getattr(self, "idx", None) or {}).get("date") or self.now.strftime("%Y%m%d"))
 
     def race_link(self, page, d, jcd, rno):
         if d < self.race_page_from():   # ページを作らない古い日は、その日の開催ページの場の位置へ
@@ -2586,7 +2586,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             names = "".join(f'<li>{bt(b["frame"])}<span>{who(b)}</span><small>{e(b.get("class", ""))}</small></li>' for b in boats) or f'<li class="sub">{"出走表未保存" if past else "出走表は締切2時間前ごろに表示"}</li>'
             nav = (f'<a href="{href}#kekka">出走・結果を見る</a>' if race.get('_archive_results_only') else
                    f'<a href="{href}#yoso">予想</a><a href="{href}#setsukan">今節</a><a href="{href}#tenji">展示</a><a href="{href}#odds">オッズ</a><a href="{href}#kekka">結果</a>')
-            if d < self.race_page_from():
+            if d < Site.race_page_from(self):
                 nav = ''   # レースのページを作らない古い日（RACE_PAGE_DAYS）。結果と6人はこのカードで見られる
             head = f'<a href="{href}"><b>{r["rno"]}R</b></a>' if nav else f'<b>{r["rno"]}R</b>'
             out.append(f'<article class="rcard2"><header>{head}<small>{e(race.get("race_name", ""))}</small></header>'

@@ -2,7 +2,7 @@
 
 Pages は1回の公開で2万ファイルまで（超えると "Pages only supports up to 20,000 files in a deployment" で公開が止まる）。
 - site/ の中身をハードリンクで dist/ に並べる（コピーしないので速く、ディスクも増えない）。
-- site/data/races/日付/ の生のレースデータは、レースのページを作る日（sitegen.RACE_PAGE_DAYS）より古い日を送らない。
+- site/data/races/日付/ の生のレースデータは、レースのページを作る日（race_days.RACE_PAGE_DAYS）より古い日を送らない。
   ブラウザが読むのは今日の分だけ（app.js）。プレミアムの関数がレースのページの日付で読むので、ページと同じ日数は残す。
   git には今まで通り15日分残す（sitegen・研究の入力）。site/ の中は消さない（このあとデータをコミットする手順があるため）。
 - 数を分類ごとにログに出す。LIMIT 以上なら公開せずに止める（理由がログに残る）。WARN 以上なら注意を出す。
@@ -16,7 +16,7 @@ import os
 import re
 import shutil
 import sys
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 LIMIT = 20000   # Cloudflare Pages の上限
@@ -26,12 +26,12 @@ sys.path.insert(0, str(ROOT))
 
 
 def keep_from(site: Path) -> str:
-    from scraper.race_days import RACE_PAGE_DAYS
+    from scraper.race_days import race_page_from
     try:
         today = json.loads((site / 'data' / 'index.json').read_text(encoding='utf-8'))['date']
     except (OSError, ValueError, KeyError):
         today = datetime.now().strftime('%Y%m%d')
-    return (datetime.strptime(today, '%Y%m%d') - timedelta(days=RACE_PAGE_DAYS - 1)).strftime('%Y%m%d')
+    return race_page_from(today)
 
 
 def skip(rel: str, oldest: str) -> bool:

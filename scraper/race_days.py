@@ -16,6 +16,11 @@ import re
 RACE_PAGE_DAYS = 14
 
 
+def race_page_from(today: str) -> str:
+    """レースのページを作るいちばん古い日（今日を含む直近 RACE_PAGE_DAYS 日）"""
+    return (datetime.strptime(today, '%Y%m%d') - timedelta(days=RACE_PAGE_DAYS - 1)).strftime('%Y%m%d')
+
+
 def bounds(today):
     day = datetime.strptime(today, '%Y%m%d').date()
     year, month = (day.year, day.month - 1) if day.month > 1 else (day.year - 1, 12)

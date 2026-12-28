@@ -70,6 +70,7 @@ def test_dated_pages_merge_saved_details_with_results_without_inventing_predicti
     def k(date):return [date,'04',1,'逃げ','北',2,2,0,'1-2-3',1230,1,
         [[f,str(4000+f),f,15,'',f,680+f,['A1',6,40,6,40,30,40,30,52],20+f] for f in range(1,7)]]
     (hist/'202609.jsonl.gz').write_bytes(gzip.compress(('\n'.join(json.dumps(k(d)) for d in ('20260928','20260929'))+'\n').encode()))
+    (hist/'202610.jsonl.gz').write_bytes(gzip.compress((json.dumps(k('20261020'))+'\n').encode()))   # 直近14日の中（ページを作る）
     class Stub:
         idx={'date':'20261029'};now=datetime(2026,10,29,5,tzinfo=timezone(timedelta(hours=9)))
         def __init__(self):self.files={};self.day_races={'20261028':[record('20261028')]}
@@ -81,9 +82,12 @@ def test_dated_pages_merge_saved_details_with_results_without_inventing_predicti
         def race_cards(self,*args):return sitegen.Site.race_cards(self,*args)
     s=Stub();day_browser.build(s)
     assert 'races/20260929.html' in s.files and 'races/20260928.html' not in s.files
-    assert 'race/20260929/heiwajima-1.html' in s.files and 'race/20260928/heiwajima-1.html' not in s.files
-    assert '当時の予想・オッズ・詳細展示は未保存' in s.files['race/20260929/heiwajima-1.html']
-    assert 'window.__RACE__' not in s.files['race/20260929/heiwajima-1.html']
+    # レースのページは直近14日だけ（2026-12-28 Cloudflare の2万ファイル）。30日前は開催ページだけ・9日前はページを作る
+    assert 'race/20260929/heiwajima-1.html' not in s.files and 'race/20260928/heiwajima-1.html' not in s.files
+    assert 'レースごとのページは直近14日分です' in s.files['races/20260929.html']
+    assert 'race/20261020/heiwajima-1.html' in s.files
+    assert '当時の予想・オッズ・詳細展示は未保存' in s.files['race/20261020/heiwajima-1.html']
+    assert 'window.__RACE__' not in s.files['race/20261020/heiwajima-1.html']
     html=s.files['races/20261028.html']
     assert '結果 ' in html and '結果未保存' not in html  # Finished yesterday even at 05:00 today.
     assert 'min="2026-09-29" max="2026-10-29"' in html
