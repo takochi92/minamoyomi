@@ -1626,7 +1626,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         ana_cards.sort(key=lambda x: (x[0], x[1]))
         anah = self.home_race_group('条件に合うレース', '検証中・高配当を示すものではありません', [c for _, _, c in ana_cards], ana_done)
         pickup = self.arechu_top(page)
-        body = f"""<section class="home-head"><img class="home-boat" src="{page.u('img/boat-sm.webp')}" width="168" height="100" alt="" aria-hidden="true"><h1>水面の変化を、穴の根拠へ。</h1><span class="home-date">{jdate(d)}</span>{self.freshness_block(page, self.idx.get('updated_at', ''))}</section>
+        body = f"""<section class="home-head"><img class="home-boat" src="{page.u('img/boat-sm.webp')}" width="168" height="100" alt="" aria-hidden="true"><h1>今日の競艇予想<small>水面の変化を、穴の根拠へ。</small></h1><span class="home-date">{jdate(d)}</span>{self.freshness_block(page, self.idx.get('updated_at', ''))}</section>
 {f'<section class="home-sec" data-tap="soon"><h2>まもなく締切 <a class="pill pill-s" href="{page.u("odds.html")}">オッズ一覧</a></h2><div class="soon3" data-soon-max="3">{soonh}</div></section>' if soonh else ''}
 <section id="held-races" class="home-sec" data-tap="venue"><h2>本日の開催 <small>{len(held)}場</small></h2><div class="vtiles">{tiles}</div></section>
 <nav class="home-entry home-main3" aria-label="一覧"><a class="hbtn" data-tap="odds" href="{page.u('odds.html')}">オッズ一覧</a><a class="hbtn" data-tap="results" href="{page.u('results.html')}">払戻金</a><a class="hbtn" data-tap="motor" href="{page.u('motor.html')}">モーター相場</a></nav>
@@ -2554,7 +2554,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                 links += [f'<a class="pill" href="{page.u("odds.html")}#{SLUG[jcd]}">今日のオッズ</a>', f'<a class="pill" href="{page.u("results.html")}#{SLUG[jcd]}">今日の結果・払戻金</a>']
             if self.databank_ready():   # データバンクの場別集計（database_views が作る）。トップから2回で届くように
                 links.append(f'<a class="pill" href="{page.u(f"database/venue-{jcd}.html")}">{e(v["name"])}の過去データ</a>')
-            body = f"""<h1>{e(v['name'])}競艇場</h1>
+            body = f"""<h1>{e(v['name'])}競艇場 <small>今日の予想・結果</small></h1>
 <nav class="home-pills" aria-label="{e(v['name'])}のページ">{''.join(links)}</nav>
 {date_picker(page, self.idx.get('date') or self.now.strftime('%Y%m%d'), self.idx.get('date') or self.now.strftime('%Y%m%d'), jcd)}
 {todayh}
@@ -3109,12 +3109,12 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
             if path == 'logic.html':
                 # Keep existing shared URLs working while showing the unified page.
                 forward = ''
-            body = ('<div id="app"><p class="empty">読み込み中…</p></div>'
+            body = ('<div id="app"><h1>実績と根拠 <small>的中率・回収率</small></h1><p class="empty">読み込み中…</p></div>'
                     + ('<details class="evidence-fold"><summary>締切前に固定した研究券の成績</summary>'+forward+'</details>' if forward else '')
                     + '<details id="logic-details" class="evidence-fold"><summary>予想の仕組み・過去データでの検証を見る</summary>'
                       '<div id="logic-body"><p class="sub">開くと検証データを読み込みます。</p></div></details>')
             script = f'<script>window.__ROUTE__="stats";window.__OPEN_LOGIC__={str(path == "logic.html").lower()};</script><script src="{page.asset("app.js")}"></script>'
-            self.put(path, page.render(f"実績と根拠｜{SITE_NAME}", desc, body, [("", "実績と根拠")], script=script, noindex=path == 'logic.html'))
+            self.put(path, page.render(f"的中率・回収率（実績と根拠）｜{SITE_NAME}", desc, body, [("", "実績と根拠")], script=script, noindex=path == 'logic.html'))
         about = (OUT / "about_body.html")
         if about.exists():
             page = Page("about.html")

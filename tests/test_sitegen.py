@@ -109,7 +109,7 @@ def test_pages_and_links(tmp_path):
     top = files['index.html']
     assert '<body class="home">' in top
     main = top[top.index('<main'):top.index('</main>')]
-    assert '<h1>水面の変化を、穴の根拠へ。</h1>' in main
+    assert '<h1>今日の競艇予想<small>水面の変化を、穴の根拠へ。</small></h1>' in main
     assert 'insight-hero' not in main and 'この予想について' not in main and '判定済み' not in main
     # 旧ヒーローのボートは見出しの横に小さく（縮小版 boat-sm.webp）
     assert 'class="home-boat" src="img/boat-sm.webp"' in main
@@ -565,7 +565,7 @@ def test_venue_title_sitemap_and_racer_links(tmp_path):
     title = re.search(r'<title>(.*?)</title>', files['venue/edogawa.html']).group(1)
     assert title == '江戸川競艇場 1コース勝率・モーター・今日の予想｜艇ろぐ'
     venue_html = files['venue/edogawa.html']
-    assert '<h1>江戸川競艇場</h1>' in venue_html and '江戸川競艇場の水面の特徴とコース別1着率</h2>' in venue_html
+    assert '<h1>江戸川競艇場 <small>今日の予想・結果</small></h1>' in venue_html and '江戸川競艇場の水面の特徴とコース別1着率</h2>' in venue_html
     desc = re.search(r'<meta name="description" content="(.*?)">', venue_html)[1]
     og = re.search(r'<meta property="og:title" content="(.*?)">', venue_html)[1]
     assert og == title and desc.startswith('江戸川競艇場（ボートレース江戸川）の') and '0.0%' not in desc
@@ -765,7 +765,7 @@ def test_venue_and_racer_pages_link_each_other_and_past_races_skip_the_st_page(t
     title = re.search(r'<title>(.*?)</title>', racer)[1]
     assert re.fullmatch(r'\S+ 1コース勝率・コース別成績｜艇ろぐ', title)        # 選手名は字間スペースなし
     name = title.split(' ')[0]
-    assert f'<h1>{name}<button' in racer and f'{name}のコース別成績' in racer
+    assert f'<div class="rd-name"><h1>{name}</h1><button' in racer and f'{name}のコース別成績' in racer
     rdesc = re.search(r'<meta name="description" content="(.*?)">', racer)[1]
     assert rdesc.startswith(name) and '0.0%（' not in rdesc and '%（直近1年・0走）' not in rdesc
     # 場ページの今日のレース：選手名から選手ページへ
