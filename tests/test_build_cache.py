@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -130,3 +131,52 @@ def test_sparse_archive_can_be_hydrated_and_source_key_covers_unfetched_files(tm
     assert source_revision(repo) == before
     (repo / 'scraper/sitegen.py').write_text('changed')
     assert source_revision(repo) != before
+
+
+def test_restoring_twice_in_one_run_leaves_no_temporary_twins(tmp_path):
+    """2026-12-28：update は1回に2度ページを作る（先の公開→通常の公開）。2回目は、1回目にキャッシュから戻したファイル
+    （ハードリンク）にもう一度戻す。同じファイルどうしの rename は何もしないので *.build-cache-tmp が残り、
+    選手ページ・選手の全出走結果・データバンクがそれぞれ2倍（送るファイル 23,320）になって Cloudflare の上限2万を超えた。"""
+    from scraper.build_cache import TMP_SUFFIX
+    directory = tmp_path / 'cache'
+
+    def make(root):
+        s = site(root)
+        root.mkdir()
+        def produce():
+            s.files['racer/1.html'] = ''
+            s._streamed.add('racer/1.html')
+            for rel, text in (('racer/1.html', 'player page'), ('data/players/1.json', '[1,2]')):
+                p = root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(text, encoding='utf-8')
+            return ['data/players/1.json']
+        return s, produce
+
+    prev, produce = make(tmp_path / 'previous-run')
+    BuildCache(directory, 'src').phase(prev, 'players', [], produce, archive=True)   # 前の回が保存したキャッシュ
+    out = tmp_path / 'site'   # この回（まっさらな checkout）
+    for build in ('先の公開', '通常の公開'):
+        s = site(out)
+        out.mkdir(exist_ok=True)
+        cache = BuildCache(directory, 'src')
+        cache.phase(s, 'players', [], lambda: pytest.fail(f'{build}: must reuse'), archive=True)
+        assert cache.hits == 1
+    files = sorted(p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file())
+    assert files == ['data/players/1.json', 'racer/1.html']   # 一時ファイルが残らない
+    assert not any(f.endswith(TMP_SUFFIX) for f in files)
+    assert (out / 'racer/1.html').read_text() == 'player page' and (out / 'data/players/1.json').read_text() == '[1,2]'
+    assert (directory / 'players' / 'files' / 'racer' / '1.html').read_text() == 'player page'   # キャッシュも壊れない
+
+
+def test_restore_still_replaces_a_different_file(tmp_path):
+    from scraper.build_cache import TMP_SUFFIX, restore_file
+    src, dest = tmp_path / 'cache.html', tmp_path / 'out' / 'page.html'
+    src.write_text('new', encoding='utf-8')
+    dest.parent.mkdir()
+    dest.write_text('old', encoding='utf-8')
+    restore_file(src, dest)
+    assert dest.read_text() == 'new' and os.path.samefile(src, dest)
+    assert not dest.with_name(dest.name + TMP_SUFFIX).exists()
+    restore_file(src, dest)   # 同じファイル：何もしない
+    assert dest.read_text() == 'new' and not dest.with_name(dest.name + TMP_SUFFIX).exists()

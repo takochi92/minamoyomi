@@ -13,6 +13,7 @@ import subprocess
 import time
 
 VERSION = 'public-build-v1'
+TMP_SUFFIX = '.build-cache-tmp'   # 戻すときの一時ファイル。公開には送らない（tools/deploy_site.py）
 
 
 def digest(value):
@@ -66,13 +67,22 @@ def restore_file(source, target):
     Replace the target atomically; never truncate another link to cache data.
     """
     target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(target.name + '.build-cache-tmp')
+    temporary = target.with_name(target.name + TMP_SUFFIX)
     temporary.unlink(missing_ok=True)
+    # 同じ回の2回目の生成（update の先の公開→通常の公開）では、target はもうキャッシュと同じファイル（ハードリンク）。
+    # 同じファイルどうしの rename は何もしないので、一時ファイルが残る（2026-12-28：選手ページ・選手の全出走結果・
+    # データバンクがそれぞれ2倍になり、送るファイルが 23,320 で Cloudflare の上限2万を超えた）。同じなら戻さない。
+    try:
+        if os.path.samefile(source, target):
+            return
+    except OSError:
+        pass
     try:
         os.link(source, temporary)
     except OSError:
         shutil.copyfile(source, temporary)
     temporary.replace(target)
+    temporary.unlink(missing_ok=True)   # 念のため（rename が何もしなかったときに残さない）
 
 
 class BuildCache:

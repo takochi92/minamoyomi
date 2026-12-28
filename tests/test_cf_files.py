@@ -188,3 +188,25 @@ def test_sitegen_records_what_it_made(tmp_path):
     src =(ROOT / 'scraper' / 'sitegen.py').read_text(encoding='utf-8')
     main = src[src.index('def main():'):]
     assert main.index('s.write()') < main.index('record_made(s)')   # 書いたあとに一覧を残す
+
+
+def test_deploy_site_never_sends_build_cache_temporary_files(tmp_path, monkeypatch, capsys):
+    """12/28 #18433：deploy files 23,320。racer/ 6,918・data/players/ 6,846・database/ 3,447・data/database/ 744 が
+    それぞれ本当の数の2倍（build_cache の一時ファイル）。build_cache で直したうえで、残っていても送らない。"""
+    sys.path.insert(0, str(ROOT))
+    from tools import deploy_site as D
+    site = _site_dir(tmp_path)
+    for rel in ('racer/1.html', 'racer/1.html.build-cache-tmp', 'data/players/1.json', 'data/players/1.json.build-cache-tmp',
+                'database/a.html.build-cache-tmp'):
+        p = site / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text('x', encoding='utf-8')
+    r = D.build(site, tmp_path / 'dist')
+    assert r['tmp_not_sent'] == 3 and dict(r['tmp_by_category']) == {'racer/': 1, 'data/players/': 1, 'database/': 1}
+    assert r['total'] == 8   # 6（_site_dir）＋ racer/1.html ＋ data/players/1.json
+    dist = tmp_path / 'dist'
+    assert (dist / 'racer' / '1.html').exists() and not (dist / 'racer' / '1.html.build-cache-tmp').exists()
+    assert not list(dist.rglob('*.build-cache-tmp'))
+    assert D.main([str(site), str(dist)]) == 0
+    out = capsys.readouterr().out
+    assert 'build_cache temporary files not sent: 3' in out and '一時ファイル（送らない）3' in out
