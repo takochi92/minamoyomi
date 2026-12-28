@@ -90,6 +90,11 @@ def summarize(race: dict) -> dict:
     """index.json に載せる軽量サマリ。"""
     pred = race.get("prediction") or {}
     s = {"rno": race["rno"], "deadline": race["deadline"], "stage": pred.get("stage", "")}
+    # 天候などの遅れ・中止（race_status）。結果ページの「レース中止」も中止として出す
+    if race.get("deadline_sched"):
+        s["sched"] = race["deadline_sched"]
+    if race.get("stopped") or (race.get("result") or {}).get("cancelled"):
+        s["cancelled"] = race.get("stopped") or "中止"
     if pred:
         s["confidence"] = pred["confidence"]["label"]
         s["pts"] = [len(pred["bets"]["main"]), len(pred["bets"]["sub"])]
@@ -655,6 +660,29 @@ def prune(today: str):
             shutil.rmtree(p)
 
 
+def refresh_status(f, date: str, idx: dict, now: datetime) -> list:
+    """公式トップ（1回）で各場の状態と次のレースの締切を読み、直前情報の締切の表と合わせて、遅れ・中止を index とレースに入れる。
+    読めなかったときは中止の状態をそのまま残す（締切の遅れは直前情報の表だけで当てる）。変えた (場, R) を返す"""
+    from . import race_status
+    statuses = None
+    if idx and idx.get("date") == date and not getattr(f, "exhausted", False):
+        try:
+            statuses = race_status.parse_index_status(f.index(date))
+        except Exception:
+            traceback.print_exc()
+    try:
+        changed = race_status.apply(idx, DATA / "races" / date, statuses, now)
+    except Exception:
+        traceback.print_exc()
+        return []
+    for jcd, rno in changed:
+        v = next(x for x in idx["venues"] if x["jcd"] == jcd)
+        r = next(x for x in v["races"] if x["rno"] == rno)
+        print(f"status {jcd}-{rno}: deadline {r['deadline']}" + (f" (sched {r['sched']})" if r.get("sched") else "")
+              + (f" {r['cancelled']}" if r.get("cancelled") else ""), flush=True)
+    return changed
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--now", help="JST 時刻 (例 2026-09-25T15:30)")
@@ -733,6 +761,7 @@ def main(argv=None):
         list(ex.map(one, jobs))
     for v in idx["venues"]:
         v["races"] = [summaries.get((v["jcd"], r["rno"]), r) for r in v["races"]]
+    refresh_status(f, date, idx, now)
 
     idx["updated_at"] = now.strftime("%Y-%m-%dT%H:%M")
     _save(DATA / "index.json", idx)
@@ -801,6 +830,10 @@ def main_near(f, idx, date: str, now: datetime, started: float) -> int:
         if summaries:
             for v in idx["venues"]:
                 v["races"] = [summaries.get((v["jcd"], r["rno"]), r) for r in v["races"]]
+        # 天候などの遅れ・中止は、変わったらすぐ出したいので先の公開の対象にする
+        if refresh_status(f, date, idx, now):
+            changed = True
+        if summaries or changed:
             if changed:
                 idx["updated_at"] = stamp
             _save(DATA / "index.json", idx)

@@ -1424,3 +1424,14 @@ h1 small{font-size:.5em;color:var(--ink2);font-weight:500;margin-left:6px}
      下げる top ではなくヘッダーの中の余白にして、ヘッダーの色で塗る（止まったときの下端の位置は今と同じ） */
   .top{top:0;padding-top:env(safe-area-inset-top,0px);background:#05080B;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
+
+/* 天候などによる中止・締切の遅れ（2026-12-28）：トップ・場・レースページの上に、目立つ色の帯で出す（race_status） */
+.race-alert{border:1px solid rgba(240,106,62,.6);background:rgba(240,106,62,.13);border-radius:12px;padding:10px 14px;margin:10px 0}
+.race-alert h2{margin:0 0 6px;font-size:15px;color:#FF9A70}
+.race-alert h2 small{font-size:11px;color:var(--ink2);font-weight:500;margin-left:6px}
+.race-alert ul{margin:0;padding:0;list-style:none;display:grid;gap:5px}
+.race-alert li b{display:inline-block;min-width:3em;margin-right:8px;padding:0 6px;border-radius:6px;background:#E3572B;color:#fff;font-size:12px;text-align:center}
+.race-alert li.ra-late b{background:#B8862A}
+.race-alert p{margin:0}
+.ra-pill{background:#E3572B;color:#fff}
+.ra-sched{color:#FFB08A;font-size:11px;margin-left:4px}
