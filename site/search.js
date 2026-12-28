@@ -4,6 +4,8 @@
   var PAGE = 100;
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  // 選手名の字間スペース（「江 口 晃 生」）を詰める。リンク文字だけ（URL・検索の当て方は変えない）。2026-12-28
+  function tight(s) { return String(s == null ? "" : s).replace(/([一-龥々〆ヵヶぁ-んァ-ヶー])[ 　]+(?=[一-龥々〆ヵヶぁ-んァ-ヶー])/g, "$1"); }
   // ひらがな→カタカナ、半角カナ→全角、空白なし
   function norm(s) {
     s = String(s || "").normalize("NFKC").replace(/[\s　・]/g, "").toLowerCase();
@@ -37,7 +39,7 @@
   }
   function rowH(r) {
     return '<tr data-t="' + r.t + '"' + (Fav.has(r.t) ? ' class="is-fav"' : "") + '><td><button type="button" class="fav-btn sm" data-toban="' + r.t + '" data-name="' + esc(r.n) + '">☆</button></td>' +
-      '<td><a href="' + ROOT + 'racer/' + r.t + '"><b>' + esc(r.n) + '</b></a><span class="sub rk"> ' + r.t + (r.l ? " 女子" : "") + (r.historical?' · 過去掲載':'') + "</span></td><td>" + esc(r.c) + "</td><td>" + esc(r.b) + '</td>' + (DATA.hasKi ? '<td class="r num">' + (r.ki || "-") + "</td>" : "") +
+      '<td><a href="' + ROOT + 'racer/' + r.t + '"><b>' + esc(tight(r.n)) + '</b></a><span class="sub rk"> ' + r.t + (r.l ? " 女子" : "") + (r.historical?' · 過去掲載':'') + "</span></td><td>" + esc(r.c) + "</td><td>" + esc(r.b) + '</td>' + (DATA.hasKi ? '<td class="r num">' + (r.ki || "-") + "</td>" : "") +
       '<td class="r num">' + (r.w >= 0 ? r.w.toFixed(2) : "-") + '</td><td class="tod">' + todChips(r) + "</td></tr>";
   }
   var shown = PAGE;
@@ -111,7 +113,7 @@
       ts.sort(function (a, b) { return (R[b] ? 1 : 0) - (R[a] ? 1 : 0) || (+a) - (+b); });
       el.innerHTML = '<div class="tbl-wrap"><table class="sx-tbl"><thead><tr><th></th><th>名前</th><th>級</th><th>支部</th><th class="r">勝率</th><th>今日</th></tr></thead><tbody>' + ts.map(function (t) {
         var x = byT[t] || {};
-        return '<tr><td><button type="button" class="fav-btn sm" data-toban="' + esc(t) + '" data-name="' + esc(F[t].name) + '">★</button></td><td><a href="' + ROOT + 'racer/' + esc(t) + '"><b>' + esc(F[t].name) + '</b></a><span class="sub rk"> ' + esc(t) + "</span></td><td>" + esc(x.c || "") + "</td><td>" + esc(x.b || "") +
+        return '<tr><td><button type="button" class="fav-btn sm" data-toban="' + esc(t) + '" data-name="' + esc(F[t].name) + '">★</button></td><td><a href="' + ROOT + 'racer/' + esc(t) + '"><b>' + esc(tight(F[t].name)) + '</b></a><span class="sub rk"> ' + esc(t) + "</span></td><td>" + esc(x.c || "") + "</td><td>" + esc(x.b || "") +
           '</td><td class="r num">' + (x.w >= 0 ? x.w.toFixed(2) : "-") + '</td><td class="tod">' + (Fav.chips(R[t]) || '<span class="sub">-</span>') + "</td></tr>";
       }).join("") + "</tbody></table></div><p class=\"sub\">★を押すとお気に入りから外れます。保存先は<a href=\"" + ROOT + "mynote\">マイノート</a>のログイン状態で確認できます。ファイルへのバックアップも利用できます。</p>";
       Fav.bind(el);
