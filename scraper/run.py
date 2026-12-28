@@ -205,6 +205,11 @@ ODDS_EARLY_MAX_COUNT = 250  # 1回の更新で、公式への取得がこの回�
 # --phase near で先に取るレース：締切35分前〜締切（直前情報・オッズ）と、締切後30分まで（結果）
 NEAR_BEFORE_MIN = 35
 NEAR_AFTER_MIN = 30
+# 結果を取りに行くのは締切の何分後からか。公式の結果は締切の5.2〜6.3分後に出た（2026-12-28 昼の4レースを30秒おきに実測）。
+# 6分だと数秒早くて空振りし、次の回（約10分後）まで待つことがあるので7分。以前は12分後からで、更新の間隔と合わせて
+# 結果の表示が締切の20〜35分後になり、次のレースの締切が赤くなる（10分前）までに間に合わなかった。
+# 出ていなければ次の回にもう一度読む（1回1件。12回まで）
+RESULT_AFTER_MIN = 7
 # rest の最後の、展示の表示用の再確認（締切25分前〜締切で、展示タイムがまだのレースだけ。1レース1回）
 RECHECK_BEFORE_MIN = 25
 RECHECK_MAX_REQUESTS = 30   # 1回の更新での上限（400回の上限の内側）
@@ -230,7 +235,7 @@ def rest_estimate(date: str, idx: dict, now: datetime, done: set) -> int:
                 early = race.get("odds_early")
                 if not early or _age_min(date, early.get("at", ""), now) >= ODDS_EARLY_EVERY:
                     n += 2
-            elif (now >= dl + timedelta(minutes=12) and not outcome.get("finished")
+            elif (now >= dl + timedelta(minutes=RESULT_AFTER_MIN) and not outcome.get("finished")
                   and not outcome.get("cancelled") and race.get("result_tries", 0) < 12):
                 n += 2
     return n
@@ -483,7 +488,7 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime) -> dict
 
     # 3) 結果
     outcome = race.get("result") or {}
-    if (now >= dl + timedelta(minutes=12) and not outcome.get("finished")
+    if (now >= dl + timedelta(minutes=RESULT_AFTER_MIN) and not outcome.get("finished")
             and not outcome.get("cancelled") and race.get("result_tries", 0) < 12):
         res = parse.parse_result(f.result(jcd, rno, date))
         race["result_tries"] = race.get("result_tries", 0) + 1
