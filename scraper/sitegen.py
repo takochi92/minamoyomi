@@ -53,6 +53,7 @@ RACE_KEEP_DAYS = 30
 #  レース：今日を含む直近7日（30日で消えるので、古い分は 404 の元になる）
 #  選手の絞り込み（名簿＋直近5年）は、ビルドキャッシュで選手ページを作り直さない回にも同じ結果になる作りが要るので保留
 SITEMAP_RACE_DAYS = 7
+from .race_days import RACE_PAGE_DAYS  # noqa: E402  レースのページを作る日数（Cloudflare Pages の2万ファイル。race_days.py に説明）
 # AIの「バフ」：予想の各要素（prediction.boats[].parts、1着の強さへの寄与）を5つにまとめる。
 # しきい値は確定オッズのある期間の展示ありレースで、上位15%（▲）と上位4%（▲▲）（モーターは乗り手を差し引いた評価のモデルで計算）。4つ以上そろうのは約0.8%の艇（20レースに1回ほど）
 BUFF = {"展示": (["展示タイム", "展示のいつもとの差", "展示で壁より速い"], 0.257, 0.400),
@@ -362,7 +363,14 @@ class Site:
             return None
         return v[0], v[1], v[2], overperf.score(v[1], v[2])
 
+    def race_page_from(self):
+        """レースのページを作るいちばん古い日（RACE_PAGE_DAYS）"""
+        today = (getattr(self, "idx", None) or {}).get("date") or self.now.strftime("%Y%m%d")
+        return (datetime.strptime(today, "%Y%m%d") - timedelta(days=RACE_PAGE_DAYS - 1)).strftime("%Y%m%d")
+
     def race_link(self, page, d, jcd, rno):
+        if d < self.race_page_from():   # ページを作らない古い日は、その日の開催ページの場の位置へ
+            return page.u(f"races/{d}.html") + f"#v{jcd}"
         return page.u(f"race/{d}/{SLUG[jcd]}-{rno}.html")
 
     def databank_ready(self):
@@ -2578,7 +2586,10 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             names = "".join(f'<li>{bt(b["frame"])}<span>{who(b)}</span><small>{e(b.get("class", ""))}</small></li>' for b in boats) or f'<li class="sub">{"出走表未保存" if past else "出走表は締切2時間前ごろに表示"}</li>'
             nav = (f'<a href="{href}#kekka">出走・結果を見る</a>' if race.get('_archive_results_only') else
                    f'<a href="{href}#yoso">予想</a><a href="{href}#setsukan">今節</a><a href="{href}#tenji">展示</a><a href="{href}#odds">オッズ</a><a href="{href}#kekka">結果</a>')
-            out.append(f'<article class="rcard2"><header><a href="{href}"><b>{r["rno"]}R</b></a><small>{e(race.get("race_name", ""))}</small></header>'
+            if d < self.race_page_from():
+                nav = ''   # レースのページを作らない古い日（RACE_PAGE_DAYS）。結果と6人はこのカードで見られる
+            head = f'<a href="{href}"><b>{r["rno"]}R</b></a>' if nav else f'<b>{r["rno"]}R</b>'
+            out.append(f'<article class="rcard2"><header>{head}<small>{e(race.get("race_name", ""))}</small></header>'
                        f'<div class="rc-st"><span class="st">{st}</span><span class="marks">{"".join(marks)}</span></div><ul class="names">{names}</ul>'
                        f'<nav class="go{" fin" if fin else ""}{" archive-result-go" if race.get("_archive_results_only") else ""}">{nav}</nav></article>')
         return "".join(out)
@@ -2971,7 +2982,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             rows = "".join(f'<tr><td>{lab}</td><td class="r num">{w[k + "races"]:,}</td><td class="r num">{w[k + "hits"]:,}<br><small class="sub">{share.pct(w[k + "hits"], w[k + "races"])}</small></td><td class="r num">{roi(w[k + "return"], w[k + "invest"])}</td></tr>'
                            for lab, k in (("本線・押さえ", ""), ("自信あり", "rc_"), ("イン軸3点", "h_")) if w[k + "races"])
             best = "".join(f'<li><a href="{page.u(f"race/{b["date"]}/{SLUG[b["jcd"]]}-{b["rno"]}.html")}">{jdate(b["date"])} {e(b["venue"])}{b["rno"]}R</a> {combo(b["combo"])} <b class="num">{yen(b["payout"])}</b></li>'
-                           if b.get("jcd") in SLUG and b["date"] >= (self.now - timedelta(days=RACE_KEEP_DAYS)).strftime("%Y%m%d") else
+                           if b.get("jcd") in SLUG and b["date"] >= self.race_page_from() else
                            f'<li>{jdate(b["date"])} {e(b["venue"])}{b["rno"]}R {combo(b["combo"])} <b class="num">{yen(b["payout"])}</b></li>' for b in w["best"][:3])
             secs.append(f'<section class="panel" style="display:grid;gap:8px"><h2>{head} <small>{w["days"]}日分</small></h2>'
                         f'<div class="tbl-wrap"><table><thead><tr><th></th><th class="r">レース</th><th class="r">的中</th><th class="r">回収率</th></tr></thead><tbody>{rows}</tbody></table></div>'
@@ -3211,7 +3222,10 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
             self.racers.update(self.race_roster)
         cache = getattr(self, 'build_cache', None)
         import hashlib
+        oldest = self.race_page_from()
         for day, races in sorted(self.day_races.items()):
+            if day < oldest:
+                continue   # RACE_PAGE_DAYS より古い日はページを作らない（開催ページ・結果・選手の集計にはデータを使う）
             def render_day():
                 for race in races:
                     if race.get('racelist') or race.get('result'):
@@ -3333,6 +3347,15 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
             children.append(f'<sitemap><loc>{e(SITE_URL)}/{path}</loc></sitemap>')
         self.put("sitemap.xml", f'{xml}<sitemapindex {ns}>{"".join(children)}</sitemapindex>')
         self.put("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {SITE_URL}/sitemap.xml\n")
+        self.put("_redirects", self.redirects())
+
+    def redirects(self):
+        """Cloudflare Pages の _redirects。レースのページを作らない古い日（RACE_PAGE_DAYS より前、1か月以内）の
+        レースの URL は、その日の開催ページへ 301（URL が 404 にならない）。1日1行（動的な規則の上限は100）"""
+        from .race_days import days
+        today = self.idx.get("date") or self.now.strftime("%Y%m%d")
+        oldest = self.race_page_from()
+        return "".join(f"/race/{d}/*  /races/{d}  301\n" for d in days(today) if d < oldest)
 
     def build(self, cache=None):
         self.build_cache = cache

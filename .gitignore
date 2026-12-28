@@ -50,3 +50,6 @@ site/players*.html
 site/races.html
 site/races/
 site/img/slit-boat-*.svg
+site/_redirects
+# Cloudflare Pages に送るフォルダ（tools/deploy_site.py が site/ からハードリンクで作る）
+/dist/

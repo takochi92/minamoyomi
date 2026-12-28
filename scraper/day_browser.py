@@ -98,7 +98,7 @@ def result_page(site, race):
 
 
 def build(site):
-    from .sitegen import DATA, Page, SLUG, VENUES, SITE_NAME, e
+    from .sitegen import DATA, Page, SLUG, VENUES, SITE_NAME, RACE_PAGE_DAYS, e
     today = site.idx.get('date') or site.now.strftime('%Y%m%d')
     first, _ = bounds(today)
     for (date, jcd, no), row in saved_results(DATA, today).items():
@@ -108,7 +108,8 @@ def build(site):
         if not any(r['jcd'] == jcd and r['rno'] == no for r in existing):
             race = result_race(site, row)
             existing.append(race)
-            result_page(site, race)
+            if date >= site.race_page_from():   # レースのページは直近 RACE_PAGE_DAYS 日だけ（Cloudflare の2万ファイル）
+                result_page(site, race)
     choices = list(days(today))
     for date in choices:
         if date == today:
@@ -141,7 +142,8 @@ def build(site):
         next_link = f'<a href="{page.u("index.html") + "#held-races" if nxt == today else page.u("races/" + nxt + ".html")}">翌日 →</a>'
         body = (f'<h1>{iso(date)}の開催</h1>{date_picker(page, today, date)}'
                 f'<nav class="archive-day-nav">{prev_link}{next_link}</nav>'
-                '<p class="archive-note">過去1か月の保存済み情報です。予想・展示・オッズは保存のある項目を表示します。</p>'
+                '<p class="archive-note">過去1か月の保存済み情報です。予想・展示・オッズは保存のある項目を表示します。'
+                + (f'レースごとのページは直近{RACE_PAGE_DAYS}日分です。' if date < site.race_page_from() else '') + '</p>'
                 + (f'<div class="archive-venues">{"".join(tiles)}</div>{"".join(sections)}' if sections else
                    '<p class="panel empty">この日の保存データはありません。別の日付を選んでください。</p>'))
         site.put(page.path, page.render(iso(date) + 'の開催・レース｜' + SITE_NAME, '保存済みの過去レースを日付で確認。', body,
