@@ -222,6 +222,22 @@ RECHECK_BUDGET = 45         # 秒
 # 残りの取得がこれより少ない回は、先の公開をしない（すぐ通常の公開が来るので、公開を2回にすると回が長くなるだけ）
 EARLY_PUBLISH_MIN_REST = 40  # 取得の回数の見積もり（1回約1秒）
 PHASE_STATE = Path(os.environ.get("RUN_PHASE_STATE", ROOT / ".cache" / "run_phase.json"))
+# 遅れの見張り（tools/delay_monitor.py）への記録。公開はしない（同じ回の見張りが読むだけ）
+MONITOR_DIR = Path(os.environ.get("TEILOG_MONITOR_DIR", ROOT / ".cache" / "monitor"))
+STATUS_OK: list = []   # この回に公式トップ（遅れ・中止）を読めたか（refresh_status が足す）
+
+
+def monitor_record(phase: str, f, inherited: int = 0) -> None:
+    """この回の公式への読みの回数・失敗・時間切れ・公式トップを読めたかを残す。失敗しても取得は止めない"""
+    try:
+        MONITOR_DIR.mkdir(parents=True, exist_ok=True)
+        rec = {"phase": phase, "requests": max(0, int(getattr(f, "count", 0)) - inherited), "errors": int(getattr(f, "errors", 0)),
+               "exhausted": bool(getattr(f, "exhausted", False))}
+        if STATUS_OK:
+            rec["status_ok"] = all(STATUS_OK)
+        (MONITOR_DIR / f"run-{phase}.json").write_text(json.dumps(rec), encoding="utf-8")
+    except Exception:
+        traceback.print_exc()
 
 
 def rest_estimate(date: str, idx: dict, now: datetime, done: set) -> int:
@@ -673,7 +689,9 @@ def refresh_status(f, date: str, idx: dict, now: datetime) -> list:
     if idx and idx.get("date") == date and not getattr(f, "exhausted", False):
         try:
             statuses = race_status.parse_index_status(f.index(date))
+            STATUS_OK.append(True)
         except Exception:
+            STATUS_OK.append(False)
             traceback.print_exc()
     try:
         changed = race_status.apply(idx, DATA / "races" / date, statuses, now)
@@ -705,6 +723,7 @@ def main(argv=None):
         return main_near(f, idx, date, now, started)
     # rest：同じ回の near の分を引き継ぐ（取ったレースは飛ばす。回数と時間の上限は2回の合計で守る）
     done = set()
+    inherited = 0
     if a.phase == "rest":
         state = _load(PHASE_STATE) or {}
         try:
@@ -715,6 +734,7 @@ def main(argv=None):
             done = set(state.get("done") or [])
             if hasattr(f, "count"):
                 f.count = max(getattr(f, "count", 0), int(state.get("count") or 0))
+                inherited = f.count
             if hasattr(f, "budget"):
                 f.budget = max(30.0, f.budget - float(state.get("elapsed") or 0))
         try:
@@ -788,6 +808,7 @@ def main(argv=None):
     arechu_pick.update_ledger(DATA, sorted({date, (datetime.strptime(date, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")}))
     prune(date)
     print(f"done: {f.count} requests in {time.time() - getattr(f, 'started', time.time()):.0f}s{' (budget reached; rest next run)' if f.exhausted else ''}", flush=True)
+    monitor_record(a.phase, f, inherited)
     if a.phase == "rest":
         # 公開の直前に、展示の表示用の再確認（上限 400 回の内側で、最大 30 回・45 秒）
         allow = min(RECHECK_MAX_REQUESTS, a.max_requests - int(getattr(f, "count", 0)))
@@ -853,6 +874,7 @@ def main_near(f, idx, date: str, now: datetime, started: float) -> int:
     if out:
         with open(out, "a", encoding="utf-8") as fh:
             fh.write(f"near_changed={str(changed).lower()}\npublish_early={str(publish).lower()}\n")
+    monitor_record("near", f)
     print(f"near: {len(processed)} race(s), {getattr(f, 'count', 0)} requests in {elapsed:.0f}s, changed={changed}, "
           f"rest estimate {rest} requests, publish_early={publish}", flush=True)
     return 0

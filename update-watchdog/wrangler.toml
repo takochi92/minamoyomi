@@ -9,6 +9,8 @@ crons = ["* * * * *"]
 [vars]
 DISPATCH_TOKEN_EXPIRES_ON = "2027-01-25"
 ADMIN_ALERTS_ENABLED = "true"
+# 表示の遅れの見張り（monitor.json を毎分読み、判定が変わったときだけ知らせる。2026-12-30）
+DELAY_MONITOR_ENABLED = "true"
 
 [[durable_objects.bindings]]
 name = "UPDATE_MONITOR"

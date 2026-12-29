@@ -27,6 +27,7 @@ class Fetcher:
         self.s.mount("https://", adapter)
         self.s.headers.update({"User-Agent": UA, "Accept-Language": "ja"})
         self.count = 0
+        self.errors = 0          # 2回やっても取れなかった読みの数（遅れの見張り tools/delay_monitor.py が見る）
         self.max_requests = max_requests
         self.started = time.time()
         self.budget = BUDGET if budget is None else budget
@@ -58,6 +59,7 @@ class Fetcher:
                 return r.text
             except requests.RequestException:
                 if attempt == 1:
+                    self.errors += 1
                     raise
                 time.sleep(2)
         raise RuntimeError("unreachable")
