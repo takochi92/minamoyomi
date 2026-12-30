@@ -117,6 +117,9 @@ jobs:
       # 25分の上限で取り消されるまで取得・公開が31分止まり、大村10R の結果が締切38分後まで出なかった）。
       # 上限は、ふだんの最長（日付切替・全部作り直しの回を含む）の約2倍。打ち切った回も、最後の「次の更新を起動」は動く。
       # checkout：git は 1KB/秒未満が60秒続いたら打ち切る（checkout の中のやり直しが効く）。それでも4分で終わらなければ1回やり直す。
+      # ref：起動された時点のコミットではなく、始まった時点の main を取る（2026-12-30 11:59 に起動された回は、前の回が終わる
+      # 12:07 まで待ってから、11:59 のデータで始まった。コミットの「git pull -X theirs」で、その古い一覧が新しい一覧を上書きし、
+      # 7レースの結果が一覧から消えた。前の回の途中で起動された回（schedule・ほかのワークフローの起動）はいつもこうなる）
       - name: リポジトリを取得
         id: checkout
         continue-on-error: true
@@ -126,6 +129,7 @@ jobs:
           GIT_HTTP_LOW_SPEED_LIMIT: '1000'
           GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
+          ref: ${{ github.ref }}
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -140,6 +144,7 @@ jobs:
           GIT_HTTP_LOW_SPEED_LIMIT: '1000'
           GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
+          ref: ${{ github.ref }}
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*

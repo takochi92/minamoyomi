@@ -275,6 +275,35 @@ def rest_estimate(date: str, idx: dict, now: datetime, done: set) -> int:
     return n
 
 
+def fetch_order(date: str, deadline: str, now: datetime, phase: str = "all") -> tuple:
+    """取得する順番の鍵。ふだんは締切の近い順（前後とも）。
+    速い経路（fast）は1周60秒で打ち切るので、締切の近い順だけだと、締切35分より先のレースの表示用オッズ（10分おき・2回ずつ）で
+    毎周の時間を使い切り、締切30分を過ぎて結果がまだのレースに届かない（2026-12-30 本番：7レースの結果が2時間出なかった）。
+    fast では「締切35分前より先のレース」を最後に回す（締切を過ぎて結果がそろったレースは公式を読まないので、前に置いても時間を使わない）"""
+    dl = _dl(date, deadline)
+    far = phase == "fast" and dl - timedelta(minutes=NEAR_BEFORE_MIN) > now
+    return (far, abs((dl - now).total_seconds()))
+
+
+def summary_from_file(date: str, jcd: str, r: dict) -> dict:
+    """この回に処理しなかったレース（取得の上限で打ち切り・rest の near 分）の一覧の行を、レースのデータから作り直す。
+    一覧の行は前の回の index.json のままだと、待たされた回が古いデータで始まって新しい一覧を上書きしたとき（2026-12-30 11:59 の回）、
+    結果のないままの行が、そのレースを読み直すまで残る。締切・遅れ・中止（refresh_status が入れる）は一覧の値を残す"""
+    race = _load(race_path(date, jcd, r["rno"]))
+    if not race or race.get("rno") != r["rno"]:
+        return r
+    try:
+        s = summarize(race)
+    except Exception:
+        return r
+    for k in ("deadline", "sched", "cancelled"):
+        if k in r:
+            s[k] = r[k]
+    if "sched" not in r:
+        s.pop("sched", None)
+    return s
+
+
 def has_exhibit(before) -> bool:
     """直前情報に展示タイムが1艇でもあるか"""
     return any(b.get("exhibit_time") for b in (before or {}).get("boats", []))
@@ -810,7 +839,7 @@ def main(argv=None):
 
     # 締切の近い順に処理（リクエスト上限に達しても直近レースを優先）
     jobs = [(v, r) for v in idx["venues"] for r in v["races"] if f'{v["jcd"]}-{r["rno"]}' not in done]
-    jobs.sort(key=lambda x: abs((_dl(date, x[1]["deadline"]) - now).total_seconds()))
+    jobs.sort(key=lambda x: fetch_order(date, x[1]["deadline"], now, a.phase))
     summaries = {}
     from . import motor, motor_generation
     from .race_days import save_index
@@ -833,7 +862,7 @@ def main(argv=None):
     with ThreadPoolExecutor(WORKERS) as ex:
         list(ex.map(one, jobs))
     for v in idx["venues"]:
-        v["races"] = [summaries.get((v["jcd"], r["rno"]), r) for r in v["races"]]
+        v["races"] = [summaries.get((v["jcd"], r["rno"])) or summary_from_file(date, v["jcd"], r) for r in v["races"]]
     refresh_status(f, date, idx, now)
 
     idx["updated_at"] = now.strftime("%Y-%m-%dT%H:%M")
