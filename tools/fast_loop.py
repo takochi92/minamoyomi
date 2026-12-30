@@ -17,8 +17,13 @@
   - 締切まわりのレースがない時間（朝・夜）は何もせず、今までの手順（先の取得・残りの取得）に任せる（mode=legacy）。
   - 1回も公開できなかったとき（wrangler を入れられない等）は終了コード1。update は今までの手順で続ける。
 
+  - 待たされた回（前の回が走っている間に起動された回）は、待った分だけ短くする（下の UPDATE_QUEUED）。
+    update-watchdog は「実行の開始（GitHub が受け付けた時刻）」から20分で「止まった」とみなすため（2026-12-30 11:59 に
+    起動された回は8分待って15分走り、23分になった）。時間が足りないときも取得は1回して、今までの長い手順は動かさない。
+
 出力（GITHUB_OUTPUT）：mode=fast|legacy、cycles=公開した周の数、cache_changed=true|false
-環境（GITHUB_ENV へ）：FAST_CYCLE_STARTED（最後の取得の開始。最後の見張りが「1周の長さ」に使う）
+環境（GITHUB_ENV へ）：FAST_CYCLE_STARTED（最後の取得の開始。最後の見張りが「1周の長さ」に使う）、
+  UPDATE_QUEUED（GitHub が実行を受け付けた時刻。待たされていなければ書かない。--rebuild-budget も使う）
 記録：.cache/monitor/fast.json（周ごとの時刻と秒数）。最後に ::notice 1行（注記は権限なしで API から読める）。
 """
 from __future__ import annotations
@@ -113,8 +118,10 @@ class Loop:
         self.clock, self.runner, self.sleep = clock, runner, sleep
         s = lambda k: setting(self.env, k)
         self.started = float(self.env['UPDATE_STARTED']) if str(self.env.get('UPDATE_STARTED', '')).isdigit() else clock()
-        self.loop_until = self.started + s('FAST_LOOP_MINUTES') * 60
-        self.job_limit = self.started + s('FAST_JOB_LIMIT_MINUTES') * 60
+        # 回の長さは、GitHub が実行を受け付けた時刻から数える（待たされた回は、待った分だけ短くする）
+        self.origin = run_origin(self.env, self.started)
+        self.loop_until = self.origin + s('FAST_LOOP_MINUTES') * 60
+        self.job_limit = self.origin + s('FAST_JOB_LIMIT_MINUTES') * 60
         self.final = s('FAST_FINAL_MINUTES') * 60
         self.fetch_budget, self.max_requests = s('FAST_FETCH_BUDGET'), s('FAST_MAX_REQUESTS')
         self.rebuild_cap, self.min_period, self.commit_every = s('FAST_REBUILD_CAP'), s('FAST_MIN_PERIOD'), s('FAST_COMMIT_EVERY')
@@ -235,7 +242,7 @@ class Loop:
         until = self.loop_until
         if self.pending_rebuild > self.rebuild_cap:
             until = min(until, self.job_limit - self.final - self.pending_rebuild * 1.2 - self.estimate_fetch())
-            until = max(until, self.started + 4 * 60)
+            until = max(until, min(self.loop_until, self.started + 4 * 60))
         return until
 
     def run(self) -> int:
@@ -298,13 +305,41 @@ def write_github(path, rows):
                 f.write(f'{k}={v}\n')
 
 
+def run_origin(env, started: float) -> float:
+    """回の長さを数える起点。UPDATE_QUEUED（GitHub が実行を受け付けた時刻）が開始より前なら、そちら"""
+    q = str(env.get('UPDATE_QUEUED', ''))
+    return min(started, float(q)) if q.isdigit() else started
+
+
+def queued_at(env, request=None) -> float | None:
+    """GitHub がこの実行を受け付けた時刻（run_started_at・UNIX 秒）。読めなければ None（そのときは今までどおり開始から数える）"""
+    repo, run_id, token = env.get('GITHUB_REPOSITORY'), env.get('GITHUB_RUN_ID'), env.get('GITHUB_TOKEN')
+    if not (repo and run_id and token):
+        return None
+    try:
+        if request is None:
+            import urllib.request
+            req = urllib.request.Request(f'https://api.github.com/repos/{repo}/actions/runs/{run_id}', headers={
+                'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Authorization': 'Bearer ' + token})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                run = json.loads(r.read())
+        else:
+            run = request(repo, run_id)
+        at = run.get('run_started_at') or run.get('created_at')
+        return datetime.fromisoformat(at.replace('Z', '+00:00')).timestamp()
+    except Exception:
+        return None
+
+
 def rebuild_budget(env, now=None, reserve=150.0) -> int:
     """update の生成の手順に渡す、作り直しに使ってよい秒数（回全体を FAST_JOB_LIMIT_MINUTES 分に収める）。
     回の早いうち（先の公開）なら大きく、終わりのほう（最後の公開）なら小さい。足りない分は前の版のまま出して、次の回に作り直す。
-    12/30 09:08 の回は、コミットで取り込んだマージのために最後の生成が 451秒かかり、回が16分になった"""
+    12/30 09:08 の回は、コミットで取り込んだマージのために最後の生成が 451秒かかり、回が16分になった。
+    待たされた回は、GitHub が受け付けた時刻（UPDATE_QUEUED）から数える"""
     started = float(env['UPDATE_STARTED']) if str(env.get('UPDATE_STARTED', '')).isdigit() else None
     if started is None:
         return 900
+    started = run_origin(env, started)
     now = time.time() if now is None else now
     return max(30, int(started + setting(env, 'FAST_JOB_LIMIT_MINUTES') * 60 - now - reserve))
 
@@ -327,6 +362,12 @@ def main(env=None) -> int:
         print('速い経路：締切まわりのレースがないので、今までの手順にします', flush=True)
         write_github(env.get('GITHUB_OUTPUT'), {'mode': 'legacy', 'cycles': 0})
         return 0
+    started = float(env['UPDATE_STARTED']) if str(env.get('UPDATE_STARTED', '')).isdigit() else time.time()
+    q = queued_at(env)
+    if q is not None and q < started - 30:
+        env['UPDATE_QUEUED'] = str(int(q))
+        write_github(env.get('GITHUB_ENV'), {'UPDATE_QUEUED': int(q)})
+        print(f'速い経路：この実行は {round((started - q) / 60, 1)}分待たされたので、その分だけ短くします', flush=True)
     loop = Loop(env)
     rc = loop.run()
     mode = 'fast' if rc == 0 else 'failed'
