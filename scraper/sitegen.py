@@ -3401,27 +3401,40 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
             f.write_bytes(b)
         cache = getattr(self, 'build_cache', None)
         if cache:
-            cache.phase(self, 'archive-assets', [self.now.strftime('%Y%m%d')],
-                        self.write_database_assets, archive=True)
+            self.cached_database_assets(cache)
             cache.finish()
         else:
             self.write_database_assets()
         print("pages", len(self.files), "images", len(self.bins))
 
+    def cached_database_assets(self, cache):
+        """選手の全出走結果と、月ごとのレース結果（2026-12-30 に入れ物を分けた）。
+        鍵は、それぞれが読むものだけの版（build_cache.archive_revisions）。以前は1つの入れ物（2.5GB）で、scraper のどれかが
+        変わると全部を書き直していた（手元で235秒。12/29 の 436〜540秒の回の大部分）。今は変わった月・選手の分だけ。"""
+        from .build_cache import archive_revisions, hydrate
+        from . import race_archive
+        as_of = self.now.strftime('%Y%m%d')
+        revs = archive_revisions(ROOT)
+
+        def players():
+            hydrate(ROOT, 'scraper/database/player_history')
+            return race_archive.write_players(OUT)
+        cache.phase(self, 'archive-players', [], players, archive=True, revision=revs['players'])
+        for month in [m for m in revs['months'] if m <= as_of[:6]]:   # 一覧は git から（checkout で外した月も入る）
+            def one(month=month):
+                hydrate(ROOT, 'scraper/database/races')
+                return [race_archive.write_month(OUT, month, as_of)]
+            # 今月の分は、今日より前の結果だけを載せるので日付も鍵に入れる。先月までは入力が変わったときだけ
+            cache.phase(self, 'archive-races-' + month, [month, as_of if month == as_of[:6] else 'past'], one,
+                        archive=True, revision=revs['month'](month))
+
     def write_database_assets(self):
         from .build_cache import hydrate
         hydrate(ROOT, 'scraper/database/player_history', 'scraper/database/races')
-        from .database_sources import BASE
-        import gzip, shutil
-        dest=OUT/'data'/'players'
-        for source in (BASE/'player_history').glob('*.json.gz'):
-            dest.mkdir(parents=True,exist_ok=True)
-            with gzip.open(source,'rb') as src, (dest/source.stem).open('wb') as target:
-                shutil.copyfileobj(src,target)
-        from .race_archive import write_assets
-        write_assets(OUT,self.now.strftime('%Y%m%d'))
-        return [str(p.relative_to(OUT)).replace('\\', '/') for folder in (dest, OUT/'data'/'database'/'races')
-                for p in sorted(folder.glob('*.json'))]
+        from . import race_archive
+        rows = race_archive.write_players(OUT)
+        race_archive.write_assets(OUT, self.now.strftime('%Y%m%d'))
+        return rows + ['data/database/races/' + m + '.json' for m in race_archive.months(self.now.strftime('%Y%m%d'))]
 
 
 MADE_LIST = ROOT / '.cache' / 'sitegen-made.txt'
@@ -3443,6 +3456,7 @@ def record_made(site, path=MADE_LIST):
 
 def main():
     import argparse
+    import os
     from .build_cache import BuildCache, source_revision
     ap = argparse.ArgumentParser()
     ap.add_argument('--cache-dir', help='Disposable generated public files; missing/changed inputs rebuild')
@@ -3450,7 +3464,10 @@ def main():
     s = Site()
     s.stream_output=True
     s._streamed=set()
-    cache = BuildCache(args.cache_dir, source_revision(ROOT)) if args.cache_dir else None
+    # 速い経路（tools/fast_loop.py）は、作り直しに使ってよい秒数を SITEGEN_REBUILD_BUDGET で渡す（無ければ上限なし）
+    budget = os.environ.get('SITEGEN_REBUILD_BUDGET', '').strip()
+    cache = (BuildCache(args.cache_dir, source_revision(ROOT), rebuild_budget=float(budget) if budget else None)
+             if args.cache_dir else None)
     s.build(cache)
     s.write()
     record_made(s)

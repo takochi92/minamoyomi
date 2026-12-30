@@ -159,15 +159,6 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
         timeout-minutes: 5
-      # 締切が近いレースは、取ったらすぐ公開する（展示・オッズ・結果を早く出す。2026-12-25）。
-      # 以前は全レースの取得（約270秒）が終わるまで待ってから公開していたため、取得から表示まで約6分半かかっていた。
-      # 先の公開は、近いレースが変わり、かつ残りの取得が多い回だけ（少ない回はすぐ下の通常の公開が来る）。
-      # ここで失敗しても、下の通常の取得・公開で全部やり直すので止めない。
-      - name: 締切が近いレースを先に取得（締切35分前〜締切30分後）
-        id: near
-        continue-on-error: true
-        timeout-minutes: 6
-        run: python -m scraper.run --phase near
       # 取れなくても止めない（sitegen は全部作り直す。途中まで展開されたものは、build_cache が中身を確かめて使わない）
       - name: 変更のない公開ページの再利用データを取得
         continue-on-error: true
@@ -177,21 +168,51 @@ jobs:
           path: .cache/sitegen
           key: public-site-v1-${{ github.run_id }}
           restore-keys: public-site-v1-
+      # 速い経路（2026-12-30・本人指示「とにかく迅速なデータ取り込み」）：締切が近いレースを約1.5〜2.5分おきに取得・公開する。
+      # 1つの手順の中で「取得 → [公開 ‖ 次の取得] → …」を、起動から約12分まで繰り返す（tools/fast_loop.py）。最後の取得のデータは
+      # 下の「研究券の集計 → コミット → 生成 → 公開」で出る。締切まわりのレースがない時間は何もしない（mode=legacy）。
+      # 止めたいとき：リポジトリの変数 FAST_LOOP を off にすると、今までの手順（先の取得・残りの取得）だけになる。
+      # 失敗・何も取れなかったとき（mode が fast でない）は、下の今までの手順がそのまま動く。
+      - name: 速い経路（締切が近いレースを短い間隔で取得・公開）
+        id: fast
+        if: env.HAS_CF == 'true' && vars.FAST_LOOP != 'off'
+        continue-on-error: true
+        timeout-minutes: 16
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CF_PROJECT_NAME: ${{ vars.CF_PROJECT_NAME }}
+          GITHUB_TOKEN: ${{ github.token }}
+          FAST_LOOP_MINUTES: ${{ vars.FAST_LOOP_MINUTES }}
+          FAST_FETCH_BUDGET: ${{ vars.FAST_FETCH_BUDGET }}
+          FAST_FETCH_WORKERS: ${{ vars.FAST_FETCH_WORKERS }}
+        run: python tools/fast_loop.py
+      # ここから下の3つ（先の取得・先の公開・残りの取得）は、速い経路を使わなかった回だけ（今までの手順）。
+      # 締切が近いレースは、取ったらすぐ公開する（展示・オッズ・結果を早く出す。2026-12-25）。
+      # 以前は全レースの取得（約270秒）が終わるまで待ってから公開していたため、取得から表示まで約6分半かかっていた。
+      # 先の公開は、近いレースが変わり、かつ残りの取得が多い回だけ（少ない回はすぐ下の通常の公開が来る）。
+      # ここで失敗しても、下の通常の取得・公開で全部やり直すので止めない。
+      - name: 締切が近いレースを先に取得（締切35分前〜締切30分後）
+        id: near
+        if: steps.fast.outputs.mode != 'fast'
+        continue-on-error: true
+        timeout-minutes: 6
+        run: python -m scraper.run --phase near
       - name: 締切が近いレースを先に公開（全ページを生成）
         id: sitegen_near
-        if: steps.near.outputs.publish_early == 'true'
+        if: steps.fast.outputs.mode != 'fast' && steps.near.outputs.publish_early == 'true'
         continue-on-error: true
         timeout-minutes: 13
-        run: python -m scraper.sitegen --cache-dir .cache/sitegen
+        run: SITEGEN_REBUILD_BUDGET=$(python tools/fast_loop.py --rebuild-budget) python -m scraper.sitegen --cache-dir .cache/sitegen
       # Cloudflare Pages は1回の公開で2万ファイルまで。送るフォルダ（dist）を作り、数を数えてログに出す（2026-12-28）
       - name: 締切が近いレースを先に公開（送るフォルダを作る）
         id: dist_near
-        if: env.HAS_CF == 'true' && steps.near.outputs.publish_early == 'true' && steps.sitegen_near.outcome == 'success'
+        if: env.HAS_CF == 'true' && steps.fast.outputs.mode != 'fast' && steps.near.outputs.publish_early == 'true' && steps.sitegen_near.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 3
         run: python tools/deploy_site.py site dist
       - name: 締切が近いレースを先に公開（Cloudflare Pages）
-        if: env.HAS_CF == 'true' && steps.near.outputs.publish_early == 'true' && steps.sitegen_near.outcome == 'success' && steps.dist_near.outcome == 'success'
+        if: env.HAS_CF == 'true' && steps.fast.outputs.mode != 'fast' && steps.near.outputs.publish_early == 'true' && steps.sitegen_near.outcome == 'success' && steps.dist_near.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 5
         uses: cloudflare/wrangler-action@v3
@@ -199,7 +220,8 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=${{ vars.CF_PROJECT_NAME }} --branch=main --commit-dirty=true
-      - name: 公式サイトから取得して予想を更新（残り。最後に展示の表示用の再確認）
+      - name: 公式サイトから取得して予想を更新（残り。最後に展示の再確認と予想の作り直し）
+        if: steps.fast.outputs.mode != 'fast'
         timeout-minutes: 10
         run: python -m scraper.run --phase rest
       - name: 締切前固定券の前向き仮想成績を集計
@@ -215,10 +237,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add site/data
           git diff --cached --quiet || (git commit -q -m "data $(TZ=Asia/Tokyo date +%m/%d-%H:%M)" && (for i in 1 2 3 4; do git pull -q --rebase -X theirs && git push -q && exit 0; git rebase --abort 2>/dev/null || true; sleep 15; done; exit 1))
+      # 作り直しに使う秒数は、回全体が約17.5分に収まるまで（tools/fast_loop.py --rebuild-budget）。足りない分は前の版のまま出し、
+      # 次の回に作り直す（12/30 09:08：コミットで取り込んだマージで、この生成が451秒・回が16分になった）
       - name: 最新レースを優先して全ページを生成（変更済みの入力は再生成）
         id: sitegen
         timeout-minutes: 15
-        run: python -m scraper.sitegen --cache-dir .cache/sitegen
+        run: SITEGEN_REBUILD_BUDGET=$(python tools/fast_loop.py --rebuild-budget) python -m scraper.sitegen --cache-dir .cache/sitegen
       - name: Cloudflare Pages へ公開（送るフォルダを作る・2万ファイルの上限を確かめる）
         if: env.HAS_CF == 'true'
         timeout-minutes: 3
@@ -233,6 +257,7 @@ jobs:
         env:
           NEAR_OUTCOME: ${{ steps.near.outcome }}
           GITHUB_TOKEN: ${{ github.token }}
+        # 速い経路の回は、FAST_CYCLE_STARTED（最後の取得の開始。tools/fast_loop.py が GITHUB_ENV に書く）から「1周の長さ」を測る
         run: python -m tools.delay_monitor --site site --out dist/monitor.json --annotate
       - name: Cloudflare Pages へ公開
         if: env.HAS_CF == 'true'
@@ -244,7 +269,7 @@ jobs:
           command: pages deploy dist --project-name=${{ vars.CF_PROJECT_NAME }} --branch=main --commit-dirty=true
       # 公開のあと。保存できなくても次の回が少し遅くなるだけなので止めない
       - name: 次回の更新に使う公開ページを保存
-        if: steps.sitegen.outputs.cache_changed == 'true' || steps.sitegen_near.outputs.cache_changed == 'true'
+        if: steps.sitegen.outputs.cache_changed == 'true' || steps.sitegen_near.outputs.cache_changed == 'true' || steps.fast.outputs.cache_changed == 'true'
         continue-on-error: true
         timeout-minutes: 4
         uses: actions/cache/save@v4

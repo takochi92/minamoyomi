@@ -11,7 +11,7 @@
 使い方
   更新の中（update.yml）：python -m tools.delay_monitor --site site --out dist/monitor.json --annotate
   外から（homesv・試し）：python -m tools.delay_monitor --live [--now 2026-12-30T10:00] [--state FILE]
-  入力（更新の中だけ）：.cache/monitor/run-near.json・run-rest.json（scraper.run）、deploy.json（tools/deploy_site.py）、
+  入力（更新の中だけ）：.cache/monitor/run-near.json・run-rest.json・run-fast.json（scraper.run）、deploy.json（tools/deploy_site.py）、
                          環境変数 UPDATE_STARTED・CHECKOUT_DONE・CHECKOUT_RETRY・NEAR_OUTCOME・GITHUB_TOKEN
 """
 from __future__ import annotations
@@ -401,12 +401,16 @@ def evaluate(src, now: datetime, run: dict | None = None, official: dict | None 
 
     # ここから下は、更新の中の記録（run）があるときだけ
     def c_run():
-        started = run.get('update_started')
+        # 速い経路（tools/fast_loop.py・2026-12-30）では、1回の更新の中で取得と公開を繰り返すので、回の起動からではなく
+        # 「この公開に載せるデータの取得の開始」から測る
+        cycle = run.get('cycle_started')
+        started = cycle or run.get('update_started')
         if not started:
             return result('run_duration', 'skip', detail='更新の中だけで見る')
         m = round((now.timestamp() - started) / 60, 1)
         st = 'ng' if m >= L['run_ng'] else 'warn' if m >= L['run_warn'] else 'ok'
-        return result('run_duration', st, m, L['run_ng'], f'起動から公開の直前まで {m}分')
+        return result('run_duration', st, m, L['run_ng'], (f'速い経路：取得の開始から公開の直前まで {m}分' if cycle
+                                                          else f'起動から公開の直前まで {m}分'))
     guard('run_duration', c_run)
 
     def c_fetch():
@@ -459,7 +463,7 @@ def evaluate(src, now: datetime, run: dict | None = None, official: dict | None 
 def run_record(env=os.environ, now: datetime | None = None) -> dict:
     """更新の中の記録を集める（無いものは入れない）"""
     rec = {}
-    for ph in ('near', 'rest'):
+    for ph in ('near', 'rest', 'fast'):
         p = MONITOR_DIR / f'run-{ph}.json'
         if p.exists():
             try:
@@ -477,6 +481,8 @@ def run_record(env=os.environ, now: datetime | None = None) -> dict:
             rec['deploy'] = json.loads(p.read_text(encoding='utf-8'))
         except ValueError:
             pass
+    if env.get('FAST_CYCLE_STARTED', '').isdigit():
+        rec['cycle_started'] = int(env['FAST_CYCLE_STARTED'])
     if env.get('UPDATE_STARTED', '').isdigit():
         rec['update_started'] = int(env['UPDATE_STARTED'])
         if env.get('CHECKOUT_DONE', '').isdigit():

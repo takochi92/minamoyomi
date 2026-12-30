@@ -57,6 +57,13 @@ def _save(p: Path, obj):
     tmp.replace(p)
 
 
+def _copy(src: Path, dest: Path):
+    """置き換えでコピーする（速い経路では、ページの生成が同時に読むので、書きかけのファイルを見せない）"""
+    tmp = dest.with_name(dest.name + ".tmp")
+    shutil.copyfile(src, tmp)
+    tmp.replace(dest)
+
+
 def _dl(date: str, hhmm: str) -> datetime:
     h, m = map(int, hhmm.split(":"))
     d = datetime.strptime(date, "%Y%m%d").replace(tzinfo=JST)
@@ -211,14 +218,20 @@ ODDS_EARLY_MAX_COUNT = 250  # 1回の更新で、公式への取得がこの回�
 NEAR_BEFORE_MIN = 35
 NEAR_AFTER_MIN = 30
 # 結果を取りに行くのは締切の何分後からか。公式の結果は締切の5.2〜6.3分後に出た（2026-12-28 昼の4レースを30秒おきに実測）。
-# 6分だと数秒早くて空振りし、次の回（約10分後）まで待つことがあるので7分。以前は12分後からで、更新の間隔と合わせて
-# 結果の表示が締切の20〜35分後になり、次のレースの締切が赤くなる（10分前）までに間に合わなかった。
-# 出ていなければ次の回にもう一度読む（1回1件。12回まで）
-RESULT_AFTER_MIN = 7
+# 以前は7分（空振りすると次の回＝約10分後まで待つため）。速い経路（tools/fast_loop.py・2026-12-30）で
+# 取得が約1.5〜2.5分おきになったので、5分から読みに行く。空振りしても次の周で読み直すので、公式に出てから
+# 表示までが短くなる（以前：公式+2〜11分 → 速い経路：公式+0〜3分＋公開）。
+# 出ていなければ次の周（回）にもう一度読む（1回1件。RESULT_MAX_TRIES 回まで）
+RESULT_AFTER_MIN = 5
+# 結果を読みに行く回数の上限（当日）。速い経路では読みに行く間隔が短いので、以前の12回（約2時間分）から20回にした（約30分〜3時間分）
+RESULT_MAX_TRIES = 20
+# 前日〜3日前の取り損ねの読み直し（late_results）は12回のまま。プレミアムのモーター集計（premium_motor.RESULT_TRIES_LIMIT）が
+# 「12回読んだら結果はそろった」とみなして夜の集計を進めるので、それと同じにする（20回にすると朝の反映が遅れうる）
+LATE_MAX_TRIES = 12
 # rest の最後の、展示の表示用の再確認（締切25分前〜締切で、展示タイムがまだのレースだけ。1レース1回）
 RECHECK_BEFORE_MIN = 25
 RECHECK_MAX_REQUESTS = 30   # 1回の更新での上限（400回の上限の内側）
-RECHECK_BUDGET = 45         # 秒
+RECHECK_BUDGET = 60         # 秒（2026-12-30：見つけたレースは予想の作り直しとオッズの取得もするので 45 → 60）
 # 残りの取得がこれより少ない回は、先の公開をしない（すぐ通常の公開が来るので、公開を2回にすると回が長くなるだけ）
 EARLY_PUBLISH_MIN_REST = 40  # 取得の回数の見積もり（1回約1秒）
 PHASE_STATE = Path(os.environ.get("RUN_PHASE_STATE", ROOT / ".cache" / "run_phase.json"))
@@ -257,7 +270,7 @@ def rest_estimate(date: str, idx: dict, now: datetime, done: set) -> int:
                 if not early or _age_min(date, early.get("at", ""), now) >= ODDS_EARLY_EVERY:
                     n += 2
             elif (now >= dl + timedelta(minutes=RESULT_AFTER_MIN) and not outcome.get("finished")
-                  and not outcome.get("cancelled") and race.get("result_tries", 0) < 12):
+                  and not outcome.get("cancelled") and race.get("result_tries", 0) < RESULT_MAX_TRIES):
                 n += 2
     return n
 
@@ -273,33 +286,55 @@ def is_near(date: str, deadline: str, now: datetime) -> bool:
 
 
 def recheck_exhibition(f, date: str, idx: dict, now: datetime) -> dict:
-    """展示の表示用の再確認。締切25分前〜締切で、展示タイムがまだ取れていないレースだけ、公式の直前情報を1回読む。
-    取れたら before_live（詳細展示が出ていれば oriten_live も）に入れるだけ。
-    予想・バフ・オッズ・買い目・研究記録は before（通常の取得）だけを使うので、ここでは変わらない（次の通常の取得で反映）。"""
-    out = {"read": 0, "found": 0}
+    """展示の再確認。締切25分前〜締切で、展示タイムがまだ取れていないレースだけ、公式の直前情報を1回読む。
+    取れたら、その場で通常の取得と同じ処理（process_race：直前情報 → 予想の作り直し → オッズ → 期待値・買い目・研究記録）を
+    その時刻でやる（2026-12-30 本人指示「要約帯は再確認時に予想を作り直して遅れ0分」）。以前は表示用の before_live に入れるだけで、
+    要約帯の「直前予想」は次の回（中央値5.3分後）だった。
+    作り直しが途中で止まったとき（取得の上限・締切を越えた）だけ、今まで通り before_live（表示用）に入れる。
+    戻り値の "repredicted" は作り直したレースの (jcd, rno, 要約)。呼んだ側が index の一覧に入れる。"""
+    out = {"read": 0, "found": 0, "repredicted": []}
     todo = []
     for v in idx.get("venues", []):
         for r in v.get("races", []):
             dl = _dl(date, r["deadline"])
             if dl - timedelta(minutes=RECHECK_BEFORE_MIN) <= now < dl:
                 todo.append((dl, v, r))
-    for dl, v, r in sorted(todo, key=lambda x: x[0]):
+    import threading
+    lock = threading.Lock()
+
+    def one(item):
+        dl, v, r = item
         path = race_path(date, v["jcd"], r["rno"])
         race = _load(path)
         if not race or not race.get("racelist") or has_exhibit(race.get("before")) or has_exhibit(race.get("before_live")):
-            continue
+            return
         if f.exhausted:
-            break
+            return
         try:
             bi = parse.parse_beforeinfo(f.beforeinfo(v["jcd"], r["rno"], date))
         except Exception:
             if not f.exhausted:
                 traceback.print_exc()
-            continue
-        out["read"] += 1
+            return
+        with lock:
+            out["read"] += 1
         got = datetime.now(JST)
         if not has_exhibit(bi) or got >= dl:
-            continue
+            return
+        try:
+            fresh = process_race(f, date, v, r, got, before_info=bi)
+        except Exception:
+            if not f.exhausted:
+                traceback.print_exc()
+            fresh = None
+            race = _load(path) or race
+        if fresh and has_exhibit(fresh.get("before")) and (fresh.get("prediction") or {}).get("stage") == "直前":
+            with lock:
+                out["found"] += 1
+                out["repredicted"].append((v["jcd"], r["rno"], summarize(fresh)))
+            return
+        if fresh:
+            race = fresh
         race["before_live"] = dict(bi, fetched_at=got.isoformat())
         if bi.get("exhibition_done") and hasattr(f, "oriten") and not f.exhausted:
             try:
@@ -309,7 +344,13 @@ def recheck_exhibition(f, date: str, idx: dict, now: datetime) -> dict:
             if ot:
                 race["oriten_live"] = ot
         _save(path, race)
-        out["found"] += 1
+        with lock:
+            out["found"] += 1
+
+    # 締切の近い順に、並行で（作り直しはオッズも読むので、1レースずつだと時間の上限に届く）
+    with ThreadPoolExecutor(WORKERS) as ex:
+        list(ex.map(one, sorted(todo, key=lambda x: x[0])))
+    out["repredicted"].sort()
     return out
 
 
@@ -326,7 +367,8 @@ def _age_min(date: str, hm: str, now: datetime) -> float:
         return 1e9
 
 
-def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime) -> dict:
+def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_info: dict | None = None) -> dict:
+    """1レースを処理する。before_info：その時刻にもう読んだ直前情報（展示の再確認から。同じページを2回読まない）"""
     jcd, rno = v["jcd"], r["rno"]
     path = race_path(date, jcd, rno)
     race = _load(path) or {"date": date, "jcd": jcd, "venue": v["name"], "rno": rno, "deadline": r["deadline"]}
@@ -356,11 +398,13 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime) -> dict
 
     # 2) 直前情報（締切前のみ予想を更新＝締切後は固定）
     if "racelist" in race and dl - timedelta(minutes=35) <= now < dl and datetime.now(JST) < dl:
-        bi = parse.parse_beforeinfo(f.beforeinfo(jcd, rno, date))
+        bi = before_info if before_info is not None else parse.parse_beforeinfo(f.beforeinfo(jcd, rno, date))
         race["before"] = bi
         from .research_snapshot import mark_fetched
         mark_fetched(race, 'before', datetime.now(JST))
-        if bi["exhibition_done"]:
+        # 詳細展示（一周・まわり足・直線）は、6艇そろって取れたら読み直さない（速い経路では周が増えるので、公式への読みを減らす）
+        have_oriten = len(((race.get("oriten") or {}).get("rows")) or {}) >= 6
+        if bi["exhibition_done"] and not have_oriten:
             try:
                 ot = parse.parse_oriten(f.oriten(jcd, rno, date)) if hasattr(f, "oriten") else None
             except Exception:
@@ -510,7 +554,7 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime) -> dict
     # 3) 結果
     outcome = race.get("result") or {}
     if (now >= dl + timedelta(minutes=RESULT_AFTER_MIN) and not outcome.get("finished")
-            and not outcome.get("cancelled") and race.get("result_tries", 0) < 12):
+            and not outcome.get("cancelled") and race.get("result_tries", 0) < RESULT_MAX_TRIES):
         res = parse.parse_result(f.result(jcd, rno, date))
         race["result_tries"] = race.get("result_tries", 0) + 1
         race["result"] = res
@@ -655,7 +699,7 @@ def late_results(f: Fetcher, today: str, now: datetime) -> int:
             race = _load(path) or {}
             outcome = race.get("result") or {}
             if (not race.get("deadline") or outcome.get("finished") or outcome.get("cancelled")
-                    or race.get("result_tries", 0) >= 12):
+                    or race.get("result_tries", 0) >= LATE_MAX_TRIES):
                 continue
             jcd, rno = m[1], int(m[2])
             name = (held or {}).get(jcd, {}).get("name") or race.get("venue", "")
@@ -710,13 +754,17 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--now", help="JST 時刻 (例 2026-09-25T15:30)")
     ap.add_argument("--max-requests", type=int, default=400)
-    ap.add_argument("--phase", choices=("all", "near", "rest"), default="all",
-                    help="near：締切が近いレースだけ先に取る／rest：残り（near の分は取り直さない）／all：全部を1回で")
+    ap.add_argument("--phase", choices=("all", "near", "rest", "fast"), default="all",
+                    help="near：締切が近いレースだけ先に取る／rest：残り（near の分は取り直さない）／all：全部を1回で／"
+                         "fast：速い経路の1周（全部を1回でと同じ順＝締切が近い順。--budget 秒で打ち切り、残りは次の周）")
+    ap.add_argument("--budget", type=float, default=None, help="取得の時間の上限（秒）。省略時は FETCH_BUDGET（270秒）")
     a = ap.parse_args(argv)
     now = datetime.fromisoformat(a.now).replace(tzinfo=JST) if a.now else datetime.now(JST)
     date = now.strftime("%Y%m%d")
     started = time.time()
     f = Fetcher(max_requests=a.max_requests)
+    if a.budget is not None and hasattr(f, "budget"):
+        f.budget = a.budget
 
     idx = _load(DATA / "index.json")
     if a.phase == "near":
@@ -800,9 +848,9 @@ def main(argv=None):
     for x in periods["stuck"]:
         print(f"WARNING motor stuck {x['jcd']}: {x['why']}", flush=True)
     _save(DATA / motor_generation.FILENAME, periods)
-    shutil.copyfile(Path(__file__).parent / "venues.json", DATA / "venues.json")
+    _copy(Path(__file__).parent / "venues.json", DATA / "venues.json")
     if (Path(__file__).parent / "model_report.json").exists():
-        shutil.copyfile(Path(__file__).parent / "model_report.json", DATA / "model_report.json")
+        _copy(Path(__file__).parent / "model_report.json", DATA / "model_report.json")
     build_stats()
     from . import arechu_pick
     arechu_pick.update_ledger(DATA, sorted({date, (datetime.strptime(date, "%Y%m%d") - timedelta(days=1)).strftime("%Y%m%d")}))
@@ -817,7 +865,12 @@ def main(argv=None):
             if hasattr(g, "budget"):
                 g.budget = RECHECK_BUDGET
             rc = recheck_exhibition(g, date, idx, datetime.now(JST))
-            print(f"exhibition recheck: read {rc['read']}, found {rc['found']}", flush=True)
+            if rc["repredicted"]:
+                fresh = {(j, n): s for j, n, s in rc["repredicted"]}
+                for v in idx["venues"]:
+                    v["races"] = [fresh.get((v["jcd"], r["rno"]), r) for r in v["races"]]
+                _save(DATA / "index.json", idx)
+            print(f"exhibition recheck: read {rc['read']}, found {rc['found']}, repredicted {len(rc['repredicted'])}", flush=True)
     return 0
 
 

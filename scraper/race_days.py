@@ -71,7 +71,10 @@ def save_index(data, index):
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
     if not path.exists() or path.read_text(encoding='utf-8') != text:
-        path.write_text(text, encoding='utf-8')
+        # 置き換えで書く（速い経路では、ページの生成が同時に読む。2026-12-30）
+        temp = path.with_name(path.name + '.tmp')
+        temp.write_text(text, encoding='utf-8')
+        temp.replace(path)
 
 
 def retain_completed(data, today, raw_days=14):

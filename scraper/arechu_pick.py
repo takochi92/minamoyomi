@@ -103,7 +103,10 @@ def update_ledger(data: Path, dates) -> dict:
                 book["races"][key] = row
                 changed = True
     if changed:
-        path.write_text(json.dumps(book, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        # 置き換えで書く（速い経路では、ページの生成が同時に読む。2026-12-30）
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(book, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        tmp.replace(path)
     return book
 
 
