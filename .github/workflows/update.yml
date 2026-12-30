@@ -146,6 +146,12 @@ jobs:
             !/scraper/database/player_history/
             !/scraper/database/races/
             !/research/
+      # 遅れの見張り（tools/delay_monitor.py）用に、checkout にかかった時間と、やり直しを使ったかを残す（2026-12-30）
+      - name: checkout の時間を記録
+        timeout-minutes: 1
+        run: |
+          echo "CHECKOUT_DONE=$(date +%s)" >> "$GITHUB_ENV"
+          echo "CHECKOUT_RETRY=${{ steps.checkout.outcome }}" >> "$GITHUB_ENV"
       - uses: actions/setup-python@v5
         timeout-minutes: 4
         with:
@@ -217,6 +223,17 @@ jobs:
         if: env.HAS_CF == 'true'
         timeout-minutes: 3
         run: python tools/deploy_site.py site dist
+      # 遅れ・欠落の見張り（2026-12-30）：展示・結果・オッズ・遅延/中止・要約帯・欠場・取得失敗・ファイル数・checkout・
+      # プレミアムの鮮度を閾値で判定し、monitor.json にして一緒に公開する。注意・異常はこの回のログの注記に出る。
+      # 外の見張り（Cloudflare の update-watchdog）が毎分読み、全体の判定が変わったときだけ知らせる。失敗しても公開は止めない
+      - name: 遅れ・欠落の見張り（monitor.json とログの注記）
+        if: env.HAS_CF == 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          NEAR_OUTCOME: ${{ steps.near.outcome }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m tools.delay_monitor --site site --out dist/monitor.json --annotate
       - name: Cloudflare Pages へ公開
         if: env.HAS_CF == 'true'
         timeout-minutes: 6

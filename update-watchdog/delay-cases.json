@@ -1,0 +1,3343 @@
+{
+"note": "tools/delay_monitor.step と update-watchdog/src/delay.mjs step の両方で同じ結果になることを確かめる場面（t は分）",
+"cases": [
+{
+"name": "1回だけの ng（1分で消えた）は知らせない",
+"events": [
+{
+"t": 0,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 1,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 2,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 3,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 4,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 5,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 6,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 7,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 8,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 9,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 10,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 11,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 12,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 13,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 14,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 15,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 16,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 17,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 18,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 19,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 20,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 21,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 22,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 23,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 24,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 25,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 26,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 27,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 28,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 29,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 30,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 31,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 32,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 33,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 34,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 35,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 36,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 37,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 38,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 39,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 40,
+"obs": {
+"exhibition": "ok"
+}
+}
+],
+"expect": []
+},
+{
+"name": "ng が続いたら1通、30分 ok が続いたら戻りを1通",
+"events": [
+{
+"t": 0,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 1,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 2,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 3,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 4,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 5,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 6,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 7,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 8,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 9,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 10,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 11,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 12,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 13,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 14,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 15,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 16,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 17,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 18,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 19,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 20,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 21,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 22,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 23,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 24,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 25,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 26,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 27,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 28,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 29,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 30,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 31,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 32,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 33,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 34,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 35,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 36,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 37,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 38,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 39,
+"obs": {
+"exhibition": "ok"
+}
+}
+],
+"expect": [
+{
+"t": 1,
+"kind": "ng",
+"ids": [
+"exhibition"
+]
+},
+{
+"t": 35,
+"kind": "ok",
+"ids": [
+"exhibition"
+]
+}
+]
+},
+{
+"name": "行ったり来たり（5分ごと）は、最初の異常だけ。戻りは30分落ち着いてから",
+"events": [
+{
+"t": 0,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 1,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 2,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 3,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 4,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 5,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 6,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 7,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 8,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 9,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 10,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 11,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 12,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 13,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 14,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 15,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 16,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 17,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 18,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 19,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 20,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 21,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 22,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 23,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 24,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 25,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 26,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 27,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 28,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 29,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 30,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 31,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 32,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 33,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 34,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 35,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 36,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 37,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 38,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 39,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 40,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 41,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 42,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 43,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 44,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 45,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 46,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 47,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 48,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 49,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 50,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 51,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 52,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 53,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 54,
+"obs": {
+"exhibition": "ng"
+}
+},
+{
+"t": 55,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 56,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 57,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 58,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 59,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 60,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 61,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 62,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 63,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 64,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 65,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 66,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 67,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 68,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 69,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 70,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 71,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 72,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 73,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 74,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 75,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 76,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 77,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 78,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 79,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 80,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 81,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 82,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 83,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 84,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 85,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 86,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 87,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 88,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 89,
+"obs": {
+"exhibition": "ok"
+}
+},
+{
+"t": 90,
+"obs": {
+"exhibition": "ok"
+}
+}
+],
+"expect": [
+{
+"t": 1,
+"kind": "ng",
+"ids": [
+"exhibition"
+]
+},
+{
+"t": 85,
+"kind": "ok",
+"ids": [
+"exhibition"
+]
+}
+]
+},
+{
+"name": "異常の間に増えた項目は、前の通知から30分あけて「追加」",
+"events": [
+{
+"t": 0,
+"obs": {
+"result": "ng"
+}
+},
+{
+"t": 1,
+"obs": {
+"result": "ng"
+}
+},
+{
+"t": 2,
+"obs": {
+"result": "ng"
+}
+},
+{
+"t": 3,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 4,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 5,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 6,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 7,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 8,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 9,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 10,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 11,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 12,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 13,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 14,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 15,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 16,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 17,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 18,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 19,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 20,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 21,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 22,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 23,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 24,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 25,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 26,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 27,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 28,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 29,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 30,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 31,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 32,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 33,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 34,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 35,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 36,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 37,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 38,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 39,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 40,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 41,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 42,
+"obs": {
+"result": "ng",
+"odds": "ng"
+}
+},
+{
+"t": 43,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 44,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 45,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 46,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 47,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 48,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 49,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 50,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 51,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 52,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 53,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 54,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 55,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 56,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 57,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 58,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 59,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 60,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 61,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 62,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 63,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 64,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 65,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 66,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 67,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 68,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 69,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 70,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 71,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 72,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 73,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 74,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 75,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 76,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+},
+{
+"t": 77,
+"obs": {
+"result": "ok",
+"odds": "ok"
+}
+}
+],
+"expect": [
+{
+"t": 1,
+"kind": "ng",
+"ids": [
+"result"
+]
+},
+{
+"t": 31,
+"kind": "add",
+"ids": [
+"odds"
+]
+},
+{
+"t": 73,
+"kind": "ok",
+"ids": [
+"odds",
+"result"
+]
+}
+]
+},
+{
+"name": "「追加」は1日4通まで",
+"events": [
+{
+"t": 0,
+"obs": {
+"a1": "ng"
+}
+},
+{
+"t": 1,
+"obs": {
+"a1": "ng"
+}
+},
+{
+"t": 2,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 3,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 4,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 5,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 6,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 7,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 8,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 9,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 10,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 11,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 12,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 13,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 14,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 15,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 16,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 17,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 18,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 19,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 20,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 21,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 22,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 23,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 24,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 25,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 26,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 27,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 28,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 29,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 30,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 31,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 32,
+"obs": {
+"a1": "ng",
+"a2": "ng"
+}
+},
+{
+"t": 33,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 34,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 35,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 36,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 37,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 38,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 39,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 40,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 41,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 42,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 43,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 44,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 45,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 46,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 47,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 48,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 49,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 50,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 51,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 52,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 53,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 54,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 55,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 56,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 57,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 58,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 59,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 60,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 61,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 62,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 63,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng"
+}
+},
+{
+"t": 64,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 65,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 66,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 67,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 68,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 69,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 70,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 71,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 72,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 73,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 74,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 75,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 76,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 77,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 78,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 79,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 80,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 81,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 82,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 83,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 84,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 85,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 86,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 87,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 88,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 89,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 90,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 91,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 92,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 93,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 94,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng"
+}
+},
+{
+"t": 95,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 96,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 97,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 98,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 99,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 100,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 101,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 102,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 103,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 104,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 105,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 106,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 107,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 108,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 109,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 110,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 111,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 112,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 113,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 114,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 115,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 116,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 117,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 118,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 119,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 120,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 121,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 122,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 123,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 124,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 125,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng"
+}
+},
+{
+"t": 126,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 127,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 128,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 129,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 130,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 131,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 132,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 133,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 134,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 135,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 136,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 137,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 138,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 139,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 140,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 141,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 142,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 143,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 144,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 145,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 146,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 147,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 148,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 149,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 150,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 151,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 152,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 153,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 154,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 155,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+},
+{
+"t": 156,
+"obs": {
+"a1": "ng",
+"a2": "ng",
+"a3": "ng",
+"a4": "ng",
+"a5": "ng",
+"a6": "ng"
+}
+}
+],
+"expect": [
+{
+"t": 1,
+"kind": "ng",
+"ids": [
+"a1"
+]
+},
+{
+"t": 31,
+"kind": "add",
+"ids": [
+"a2"
+]
+},
+{
+"t": 61,
+"kind": "add",
+"ids": [
+"a3"
+]
+},
+{
+"t": 91,
+"kind": "add",
+"ids": [
+"a4"
+]
+},
+{
+"t": 121,
+"kind": "add",
+"ids": [
+"a5"
+]
+},
+{
+"t": 151,
+"kind": "add",
+"ids": [
+"a6"
+],
+"suppressed": true
+}
+]
+},
+{
+"name": "見る対象が無くなった（skip＝observed に無い）ら ok として戻れる",
+"events": [
+{
+"t": 0,
+"obs": {
+"result": "ng"
+}
+},
+{
+"t": 1,
+"obs": {
+"result": "ng"
+}
+},
+{
+"t": 2,
+"obs": {
+"result": "ng"
+}
+},
+{
+"t": 3,
+"obs": {}
+},
+{
+"t": 4,
+"obs": {}
+},
+{
+"t": 5,
+"obs": {}
+},
+{
+"t": 6,
+"obs": {}
+},
+{
+"t": 7,
+"obs": {}
+},
+{
+"t": 8,
+"obs": {}
+},
+{
+"t": 9,
+"obs": {}
+},
+{
+"t": 10,
+"obs": {}
+},
+{
+"t": 11,
+"obs": {}
+},
+{
+"t": 12,
+"obs": {}
+},
+{
+"t": 13,
+"obs": {}
+},
+{
+"t": 14,
+"obs": {}
+},
+{
+"t": 15,
+"obs": {}
+},
+{
+"t": 16,
+"obs": {}
+},
+{
+"t": 17,
+"obs": {}
+},
+{
+"t": 18,
+"obs": {}
+},
+{
+"t": 19,
+"obs": {}
+},
+{
+"t": 20,
+"obs": {}
+},
+{
+"t": 21,
+"obs": {}
+},
+{
+"t": 22,
+"obs": {}
+},
+{
+"t": 23,
+"obs": {}
+},
+{
+"t": 24,
+"obs": {}
+},
+{
+"t": 25,
+"obs": {}
+},
+{
+"t": 26,
+"obs": {}
+},
+{
+"t": 27,
+"obs": {}
+},
+{
+"t": 28,
+"obs": {}
+},
+{
+"t": 29,
+"obs": {}
+},
+{
+"t": 30,
+"obs": {}
+},
+{
+"t": 31,
+"obs": {}
+},
+{
+"t": 32,
+"obs": {}
+},
+{
+"t": 33,
+"obs": {}
+}
+],
+"expect": [
+{
+"t": 1,
+"kind": "ng",
+"ids": [
+"result"
+]
+},
+{
+"t": 33,
+"kind": "ok",
+"ids": [
+"result"
+]
+}
+]
+},
+{
+"name": "warn は ok と同じ（知らせない）",
+"events": [
+{
+"t": 0,
+"obs": {
+"odds": "ok"
+}
+},
+{
+"t": 1,
+"obs": {
+"odds": "ok"
+}
+},
+{
+"t": 2,
+"obs": {
+"odds": "ok"
+}
+},
+{
+"t": 3,
+"obs": {
+"odds": "ok"
+}
+},
+{
+"t": 4,
+"obs": {
+"odds": "ok"
+}
+},
+{
+"t": 5,
+"obs": {
+"odds": "ok"
+}
+},
+{
+"t": 6,
+"obs": {
+"odds": "ok"
+}
+},
+{
+"t": 7,
+"obs": {
+"odds": "ok"
+}
+},
+{
+"t": 8,
+"obs": {
+"odds": "ok"
+}
+},
+{
+"t": 9,
+"obs": {
+"odds": "ok"
+}
+}
+],
+"expect": []
+}
+]
+}

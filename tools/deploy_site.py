@@ -152,6 +152,12 @@ def main(argv=None):
         print(f"build_cache temporary files not sent: {r['tmp_not_sent']} ({top(r['_tmp'], 15)})", flush=True)
     if not (r['made_list'] and r['tracked_list']):
         print('note: 生成の一覧または git の一覧が読めないため、前の生成の残りは数えていません', flush=True)
+    try:   # 遅れの見張り（tools/delay_monitor.py）への記録。送るフォルダには入れない
+        mon = Path(os.environ.get('TEILOG_MONITOR_DIR', '.cache/monitor'))
+        mon.mkdir(parents=True, exist_ok=True)
+        (mon / 'deploy.json').write_text(json.dumps({k: r[k] for k in ('total', 'leftovers', 'dropped_leftovers', 'tmp_not_sent') if k in r}), encoding='utf-8')
+    except Exception:
+        traceback.print_exc()
     summary = f"{r['total']} / {LIMIT}（前の生成の残り {r['leftovers']}・送らなかった {r['dropped_leftovers']}）内訳 {top(r['_sent'])}"
     if r['leftovers']:
         summary += f"。残りの内訳 {top(r['_left'])}"
