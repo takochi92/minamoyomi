@@ -232,6 +232,17 @@ LATE_MAX_TRIES = 12
 RECHECK_BEFORE_MIN = 25
 RECHECK_MAX_REQUESTS = 30   # 1回の更新での上限（400回の上限の内側）
 RECHECK_BUDGET = 60         # 秒（2026-12-30：見つけたレースは予想の作り直しとオッズの取得もするので 45 → 60）
+# 速い経路では、締切まで遠いレース（FAR_MIN 分より先）は、直前情報とオッズを毎回ではなく、前に読んでから FAR_REFRESH_MIN 分たってから読む。
+# 速い経路の1周（約1.5分・公式への読み約33回）では、締切35分以内の約12レース × 4回（直前情報・3連単・2連単・単勝）＝約48回を
+# 読み切れず、展示が公式に出てから見えるまで中央値5分かかった（2026-12-30 本番）。公式の展示は締切16.5分前（中央値）・
+# 22.4分前（90%）・最も早くて24.8分前に出た（12/30 の26レース）ので、締切25分より先のレースは数分おきで足りる。
+# 速い経路（--phase fast）だけで使う。今までの手順は変えない。
+FAR_MIN = 25
+FAR_REFRESH_MIN = 3
+# 速い経路では、表示だけに使う2連単・単勝のオッズは、締切 SIDE_ODDS_EVERY_UNTIL 分前までは FAR_REFRESH_MIN 分おきに読む
+# （3連単と直前情報は毎周）。12/30 本番：締切35分前に窓に入ったレースが、締切13分前ごろまで約22分間1度も読まれなかった
+# （丸亀1R・下関1R・児島10R）。1レース4回 → 約3回にして、窓の中を毎周読めるようにする。締切8分前からは全部毎周。
+SIDE_ODDS_EVERY_UNTIL = 8
 # 残りの取得がこれより少ない回は、先の公開をしない（すぐ通常の公開が来るので、公開を2回にすると回が長くなるだけ）
 EARLY_PUBLISH_MIN_REST = 40  # 取得の回数の見積もり（1回約1秒）
 PHASE_STATE = Path(os.environ.get("RUN_PHASE_STATE", ROOT / ".cache" / "run_phase.json"))
@@ -275,14 +286,19 @@ def rest_estimate(date: str, idx: dict, now: datetime, done: set) -> int:
     return n
 
 
-def fetch_order(date: str, deadline: str, now: datetime, phase: str = "all") -> tuple:
+def fetch_order(date: str, deadline: str, now: datetime, phase: str = "all", row: dict | None = None) -> tuple:
     """取得する順番の鍵。ふだんは締切の近い順（前後とも）。
     速い経路（fast）は1周60秒で打ち切るので、締切の近い順だけだと、締切35分より先のレースの表示用オッズ（10分おき・2回ずつ）で
     毎周の時間を使い切り、締切30分を過ぎて結果がまだのレースに届かない（2026-12-30 本番：7レースの結果が2時間出なかった）。
-    fast では「締切35分前より先のレース」を最後に回す（締切を過ぎて結果がそろったレースは公式を読まないので、前に置いても時間を使わない）"""
+    fast では「締切35分前より先のレース」を最後に回す（締切を過ぎて結果がそろったレースは公式を読まないので、前に置いても時間を使わない）。
+    さらに fast では、締切5分を過ぎて一覧に結果がないレースを一番先にする。締切35分以内のレースだけで1周を使い切るので、
+    何時間も前のレースの結果に届かなかった（12/30 本番：津3R が締切から3時間以上、結果なし）。結果を読めば終わり（1〜2回）なので、
+    先に置いても周の時間はほとんど使わない（一覧が古くて実はそろっているレースは、公式を読まない）"""
     dl = _dl(date, deadline)
+    if phase == "fast" and row is not None and now >= dl + timedelta(minutes=RESULT_AFTER_MIN) and not row.get("result") and not row.get("cancelled"):
+        return (-1, abs((dl - now).total_seconds()))
     far = phase == "fast" and dl - timedelta(minutes=NEAR_BEFORE_MIN) > now
-    return (far, abs((dl - now).total_seconds()))
+    return (int(far), abs((dl - now).total_seconds()))
 
 
 def summary_from_file(date: str, jcd: str, r: dict) -> dict:
@@ -302,6 +318,15 @@ def summary_from_file(date: str, jcd: str, r: dict) -> dict:
     if "sched" not in r:
         s.pop("sched", None)
     return s
+
+
+def recently_fetched(race: dict, field: str, minutes: float) -> bool:
+    """research_fetched_at[field]（取得の完了時刻）から minutes 分たっていないか"""
+    at = (race.get("research_fetched_at") or {}).get(field)
+    try:
+        return (datetime.now(JST) - datetime.fromisoformat(at)).total_seconds() < minutes * 60
+    except (TypeError, ValueError):
+        return False
 
 
 def has_exhibit(before) -> bool:
@@ -396,7 +421,8 @@ def _age_min(date: str, hm: str, now: datetime) -> float:
         return 1e9
 
 
-def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_info: dict | None = None) -> dict:
+def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_info: dict | None = None,
+                 far_refresh: bool = False) -> dict:
     """1レースを処理する。before_info：その時刻にもう読んだ直前情報（展示の再確認から。同じページを2回読まない）"""
     jcd, rno = v["jcd"], r["rno"]
     path = race_path(date, jcd, rno)
@@ -425,8 +451,16 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
             race["race_name"] = rl.get("race_name", "")
             changed = True
 
+    # 締切まで遠いレースで、直前情報もオッズも少し前に読んだばかりなら、この回は読まない（FAR_MIN の説明）。
+    # 予想を作り直す回（予想の版が変わった・出走表や締切が変わった）と、展示の再確認から来たときは読む
+    # （作り直した予想は、オッズで本線・押さえを絞る所までを同じ回でやる）
+    from .predict import PRED_VERSION as _PV
+    far_skip = (far_refresh and before_info is None and not changed and dl - now > timedelta(minutes=FAR_MIN) and "odds_pre" in race
+                and (race.get("prediction") or {}).get("version") == _PV
+                and recently_fetched(race, "before", FAR_REFRESH_MIN) and recently_fetched(race, "odds_pre", FAR_REFRESH_MIN))
+
     # 2) 直前情報（締切前のみ予想を更新＝締切後は固定）
-    if "racelist" in race and dl - timedelta(minutes=35) <= now < dl and datetime.now(JST) < dl:
+    if "racelist" in race and dl - timedelta(minutes=35) <= now < dl and datetime.now(JST) < dl and not far_skip:
         bi = before_info if before_info is not None else parse.parse_beforeinfo(f.beforeinfo(jcd, rno, date))
         race["before"] = bi
         from .research_snapshot import mark_fetched
@@ -477,15 +511,21 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
                 race['start_slit'] = slit
                 changed = True
 
-    # 2b) 締切35分前〜締切：オッズを毎回取り直して表示。3連単オッズ × AI で期待値判定（締切後は固定）
-    if race.get("prediction") and dl - timedelta(minutes=35) <= now < dl and datetime.now(JST) < dl:
+    # 2b) 締切35分前〜締切：オッズを毎回取り直して表示。3連単オッズ × AI で期待値判定（締切後は固定）。締切25分より先は数分おき（far_skip）
+    if race.get("prediction") and dl - timedelta(minutes=35) <= now < dl and datetime.now(JST) < dl and not far_skip:
         ov = O.parse_odds3t(f.odds3t(jcd, rno, date))
         if ov:
             from .research_snapshot import mark_fetched
             mark_fetched(race, 'odds_pre', datetime.now(JST))
             at = now.strftime("%H:%M")
-            ex = O.parse_odds2t(f.odds2tf(jcd, rno, date)) or {}
-            race["odds_pre"] = {"at": at, "v": [None if x != x else x for x in ov], "ex": ex}
+            side_skip = (far_refresh and dl - now > timedelta(minutes=SIDE_ODDS_EVERY_UNTIL))   # 速い経路・締切8分前まで
+            prev = race.get("odds_pre") or {}
+            if side_skip and prev.get("ex") and recently_fetched(race, "odds_2t", FAR_REFRESH_MIN):
+                ex, ex_at = prev["ex"], prev.get("ex_at", prev.get("at"))   # 2連単（表示だけ）は少し前のもの
+            else:
+                ex, ex_at = O.parse_odds2t(f.odds2tf(jcd, rno, date)) or {}, at
+                mark_fetched(race, 'odds_2t', datetime.now(JST))
+            race["odds_pre"] = {"at": at, "v": [None if x != x else x for x in ov], "ex": ex, "ex_at": ex_at}
             model = load_model() or {}
             val = O.value_bets(dict(zip(O.COMBOS, race["prediction"]["p3"])), ov, model.get("blend"))
             val["at"] = at
@@ -540,10 +580,13 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
                                  "active": in_mkt is not None and in_mkt < 0.45,
                                  "odds": {c: (x if x and x == x else None) for c, x in zip(tp["bets"], vs)}}
             changed = True
-        if race["prediction"].get("specialists"):
+        if race["prediction"].get("specialists") and not (far_refresh and dl - now > timedelta(minutes=SIDE_ODDS_EVERY_UNTIL)
+                                                         and race.get("win_odds") and recently_fetched(race, "win_odds", FAR_REFRESH_MIN)):
             wo = O.parse_oddstf(f.oddstf(jcd, rno, date))
             if wo:
                 race["win_odds"] = {"at": now.strftime("%H:%M"), "v": [None if x != x else x for x in wo]}
+                from .research_snapshot import mark_fetched
+                mark_fetched(race, 'win_odds', datetime.now(JST))
 
     # 2c) 締切35分前より前：公式に出ているオッズを表示用に取る（ODDS_EARLY_EVERY 分ごとに取り直す）。
     #     表示専用。value / reco / 買い目 / 研究スナップショットは odds_pre だけを使う。
@@ -839,7 +882,7 @@ def main(argv=None):
 
     # 締切の近い順に処理（リクエスト上限に達しても直近レースを優先）
     jobs = [(v, r) for v in idx["venues"] for r in v["races"] if f'{v["jcd"]}-{r["rno"]}' not in done]
-    jobs.sort(key=lambda x: fetch_order(date, x[1]["deadline"], now, a.phase))
+    jobs.sort(key=lambda x: fetch_order(date, x[1]["deadline"], now, a.phase, x[1]))
     summaries = {}
     from . import motor, motor_generation
     from .race_days import save_index
@@ -852,7 +895,7 @@ def main(argv=None):
         if f.exhausted:
             return
         try:
-            race = process_race(f, date, v, r, now)
+            race = process_race(f, date, v, r, now, far_refresh=a.phase == "fast")
         except Exception:
             if not f.exhausted:
                 traceback.print_exc()
