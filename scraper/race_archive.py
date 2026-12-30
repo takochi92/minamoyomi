@@ -30,8 +30,35 @@ def month_records(month,as_of,history=HISTORY,archive=None):
     return [records[k] for k in sorted(records,reverse=True)]
 
 
+def _replace(path,write):
+    """置き換えで書く（2026-12-30）。生成の再利用データ（build_cache）は出力をハードリンクで持つので、その場で書き換えない"""
+    path.parent.mkdir(parents=True,exist_ok=True)
+    tmp=path.with_name(path.name+'.tmp')
+    with tmp.open('wb') as f:
+        write(f)
+    tmp.replace(path)
+    return path
+
+
+def write_month(output,month,as_of):
+    """1か月分の公開の結果（data/database/races/YYYYMM.json）。生成の再利用データは月ごと（変わった月だけ作り直す）"""
+    path=Path(output)/'data'/'database'/'races'/(month+'.json')
+    _replace(path,lambda f:f.write(json.dumps(month_records(month,as_of),ensure_ascii=False,separators=(',',':')).encode('utf-8')))
+    return 'data/database/races/'+month+'.json'
+
+
+def write_players(output,base=None):
+    """選手の全出走結果（scraper/database/player_history/*.json.gz → data/players/*.json）"""
+    import shutil
+    base=Path(base or BASE)/'player_history';dest=Path(output)/'data'/'players';rows=[]
+    for source in sorted(base.glob('*.json.gz')):
+        def copy(f,source=source):
+            with gzip.open(source,'rb') as src:
+                shutil.copyfileobj(src,f)
+        _replace(dest/source.stem,copy);rows.append('data/players/'+source.stem)
+    return rows
+
+
 def write_assets(output,as_of):
-    output=Path(output)/'data'/'database'/'races';output.mkdir(parents=True,exist_ok=True)
     for month in months(as_of):
-        with (output/(month+'.json')).open('w',encoding='utf-8') as f:
-            json.dump(month_records(month,as_of),f,ensure_ascii=False,separators=(',',':'))
+        write_month(output,month,as_of)

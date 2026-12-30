@@ -1,5 +1,6 @@
 """展示を早く出す（2026-12-25）：締切が近いレースを先に取って公開する（--phase near / rest）と、
-公開直前の展示の表示用の再確認（before_live）。予想・バフ・オッズ・研究記録は通常の取得（before）だけを使う。"""
+公開直前の展示の再確認。2026-12-30 から、再確認で展示が取れたらその場で通常の取得と同じ処理（予想の作り直し・オッズ・
+期待値・研究記録）をする（本人指示「要約帯は再確認時に予想を作り直して遅れ0分」）。途中で止まったときだけ表示用（before_live）。"""
 import json
 import sys
 from datetime import datetime
@@ -110,7 +111,7 @@ def test_rest_ignores_stale_or_other_day_state(tmp_path, monkeypatch):
         assert ("beforeinfo", "01", 1) in fake.calls                         # 古い引き継ぎでは飛ばさない
 
 
-def test_recheck_fills_display_only_and_keeps_every_calculation_input(tmp_path, monkeypatch):
+def test_recheck_repredicts_on_the_spot_so_the_summary_strip_has_no_lag(tmp_path, monkeypatch):
     fake = CountingFetcher(exhibited=False)
     go(monkeypatch, tmp_path, fake, "2026-09-25T13:30")
     go(monkeypatch, tmp_path, fake, "2026-09-25T15:00")                      # 展示はまだ：事前予想
@@ -120,16 +121,39 @@ def test_recheck_fills_display_only_and_keeps_every_calculation_input(tmp_path, 
     fake.calls.clear()
     idx = json.loads((tmp_path / "data" / "index.json").read_text())
     rc = run.recheck_exhibition(fake, "20260925", idx, datetime(2026, 9, 25, 15, 5, tzinfo=run.JST))
-    assert rc == {"read": 2, "found": 2}
-    assert {(j, r) for _, j, r in fake.calls if _ == "beforeinfo"} == {("01", 1), ("11", 1)}   # 締切25分以内・展示まだ だけ
+    assert rc["read"] == 2 and rc["found"] == 2
+    assert [(j, r, x["stage"]) for j, r, x in rc["repredicted"]] == [("01", 1, "直前"), ("11", 1, "直前")]
+    # 直前情報は1レース1回だけ読む（作り直しで読み直さない）。締切25分以内・展示まだ だけ
+    assert sorted((j, r) for c, j, r in fake.calls if c == "beforeinfo") == [("01", 1), ("11", 1)]
+    after = race(tmp_path, "0101")
+    assert run.has_exhibit(after["before"]) and after["prediction"]["stage"] == "直前"   # 要約帯がその場で「直前予想」になる
+    assert after["reco"]["stage"] == "直前" and before["reco"]["stage"] == "事前"   # オッズ・期待値・おすすめも作り直した予想で
+    assert "before_live" not in after                                          # 表示用の分は使わない
+    fake.calls.clear()
+    assert run.recheck_exhibition(fake, "20260925", idx, datetime(2026, 9, 25, 15, 6, tzinfo=run.JST))["read"] == 0
+    assert fake.calls == []                                                   # 取れたら同じ回で取り直さない
+
+
+def test_recheck_falls_back_to_display_only_when_reprediction_stops(tmp_path, monkeypatch):
+    """作り直しが途中で止まったとき（取得の上限など）は、今まで通り表示用（before_live）に入れ、計算に使うものは変えない"""
+    fake = CountingFetcher(exhibited=False)
+    go(monkeypatch, tmp_path, fake, "2026-09-25T13:30")
+    go(monkeypatch, tmp_path, fake, "2026-09-25T15:00")
+    before = race(tmp_path, "0101")
+    fake.exhibited = True
+
+    def stop(*a):
+        raise RuntimeError("request budget exhausted")
+    monkeypatch.setattr(fake, "odds3t", stop)
+    idx = json.loads((tmp_path / "data" / "index.json").read_text())
+    rc = run.recheck_exhibition(fake, "20260925", idx, datetime(2026, 9, 25, 15, 5, tzinfo=run.JST))
+    assert rc["found"] == 2 and rc["repredicted"] == []
     after = race(tmp_path, "0101")
     assert run.has_exhibit(after["before_live"]) and after["before_live"]["fetched_at"]
     for k in ("before", "prediction", "odds_pre", "value", "reco", "research_snapshot", "primary_slip",
               "research_fetched_at", "start_timing", "start_slit", "updated_at"):
         assert after.get(k) == before.get(k), k                              # 計算に使うものは変えない
-    fake.calls.clear()
-    assert run.recheck_exhibition(fake, "20260925", idx, datetime(2026, 9, 25, 15, 6, tzinfo=run.JST))["read"] == 0
-    assert fake.calls == []                                                   # 取れたら同じ回で取り直さない
+    monkeypatch.undo()
     go(monkeypatch, tmp_path, fake, "2026-09-25T15:10")                      # 次の通常の取得で予想に反映
     final = race(tmp_path, "0101")
     assert final["prediction"]["stage"] == "直前" and run.has_exhibit(final["before"])
@@ -153,7 +177,9 @@ def test_rest_phase_runs_recheck_after_the_normal_fetch(tmp_path, monkeypatch):
     fake.exhibited = True
     go(monkeypatch, tmp_path, fake, "2026-09-25T15:03", "--phase", "rest")
     r1 = race(tmp_path, "0101")
-    assert run.has_exhibit(r1["before_live"]) and r1["prediction"]["stage"] == "事前"
+    assert run.has_exhibit(r1["before"]) and r1["prediction"]["stage"] == "直前"   # 再確認でその場で作り直す（12/30）
+    idx = json.loads((tmp_path / "data" / "index.json").read_text())
+    assert idx["venues"][0]["races"][0]["stage"] == "直前"                   # トップの一覧（要約）にも同じ回で出る
 
 
 def test_exhibition_tab_shows_live_recheck_until_normal_fetch_has_it():
@@ -180,9 +206,10 @@ def test_update_workflow_publishes_close_races_first_without_blocking():
     update = (ROOT / '.github/workflows/update.yml').read_text(encoding='utf-8')
     near, rest = update.index('scraper.run --phase near'), update.index('scraper.run --phase rest')
     first_publish = update.index('締切が近いレースを先に公開（Cloudflare Pages）')
-    assert near < update.index('actions/cache/restore@v4') < first_publish < rest < update.index('データをコミット')
-    block = update[near - 200:rest]
-    assert block.count('continue-on-error: true') == 5                        # 先の取得・再利用データ（12/28 止まり対策）・生成・送るフォルダ（2万ファイルの確認）・公開は失敗しても止めない
+    # 再利用データ → 速い経路（12/30）→ 今までの手順（先の取得・先の公開・残り）→ コミット
+    assert update.index('actions/cache/restore@v4') < update.index('tools/fast_loop.py') < near < first_publish < rest < update.index('データをコミット')
+    block = update[update.index('actions/cache/restore@v4') - 400:rest]
+    assert block.count('continue-on-error: true') == 6                        # 再利用データ・速い経路・先の取得・生成・送るフォルダ・公開は失敗しても止めない
     assert "steps.near.outputs.publish_early == 'true'" in block              # 変わらない回・残りが少ない回は飛ばす
     assert update.count('actions/cache/restore@v4') == 1
     assert "steps.sitegen_near.outputs.cache_changed == 'true'" in update
