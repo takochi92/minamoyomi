@@ -38,7 +38,9 @@ def test_missing_late_result_is_fetched_once_settled(tmp_path, monkeypatch):
     monkeypatch.setattr(run, 'DATA', tmp_path)
     day_index(tmp_path, '20261223', [{'jcd': '20', 'name': '若松'}, {'jcd': '02', 'name': '戸田', 'cancelled': True}])
     late = put(tmp_path, '20261223', '20', 12)
-    done = put(tmp_path, '20261223', '20', 11, result={'finished': True, 'trifecta': '1-2-3'})
+    # 結果も着順・ST の表もそろったレースは読み直さない（表が空のレースは読み直す：tests/test_result_refill.py。2026-12-31）
+    done = put(tmp_path, '20261223', '20', 11, result={'finished': True, 'trifecta': '1-2-3',
+                                                       'order': [{'place': '1', 'frame': 1}], 'start': [{'course': 1, 'st': 0.1}]})
     gave_up = put(tmp_path, '20261223', '20', 10, result={}, result_tries=12)
     cancelled_venue = put(tmp_path, '20261223', '02', 12)
     old = put(tmp_path, '20261220', '20', 12)  # 4日前は見ない（プレミアムが待つのは3日前まで）

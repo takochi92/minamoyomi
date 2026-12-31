@@ -23,6 +23,7 @@ import os
 import re
 import shutil
 import sys
+import threading
 import time
 import traceback
 from datetime import datetime, timedelta, timezone
@@ -228,6 +229,40 @@ RESULT_MAX_TRIES = 20
 # 前日〜3日前の取り損ねの読み直し（late_results）は12回のまま。プレミアムのモーター集計（premium_motor.RESULT_TRIES_LIMIT）が
 # 「12回読んだら結果はそろった」とみなして夜の集計を進めるので、それと同じにする（20回にすると朝の反映が遅れうる）
 LATE_MAX_TRIES = 12
+# 結果は出たのに、着順・スタート（ST）の表がまだのレースの読み直し（2026-12-31）。
+# 公式の結果のページは、払戻金が先に出て、着順・スタートの表があとから出ることがある。速い経路（12/30〜）は締切5分後から
+# 毎周（約80秒おき）読むので、前の決まり（3回まで・間をあけない）では表が出る前に3回を使い切り、12/30 は192レースのうち128、
+# 12/31 は216のうち160で、着順・スタートが空のまま残った。失敗した読みも1回に数えていた（12/31 16:54 の回）。
+START_RETRY_EVERY = 5        # 分：前に読んでから、これだけあける
+START_MAX_READS = 8          # 読めたのに表がまだ、を数える上限（失敗した読みは数えない）
+START_REFILL_PER_RUN = 5     # 1回の取得で、この読み直しに使う上限（締切前のレースの取得を邪魔しない）
+_REFILL = {"n": 0}
+_REFILL_LOCK = threading.Lock()
+
+
+def start_refill_due(race: dict) -> bool:
+    """着順・スタートの読み直しをする時か（結果は確定・表が空・上限の内・前の読みから START_RETRY_EVERY 分）"""
+    r0 = race.get("result") or {}
+    if not r0.get("finished") or r0.get("cancelled") or (r0.get("start") and r0.get("order")):
+        return False
+    if race.get("start_reads", 0) >= START_MAX_READS:
+        return False
+    at = race.get("start_checked_at")
+    if at:
+        try:
+            if (datetime.now(JST) - datetime.fromisoformat(at)).total_seconds() < START_RETRY_EVERY * 60:
+                return False
+        except (TypeError, ValueError):
+            pass
+    return True
+
+
+def take_refill() -> bool:
+    with _REFILL_LOCK:
+        if _REFILL["n"] >= START_REFILL_PER_RUN:
+            return False
+        _REFILL["n"] += 1
+        return True
 # rest の最後の、展示の表示用の再確認（締切25分前〜締切で、展示タイムがまだのレースだけ。1レース1回）
 RECHECK_BEFORE_MIN = 25
 RECHECK_MAX_REQUESTS = 30   # 1回の更新での上限（400回の上限の内側）
@@ -669,6 +704,8 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
         res = parse.parse_result(f.result(jcd, rno, date))
         race["result_tries"] = race.get("result_tries", 0) + 1
         race["result"] = res
+        if res.get("finished") and (not res.get("start") or not res.get("order")):
+            race["start_checked_at"] = datetime.now(JST).isoformat(timespec="seconds")   # 表がまだ → 読み直しは数分あけてから
         if res.get("finished") and not res.get("cancelled") and "odds_final" not in race:
             # 確定オッズ（終わったレースのページは確定オッズで表示する。1レース1回だけ取る）
             try:
@@ -680,19 +717,22 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
         judge(race)
         changed = True
 
-    # 結果はあるのに本番のスタート（スリット）・着順が無いレース（取り込み方を足す前に確定したもの等）は、取り直す
+    # 結果はあるのに着順・スタート（スリット）の表が無いレースは、数分おきに読み直す（START_RETRY_EVERY の説明）
     r0 = race.get("result") or {}
-    if r0.get("finished") and (not r0.get("start") or not r0.get("order")) and race.get("start_tries", 0) < 3:
-        race["start_tries"] = race.get("start_tries", 0) + 1
+    if start_refill_due(race) and take_refill():
+        race["start_checked_at"] = datetime.now(JST).isoformat(timespec="seconds")
         try:
             res = parse.parse_result(f.result(jcd, rno, date))
+        except Exception:
+            res = None          # 読めなかった回は数えない（次の機会にまた読む）
+        if res is not None:
             if res.get("finished"):
                 for k in ("start", "order", "trifecta_ninki", "kimarite", "refunded"):
                     if res.get(k):
                         r0[k] = res[k]
                 race["result"] = r0
-        except Exception:
-            pass
+            if not (r0.get("start") and r0.get("order")):
+                race["start_reads"] = race.get("start_reads", 0) + 1
         changed = True
 
     if changed:
@@ -809,8 +849,11 @@ def late_results(f: Fetcher, today: str, now: datetime) -> int:
                 continue
             race = _load(path) or {}
             outcome = race.get("result") or {}
-            if (not race.get("deadline") or outcome.get("finished") or outcome.get("cancelled")
-                    or race.get("result_tries", 0) >= LATE_MAX_TRIES):
+            if not race.get("deadline") or outcome.get("cancelled"):
+                continue
+            if outcome.get("finished") and not start_refill_due(race):
+                continue
+            if not outcome.get("finished") and race.get("result_tries", 0) >= LATE_MAX_TRIES:
                 continue
             jcd, rno = m[1], int(m[2])
             name = (held or {}).get(jcd, {}).get("name") or race.get("venue", "")
@@ -870,6 +913,7 @@ def main(argv=None):
                          "fast：速い経路の1周（全部を1回でと同じ順＝締切が近い順。--budget 秒で打ち切り、残りは次の周）")
     ap.add_argument("--budget", type=float, default=None, help="取得の時間の上限（秒）。省略時は FETCH_BUDGET（270秒）")
     a = ap.parse_args(argv)
+    _REFILL["n"] = 0     # 着順・スタートの読み直しの上限は、1回の取得ごと（START_REFILL_PER_RUN）
     now = datetime.fromisoformat(a.now).replace(tzinfo=JST) if a.now else datetime.now(JST)
     date = now.strftime("%Y%m%d")
     started = time.time()
