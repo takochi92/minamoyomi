@@ -16,7 +16,7 @@ def reads(fake, jcd='01', rno=1):
 
 
 def test_far_races_are_read_every_few_minutes_and_near_races_every_time(tmp_path, monkeypatch):
-    fake = CountingFetcher()
+    fake = CountingFetcher(exhibited=False)                                  # 展示がまだのレースは、締切25分以内なら毎回読む
     go(monkeypatch, tmp_path, fake, '2026-09-25T13:30')                      # 朝：出走表と事前予想
     fake.calls.clear()
     go(monkeypatch, tmp_path, fake, '2026-09-25T14:50', '--phase', 'fast')    # 1R 15:21 は締切31分前：初めて読む
@@ -106,3 +106,28 @@ def test_side_odds_are_read_every_few_minutes_until_eight_minutes_before(tmp_pat
     calls.clear()
     go(monkeypatch, tmp_path, fake, '2026-09-25T15:16', '--phase', 'near')    # 今までの手順は毎回全部
     assert ('01', 1) in calls
+
+
+def test_settled_exhibition_is_reread_every_three_minutes(tmp_path, monkeypatch):
+    """展示が取れたレースの直前情報は3分おき（締切3分前からは毎周）。オッズは毎周（2026-12-31：桐生2R が9分読まれなかった）"""
+    fake = CountingFetcher()                                                 # 展示あり
+    go(monkeypatch, tmp_path, fake, '2026-09-25T13:30')
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:09', '--phase', 'fast')    # 1R 15:21 は締切12分前：展示を取った
+    assert race(tmp_path, '0101')['before']['exhibition_done']
+    made = race(tmp_path, '0101')['prediction']['made_at']
+    fake.calls.clear()
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:10', '--phase', 'fast')    # 1分後：直前情報は読まない・オッズは読む
+    assert reads(fake).count('beforeinfo') == 0 and reads(fake).count('odds3t') == 1
+    r = race(tmp_path, '0101')
+    assert r['odds_pre']['at'] == '15:10' and r['value']['at'] == '15:10' and r['prediction']['made_at'] == made   # 予想はそのまま
+    fake.calls.clear()
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:12', '--phase', 'fast')    # 3分たった → 直前情報も読む
+    assert reads(fake).count('beforeinfo') == 1
+    fake.calls.clear()
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:18', '--phase', 'fast')    # 締切3分前
+    fake.calls.clear()
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:19', '--phase', 'fast')    # 締切2分前：毎周読む
+    assert reads(fake).count('beforeinfo') == 1 and reads(fake).count('odds3t') == 1
+    fake.calls.clear()
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:20', '--phase', 'near')    # 今までの手順は毎回読む
+    assert reads(fake).count('beforeinfo') == 1

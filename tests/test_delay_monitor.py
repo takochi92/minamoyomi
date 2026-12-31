@@ -232,3 +232,29 @@ def test_state_file_logs_only_on_change(tmp_path, capsys, monkeypatch):
         M.main(args + ['--now', (NOW + timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M')])
         lines.append(json.loads(capsys.readouterr().out.strip().splitlines()[-1]))
     assert 'message' not in lines[0] and '異常' in lines[1]['message'] and 'message' not in lines[2]
+
+
+def test_summary_strip_rechecks_once_from_outside(tmp_path):
+    """外から読むときは、食い違ったら数秒おいて1回だけ読み直す（公開の切り替わり・Cloudflare の前の版。12/31 の ng 4回）"""
+    r = race(1, hm(10), exhibit=True)
+    base = site(tmp_path, {1: r}, pages={1: page('直前')})
+
+    class Flip(M.Local):
+        recheck_wait, recheck_max = 0.001, 3
+
+        def __init__(self, site_dir, stale_reads):
+            super().__init__(site_dir)
+            self.stale_reads, self.reads = stale_reads, 0
+
+        def race(self, d, jcd, rno):
+            data = super().race(d, jcd, rno)
+            self.reads += 1
+            if data and self.reads <= self.stale_reads:                      # 最初の読みは、切り替わる前の古いデータ
+                data = dict(data, prediction=dict(data['prediction'], stage='事前'))
+            return data
+    once = Flip(base.site, stale_reads=1)
+    assert check(M.evaluate(once, NOW), 'summary_strip')['state'] == 'ok'   # 読み直したら一致
+    always = Flip(base.site, stale_reads=99)
+    c = check(M.evaluate(always, NOW), 'summary_strip')
+    assert c['state'] == 'ng' and 'データ 事前・ページ 直前' in c['detail']     # 読み直しても違う → 異常
+    assert M.Local.recheck_wait == 0 and M.Live.recheck_wait == 5            # 更新の中（同じファイル）は読み直さない

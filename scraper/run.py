@@ -243,6 +243,20 @@ FAR_REFRESH_MIN = 3
 # （3連単と直前情報は毎周）。12/30 本番：締切35分前に窓に入ったレースが、締切13分前ごろまで約22分間1度も読まれなかった
 # （丸亀1R・下関1R・児島10R）。1レース4回 → 約3回にして、窓の中を毎周読めるようにする。締切8分前からは全部毎周。
 SIDE_ODDS_EVERY_UNTIL = 8
+# 速い経路では、締切 MID_ODDS_FROM〜MID_ODDS_TO 分前のレースの3連単オッズを、MID_ODDS_EVERY 分おきに周の一番先で読む（オッズだけ・1レース1回）。
+# 12/31 本番：レース場が多い昼は、締切が近い順に読むと締切35〜13分前のレースまで周の時間が届かず、締切12分前ごろまで1度も
+# 読まれなかった（戸田6R：締切 13:00 で、最初の読みが 12:48）。見張りに「締切前オッズなし」が続いた。
+# 展示がまだ取れていないレースは、直前情報も一緒に読む（公式の展示は締切16.5分前（中央値）・最も早くて24.8分前に出る）。
+# 展示が出ていたら、その場でふつうの取得と同じ処理（予想の作り直し → オッズ → 期待値・買い目）をする（12/31 本人方針
+# 「オッズ・展示が見たい時に反映されてないのはごみ」）。2連単はまだ1度も読んでいないときだけ一緒に読む。単勝はふつうの順番で読む
+MID_ODDS_FROM = 25
+MID_ODDS_TO = 13
+MID_ODDS_EVERY = 3
+# 速い経路では、展示がもう取れたレースの直前情報は、毎周ではなく FAR_REFRESH_MIN 分おきに読み直す（締切 BEFORE_SETTLED_UNTIL 分前からは毎周）。
+# 12/31 本番：昼〜夕方のレースが多い時間に、展示の済んだレースの直前情報を毎周読み直して周の時間を使い、まだ展示を取れていない
+# 締切近くのレースに届かなかった（桐生2R：締切 15:48、15:36 の次の読みが 15:45 → 「直前」の予想が締切3分前）。
+# 展示のあとで変わるのは天気・風くらいなので、3分おきで足りる。オッズは今までどおり毎周読む
+BEFORE_SETTLED_UNTIL = 3
 # 残りの取得がこれより少ない回は、先の公開をしない（すぐ通常の公開が来るので、公開を2回にすると回が長くなるだけ）
 EARLY_PUBLISH_MIN_REST = 40  # 取得の回数の見積もり（1回約1秒）
 PHASE_STATE = Path(os.environ.get("RUN_PHASE_STATE", ROOT / ".cache" / "run_phase.json"))
@@ -318,6 +332,24 @@ def summary_from_file(date: str, jcd: str, r: dict) -> dict:
     if "sched" not in r:
         s.pop("sched", None)
     return s
+
+
+def mid_odds_jobs(date: str, idx: dict, now: datetime, done: set = frozenset()) -> list:
+    """速い経路の周の一番先に読むレース（締切25〜13分前で、オッズを3分以上読んでいないもの）。
+    予想がまだのレース（出走表を読む前）は、ふつうの順番にまかせる"""
+    out = []
+    for v in idx.get("venues", []):
+        for r in v.get("races", []):
+            if f'{v["jcd"]}-{r["rno"]}' in done or r.get("cancelled") or r.get("result"):
+                continue
+            dl = _dl(date, r["deadline"])
+            if not dl - timedelta(minutes=MID_ODDS_FROM) <= now < dl - timedelta(minutes=MID_ODDS_TO):
+                continue
+            race = _load(race_path(date, v["jcd"], r["rno"])) or {}
+            if race.get("racelist") and race.get("prediction") and not recently_fetched(race, "odds_pre", MID_ODDS_EVERY):
+                out.append((v, r))
+    out.sort(key=lambda x: _dl(date, x[1]["deadline"]))
+    return out
 
 
 def recently_fetched(race: dict, field: str, minutes: float) -> bool:
@@ -422,8 +454,9 @@ def _age_min(date: str, hm: str, now: datetime) -> float:
 
 
 def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_info: dict | None = None,
-                 far_refresh: bool = False) -> dict:
-    """1レースを処理する。before_info：その時刻にもう読んだ直前情報（展示の再確認から。同じページを2回読まない）"""
+                 far_refresh: bool = False, odds_only: bool = False) -> dict:
+    """1レースを処理する。before_info：その時刻にもう読んだ直前情報（展示の再確認から。同じページを2回読まない）
+    odds_only：3連単オッズだけ読む（速い経路の、締切25〜13分前の先読み。MID_ODDS_FROM の説明）。before_info があれば保存する"""
     jcd, rno = v["jcd"], r["rno"]
     path = race_path(date, jcd, rno)
     race = _load(path) or {"date": date, "jcd": jcd, "venue": v["name"], "rno": rno, "deadline": r["deadline"]}
@@ -442,7 +475,7 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
 
     # 1) 出走表
     # 締切まで2時間以内は必ず、それより先のレースも時間の余裕があれば取る（締切が近い順に処理するので直近が優先）
-    if "racelist" not in race and now <= dl + timedelta(minutes=30):
+    if "racelist" not in race and now <= dl + timedelta(minutes=30) and not odds_only:
         rl = parse.parse_racelist(f.racelist(jcd, rno, date))
         if len(rl.get("boats", [])) == 6:
             race["racelist"] = rl
@@ -458,9 +491,14 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
     far_skip = (far_refresh and before_info is None and not changed and dl - now > timedelta(minutes=FAR_MIN) and "odds_pre" in race
                 and (race.get("prediction") or {}).get("version") == _PV
                 and recently_fetched(race, "before", FAR_REFRESH_MIN) and recently_fetched(race, "odds_pre", FAR_REFRESH_MIN))
+    # 展示が済んだレースの直前情報は、3分おき（BEFORE_SETTLED_UNTIL の説明）。オッズと期待値の作り直しは毎周
+    before_settled = (far_refresh and before_info is None and not changed and (race.get("before") or {}).get("exhibition_done")
+                      and (race.get("prediction") or {}).get("version") == _PV
+                      and dl - now > timedelta(minutes=BEFORE_SETTLED_UNTIL) and recently_fetched(race, "before", FAR_REFRESH_MIN))
 
     # 2) 直前情報（締切前のみ予想を更新＝締切後は固定）
-    if "racelist" in race and dl - timedelta(minutes=35) <= now < dl and datetime.now(JST) < dl and not far_skip:
+    if ("racelist" in race and dl - timedelta(minutes=35) <= now < dl and datetime.now(JST) < dl and not far_skip
+            and (not odds_only or before_info is not None) and not before_settled):
         bi = before_info if before_info is not None else parse.parse_beforeinfo(f.beforeinfo(jcd, rno, date))
         race["before"] = bi
         from .research_snapshot import mark_fetched
@@ -521,7 +559,7 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
             at = now.strftime("%H:%M")
             side_skip = (far_refresh and dl - now > timedelta(minutes=SIDE_ODDS_EVERY_UNTIL))   # 速い経路・締切8分前まで
             prev = race.get("odds_pre") or {}
-            if side_skip and prev.get("ex") and recently_fetched(race, "odds_2t", FAR_REFRESH_MIN):
+            if prev.get("ex") and (odds_only or (side_skip and recently_fetched(race, "odds_2t", FAR_REFRESH_MIN))):
                 ex, ex_at = prev["ex"], prev.get("ex_at", prev.get("at"))   # 2連単（表示だけ）は少し前のもの
             else:
                 ex, ex_at = O.parse_odds2t(f.odds2tf(jcd, rno, date)) or {}, at
@@ -581,7 +619,7 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
                                  "active": in_mkt is not None and in_mkt < 0.45,
                                  "odds": {c: (x if x and x == x else None) for c, x in zip(tp["bets"], vs)}}
             changed = True
-        if race["prediction"].get("specialists") and not (far_refresh and dl - now > timedelta(minutes=SIDE_ODDS_EVERY_UNTIL)
+        if race["prediction"].get("specialists") and not odds_only and not (far_refresh and dl - now > timedelta(minutes=SIDE_ODDS_EVERY_UNTIL)
                                                          and race.get("win_odds") and recently_fetched(race, "win_odds", FAR_REFRESH_MIN)):
             wo = O.parse_oddstf(f.oddstf(jcd, rno, date))
             if wo:
@@ -903,6 +941,29 @@ def main(argv=None):
             race = _load(race_path(date, v["jcd"], r["rno"])) or {"rno": r["rno"], "deadline": r["deadline"]}
         summaries[(v["jcd"], r["rno"])] = summarize(race)
 
+    if a.phase == "fast":
+        # 締切25〜13分前のレースの3連単オッズを先に読む（MID_ODDS_FROM の説明）。読めなかった分は、ふつうの順番で読む
+        mids = mid_odds_jobs(date, idx, now, done)
+
+        def light(job):
+            v, r = job
+            if f.exhausted:
+                return
+            try:
+                race = _load(race_path(date, v["jcd"], r["rno"])) or {}
+                bi = None
+                if not (race.get("before") or {}).get("exhibition_done"):
+                    bi = parse.parse_beforeinfo(f.beforeinfo(v["jcd"], r["rno"], date))
+                # 展示が出ていれば、ふつうの取得と同じ処理（予想の作り直しとオッズまで）。まだならオッズだけ（直前情報は残す）
+                process_race(f, date, v, r, now, before_info=bi, far_refresh=True,
+                             odds_only=not (bi or {}).get("exhibition_done"))
+            except Exception:
+                if not f.exhausted:
+                    traceback.print_exc()
+        with ThreadPoolExecutor(WORKERS) as ex:
+            list(ex.map(light, mids))
+        if mids:
+            print(f"mid odds: {len(mids)} race(s)", flush=True)
     with ThreadPoolExecutor(WORKERS) as ex:
         list(ex.map(one, jobs))
     for v in idx["venues"]:

@@ -102,8 +102,16 @@ def absent_frames(race: dict) -> set:
     return {f for f in out if f}
 
 
+def strip_stages(race: dict, html: str) -> tuple:
+    """（データの予想の段階, ページの要約帯の段階）"""
+    m = re.search(r'<div class="sb-lab">AI本命 <small>([^<]*)予想</small>', html)
+    return (race.get('prediction') or {}).get('stage'), (m.group(1) if m else None)
+
+
 class Local:
     """更新の中：生成したての site/ を読む"""
+    recheck_wait = 0          # 同じファイルを読むので、読み直しは要らない
+
     def __init__(self, site: Path):
         self.site = site
 
@@ -132,6 +140,11 @@ class Local:
 
 class Live:
     """外から：公開中の teilog.com を読む（GET だけ）"""
+    # 要約帯のデータとページが食い違ったら、この秒数おいて1回だけ読み直す。データを読んでからページを読むまでに公開が切り替わる・
+    # 公開の直後の数秒は Cloudflare が前の版を返すことがある（12/31 16:16 実測）ため。#168 のあと ng 4回は全部これだった
+    recheck_wait = 5
+    recheck_max = 3           # 1回の判定で読み直すレースの上限（見張りの時間を延ばしすぎない）
+
     def __init__(self, base: str = SITE):
         self.base = base
 
@@ -327,6 +340,8 @@ def evaluate(src, now: datetime, run: dict | None = None, official: dict | None 
     guard('delay_cancel', c_delay_cancel)
 
     # 要約帯（ページとデータが合っているか：作り直しの漏れ・キャッシュの鍵の事故を見つける）
+    rechecked = [0]
+
     def c_summary_strip():
         bad, seen = [], 0
         for v, r, dl in active:
@@ -337,9 +352,14 @@ def evaluate(src, now: datetime, run: dict | None = None, official: dict | None 
             if not race or html is None:
                 continue
             seen += 1
-            stage = (race.get('prediction') or {}).get('stage')
-            m = re.search(r'<div class="sb-lab">AI本命 <small>([^<]*)予想</small>', html)
-            page_stage = m.group(1) if m else None
+            stage, page_stage = strip_stages(race, html)
+            if stage and page_stage != stage and getattr(src, 'recheck_wait', 0) and rechecked[0] < getattr(src, 'recheck_max', 0):
+                rechecked[0] += 1
+                time.sleep(src.recheck_wait)
+                race2, html2 = src.race(date, v['jcd'], r['rno']), src.page(date, v['jcd'], r['rno'])
+                if race2 and html2 is not None:
+                    race, html = race2, html2
+                    stage, page_stage = strip_stages(race, html)
             if stage and page_stage != stage:
                 bad.append(f'{name(v, r)}（データ {stage}・ページ {page_stage or "要約帯なし"}）')
             if exhibit_shown(race) and not re.search(r'class="ex-value">\d\.\d\d<', html):
