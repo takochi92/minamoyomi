@@ -252,6 +252,11 @@ SIDE_ODDS_EVERY_UNTIL = 8
 MID_ODDS_FROM = 25
 MID_ODDS_TO = 13
 MID_ODDS_EVERY = 3
+# 速い経路では、展示がもう取れたレースの直前情報は、毎周ではなく FAR_REFRESH_MIN 分おきに読み直す（締切 BEFORE_SETTLED_UNTIL 分前からは毎周）。
+# 12/31 本番：昼〜夕方のレースが多い時間に、展示の済んだレースの直前情報を毎周読み直して周の時間を使い、まだ展示を取れていない
+# 締切近くのレースに届かなかった（桐生2R：締切 15:48、15:36 の次の読みが 15:45 → 「直前」の予想が締切3分前）。
+# 展示のあとで変わるのは天気・風くらいなので、3分おきで足りる。オッズは今までどおり毎周読む
+BEFORE_SETTLED_UNTIL = 3
 # 残りの取得がこれより少ない回は、先の公開をしない（すぐ通常の公開が来るので、公開を2回にすると回が長くなるだけ）
 EARLY_PUBLISH_MIN_REST = 40  # 取得の回数の見積もり（1回約1秒）
 PHASE_STATE = Path(os.environ.get("RUN_PHASE_STATE", ROOT / ".cache" / "run_phase.json"))
@@ -486,10 +491,14 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
     far_skip = (far_refresh and before_info is None and not changed and dl - now > timedelta(minutes=FAR_MIN) and "odds_pre" in race
                 and (race.get("prediction") or {}).get("version") == _PV
                 and recently_fetched(race, "before", FAR_REFRESH_MIN) and recently_fetched(race, "odds_pre", FAR_REFRESH_MIN))
+    # 展示が済んだレースの直前情報は、3分おき（BEFORE_SETTLED_UNTIL の説明）。オッズと期待値の作り直しは毎周
+    before_settled = (far_refresh and before_info is None and not changed and (race.get("before") or {}).get("exhibition_done")
+                      and (race.get("prediction") or {}).get("version") == _PV
+                      and dl - now > timedelta(minutes=BEFORE_SETTLED_UNTIL) and recently_fetched(race, "before", FAR_REFRESH_MIN))
 
     # 2) 直前情報（締切前のみ予想を更新＝締切後は固定）
     if ("racelist" in race and dl - timedelta(minutes=35) <= now < dl and datetime.now(JST) < dl and not far_skip
-            and (not odds_only or before_info is not None)):
+            and (not odds_only or before_info is not None) and not before_settled):
         bi = before_info if before_info is not None else parse.parse_beforeinfo(f.beforeinfo(jcd, rno, date))
         race["before"] = bi
         from .research_snapshot import mark_fetched
