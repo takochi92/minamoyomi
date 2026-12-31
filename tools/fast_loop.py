@@ -46,6 +46,13 @@ JST = timezone(timedelta(hours=9))
 STATE = ROOT / '.cache' / 'fast'
 DATA = ROOT / 'site' / 'data'
 RECORD = ROOT / '.cache' / 'monitor' / 'fast.json'
+# 取得（scraper.run --phase fast）が書く、公式への読みの回数と失敗（scraper.run.monitor_record）
+FETCH_RECORD = ROOT / '.cache' / 'monitor' / 'run-fast.json'
+# 1回の取得で、公式への読みがほとんど失敗したら（この runner が公式に断られている）、この回は早めに終える。
+# 12/31 16:54 の回：最後まで読み 47回が全部失敗し、16:56〜17:08 の12分間、展示もオッズも新しくならなかった
+# （同じ時刻に homesv からは読めた。前後の12回は失敗0）。早く終えれば、次の回が別の runner で始まる
+BLOCKED_MIN_ERRORS = 10
+BLOCKED_RATIO = 0.8
 WRANGLER_DIR = ROOT / '.cache' / 'wrangler'
 WRANGLER_VERSION = '3'   # 今の公開（cloudflare/wrangler-action@v3）と同じ系統
 
@@ -188,13 +195,18 @@ class Loop:
 
     def fetch(self) -> dict:
         t = self.clock()
+        since = time.time()
         rc, sec = self.runner([sys.executable, '-m', 'scraper.run', '--phase', 'fast', '--budget', str(self.fetch_budget),
                                '--max-requests', str(self.max_requests)], f'fetch {len(self.fetches) + 1}',
                               env=self.child_env(), timeout=self.fetch_budget + 120)
-        row = {'at': t, 'rc': rc, 'seconds': sec}
+        row = {'at': t, 'rc': rc, 'seconds': sec, 'blocked': fetch_blocked(FETCH_RECORD, since)}
         self.fetches.append(row)
         if rc != 0:
             self.errors.append(f'fetch rc={rc}')
+        if row['blocked']:
+            self.errors.append(f"fetch blocked: {row['blocked']}")
+            print(f"::warning title=速い経路::公式への読みがほとんど失敗しました（{row['blocked']}）。"
+                  "この回は早めに終えて、次の回（別の runner）に任せます", flush=True)
         return row
 
     def freeze(self):
@@ -291,6 +303,8 @@ class Loop:
         installer.start()
         last = self.fetch()
         installer.join()
+        if last.get('blocked'):
+            return 0 if last['rc'] == 0 else 1
         if not getattr(self, '_wrangler_ok', False):
             print('::warning title=速い経路::wrangler を入れられなかったので、この回は取得1回だけにします（公開はこのあとの手順）', flush=True)
             return 0 if last['rc'] == 0 else 1
@@ -312,6 +326,8 @@ class Loop:
             if not nxt:
                 break
             last = nxt
+            if nxt.get('blocked'):
+                break
             if self.clock() - self.last_commit >= self.commit_every:
                 self.safe(self.commit)
         shutil.rmtree(STATE / 'publish-data', ignore_errors=True)   # このあとの手順は、いつものデータ（site/data）で作る
@@ -338,6 +354,22 @@ class Loop:
         except OSError:
             pass
         return rec
+
+
+def fetch_blocked(path: Path, since: float) -> str | None:
+    """この取得（since 以後に書かれた記録）で、公式への読みがほとんど失敗したか。理由の文、なければ None。
+    requests は試した回数（失敗した読みは2回試す）、errors は2回とも失敗した読みの数"""
+    try:
+        if path.stat().st_mtime < since - 1:
+            return None
+        d = json.loads(path.read_text(encoding='utf-8'))
+        req, err = int(d.get('requests', 0)), int(d.get('errors', 0))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    ok = max(0, req - 2 * err)
+    if err >= BLOCKED_MIN_ERRORS and err >= BLOCKED_RATIO * (err + ok):
+        return f'公式への読み {req}回・失敗 {err}回'
+    return None
 
 
 def write_github(path, rows):
