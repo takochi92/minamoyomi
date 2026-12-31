@@ -155,6 +155,110 @@ def guard(workflow: str, now: datetime, runs: list[dict], run_id: str) -> bool:
     return False
 
 
+# ── 見張り（tools/delay_monitor.py の「定期の仕事」）。2026-12-31 本人指示 ──
+# GitHub の schedule が4〜7時間遅れていたのに、2か月だれも気づけなかった。予定どおり成功したかを update-races の中で見る。
+JOB_WARN_AFTER = 60       # 動ける時刻（予定、または update-races が動き出す 7:00）から60分たっても成功がない → warn
+JOB_NG_AFTER = 120        # 120分 → ng（通知）
+EVERY_WARN_AFTER = 45     # 15分おきの仕事：最後の成功から45分 → warn
+EVERY_NG_AFTER = 120      # 120分 → ng
+FAILED = ('failure', 'timed_out', 'startup_failure')
+CI_WORKFLOW = 'test.yml'
+NAMES = {
+    'odds-backfill.yml': 'オッズの補い', 'next-meetings.yml': '次節', 'history.yml': '成績の取り込み',
+    'database.yml': '選手DB', 'championships.yml': 'タイトル記録', 'daily-x.yml': 'X の原稿',
+    'tenkai-forward.yml': '展開の記録', 'meetings.yml': '節間データ', CI_WORKFLOW: 'main のテスト',
+}
+
+
+def label(job: Job) -> str:
+    name = NAMES.get(job.workflow, job.workflow)
+    return name + {'morning': '（朝）', 'evening': '（夜）'}.get(job.inputs.get('slot', ''), '')
+
+
+def due_of(slot: datetime) -> datetime:
+    """その予定に動ける時刻。update-races が止まっている 2:00〜6:59 の予定は 7:00（ここから起動するので）"""
+    t = slot.astimezone(JST)
+    return t.replace(hour=7, minute=0) if 2 <= t.hour < 7 else t
+
+
+def ok_run(job: Job, run: dict) -> bool:
+    """その仕事の回か。PR #169 より前の回は名前に slot が無い（朝・夜どちらにも数える。見張りの数え方だけ）"""
+    return not job.inputs.get('slot') or slot_of(run) in (job.inputs['slot'], None)
+
+
+def job_state(job: Job, now: datetime, runs: list[dict]) -> tuple[str, str]:
+    """('ok'|'warn'|'ng', 理由)。runs はその仕事の最近の回（新しい順）"""
+    t = now.astimezone(JST)
+    mine = [r for r in runs if ok_run(job, r)]
+    done = [r for r in mine if r.get('status') == 'completed' and r.get('conclusion') not in ('cancelled', 'skipped', 'neutral')]
+    state, why = 'ok', ''
+    if job.every:
+        if job.hours[0] + 1 <= t.hour < job.hours[1]:
+            last = max((parse(r['created_at']) for r in done if r.get('conclusion') == 'success'), default=None)
+            age = (now.timestamp() - last) / 60 if last else None
+            if age is None or age >= EVERY_NG_AFTER:
+                state, why = 'ng', '最後の成功から' + (f'{age:.0f}分' if age is not None else '（記録なし）')
+            elif age >= EVERY_WARN_AFTER:
+                state, why = 'warn', f'最後の成功から{age:.0f}分'
+    else:
+        slots = []
+        for day in (t.date() - timedelta(days=1), t.date()):
+            for hm in job.at:
+                h, m = map(int, hm.split(':'))
+                slot = datetime(day.year, day.month, day.day, h, m, tzinfo=JST)
+                if due_of(slot) <= t and (t - slot).total_seconds() < 24 * 3600:
+                    slots.append(slot)
+        if slots:
+            slot = max(slots)
+            late = (t - due_of(slot)).total_seconds() / 60
+            if not any(r.get('conclusion') == 'success' and parse(r['created_at']) >= slot.timestamp() for r in done):
+                hm = slot.strftime('%H:%M')
+                if late >= JOB_NG_AFTER:
+                    state, why = 'ng', f'{hm} の分がまだ成功していない（{late:.0f}分）'
+                elif late >= JOB_WARN_AFTER:
+                    state, why = 'warn', f'{hm} の分がまだ成功していない（{late:.0f}分）'
+    fails = [r.get('conclusion') in FAILED for r in done[:2]]
+    if fails and fails[0]:
+        if len(fails) == 2 and fails[1]:
+            state, msg = 'ng', '2回続けて失敗'
+        else:
+            state, msg = ('warn' if state == 'ok' else state), '直近の回が失敗'
+        why = '・'.join(x for x in (why, msg) if x)
+    return state, why
+
+
+def ci_state(runs: list[dict]) -> tuple[str, str]:
+    """main への push の、直近のテストの結果。失敗なら ng（12/31：PR #169 のあと main の test が赤のままだった）"""
+    done = [r for r in runs if r.get('event') == 'push' and r.get('head_branch') == 'main' and r.get('status') == 'completed'
+            and r.get('conclusion') not in ('cancelled', 'skipped')]
+    if done and done[0].get('conclusion') in FAILED:
+        return 'ng', '直近の main のテストが失敗（' + (done[0].get('head_sha') or '')[:7] + '）'
+    return 'ok', ''
+
+
+def jobs_status(now: datetime, runs_of) -> list[dict]:
+    """各定期の仕事と main のテストの判定。runs_of(workflow) はその仕事の最近の回（新しい順）を返す（同じワークフローは1回だけ読む）"""
+    seen: dict[str, list[dict]] = {}
+
+    def once(workflow: str) -> list[dict]:
+        if workflow not in seen:
+            seen[workflow] = runs_of(workflow)
+        return seen[workflow]
+    out = []
+    for job in JOBS:
+        try:
+            state, why = job_state(job, now, once(job.workflow))
+        except Exception as error:
+            state, why = 'warn', f'読めません（{type(error).__name__}）'
+        out.append({'job': label(job), 'state': state, 'detail': why})
+    try:
+        state, why = ci_state(once(CI_WORKFLOW))
+    except Exception as error:
+        state, why = 'warn', f'読めません（{type(error).__name__}）'
+    out.append({'job': NAMES[CI_WORKFLOW], 'state': state, 'detail': why})
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     now = datetime.now(timezone.utc)
