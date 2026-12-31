@@ -282,6 +282,7 @@ def quiet(tmp_path, monkeypatch):
     monkeypatch.setattr(F, 'STATE', tmp_path / 'state')
     monkeypatch.setattr(F, 'RECORD', tmp_path / 'monitor/fast.json')
     monkeypatch.setattr(F, 'WRANGLER_DIR', tmp_path / 'wrangler')
+    monkeypatch.setattr(F, 'DATA', tmp_path / 'site' / 'data')   # 公開の始めに固めるデータ（本物の site/data は使わない）
 
 
 def test_loop_overlaps_publish_with_next_fetch_and_ends_with_a_fetch(quiet):

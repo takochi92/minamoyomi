@@ -104,7 +104,8 @@ def retain_completed(data, today, raw_days=14):
                 path.unlink()
 
 
-def load_details(data, today):
+def load_details(data, today, overlay=None):
+    """overlay：速い経路の公開の始めに固めたデータ（races/日付/ があれば、その日はそちらを読む・2026-12-31）"""
     first, last = bounds(today)
     data = Path(data)
     out = {}
@@ -121,7 +122,8 @@ def load_details(data, today):
         if not folder.is_dir() or not re.fullmatch(r'\d{8}', folder.name) or not first <= folder.name <= last:
             continue
         rows = out.setdefault(folder.name, {})
-        for path in sorted(folder.glob('*.json')):
+        src = Path(overlay) / 'races' / folder.name if overlay else None
+        for path in sorted((src if src is not None and src.is_dir() else folder).glob('*.json')):
             r = json.loads(path.read_text(encoding='utf-8'))
             if r.get('date') == folder.name and r.get('jcd') and r.get('rno'):
                 rows[(r['jcd'], int(r['rno']))] = r

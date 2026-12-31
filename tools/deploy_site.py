@@ -92,7 +92,9 @@ def top(counter, n=8):
     return ', '.join(f'{k} {v}' for k, v in counter.most_common(n))
 
 
-def build(site: Path, dist: Path, made=None, tracked=None, limit=None) -> dict:
+def build(site: Path, dist: Path, made=None, tracked=None, limit=None, overlay=None) -> dict:
+    """overlay：速い経路の公開の始めに固めたデータ（site/data と同じ並び）。そこにあるデータは、そちらを送る（2026-12-31：
+    ページを作ったときのデータと、送るデータをそろえる）"""
     limit = LIMIT if limit is None else limit
     oldest = keep_from(site)
     rels, skipped, tmp = [], 0, collections.Counter()
@@ -119,6 +121,8 @@ def build(site: Path, dist: Path, made=None, tracked=None, limit=None) -> dict:
     sent = collections.Counter()
     for rel in rels:
         src, dest = site / rel, dist / rel
+        if overlay is not None and rel.startswith('data/') and (Path(overlay) / rel[5:]).is_file():
+            src = Path(overlay) / rel[5:]
         dest.parent.mkdir(parents=True, exist_ok=True)
         try:
             os.link(src, dest)
@@ -137,7 +141,8 @@ def main(argv=None):
     site = Path(args[0] if args else 'site')
     dist = Path(args[1] if len(args) > 1 else 'dist')
     try:
-        r = build(site, dist, read_made(), git_tracked(site))
+        snap = os.environ.get('PUBLISH_DATA_SNAPSHOT')
+        r = build(site, dist, read_made(), git_tracked(site), overlay=Path(snap) if snap and Path(snap).is_dir() else None)
     except Exception as exc:   # ログを読めなくても理由が分かるよう、注記に出す
         print(f'::error title=送るフォルダを作れません::{type(exc).__name__}: {str(exc)[:300]}', flush=True)
         traceback.print_exc()
