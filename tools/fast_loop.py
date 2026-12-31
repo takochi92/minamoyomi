@@ -9,6 +9,9 @@
           → wrangler pages deploy
   - 周 k の公開と、周 k+1 の取得を同時に走らせる（取得は公式までの往復が長く、公開はこちらの計算なので、重ねても取り合わない）。
     データは置き換えで書く（scraper.run の _save）ので、生成が書きかけのファイルを読むことはない。
+    公開の始めに、今日のレースのデータと index.json をハードリンクで固める（.cache/fast/publish-data・2026-12-31）。
+    生成（sitegen）も送るフォルダ（deploy_site）も、固めたデータを使う（PUBLISH_DATA_SNAPSHOT）。今までは生成の 34〜104秒の間に
+    次の取得がデータを書き換え、送るデータだけ新しく、ページは1回分古いことがあった（見張りの要約帯の異常）。
     取得どうし・公開どうしは重ねない。コミット（git pull を含む）は、どちらも止まっている間だけ。
   - 最後は取得で終わる。そのデータは、このあとの update の手順（研究券の集計 → コミット → 生成 → 公開）で出る。
     取ったデータはその回のうちに必ずコミットする（締切後は予想・オッズを取り直さないので、コミットしないと失われる）。
@@ -30,6 +33,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -40,6 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 JST = timezone(timedelta(hours=9))
 STATE = ROOT / '.cache' / 'fast'
+DATA = ROOT / 'site' / 'data'
 RECORD = ROOT / '.cache' / 'monitor' / 'fast.json'
 WRANGLER_DIR = ROOT / '.cache' / 'wrangler'
 WRANGLER_VERSION = '3'   # 今の公開（cloudflare/wrangler-action@v3）と同じ系統
@@ -57,6 +62,29 @@ DEFAULTS = {
     'FAST_COMMIT_EVERY': 300.0,      # 途中のコミットの間隔（秒）。回の途中で止まっても、取ったデータを失いにくくする
     'FAST_PUBLISH_GUESS': 100.0,     # まだ1度も公開していないときの、1回の公開（生成〜Cloudflare）の見込み（秒）
 }
+def snapshot_data(data: Path, dest: Path, days) -> int:
+    """取得が書くデータ（その日のレースのファイル・index.json）を、今の中身のままハードリンクで dest に並べる。
+    取得は一時ファイル → 置き換えで書く（scraper.run の _save）ので、あとで書き換わっても、ここのリンクは元の中身のまま。
+    同じディスクでなければコピー。並べたファイルの数を返す"""
+    shutil.rmtree(dest, ignore_errors=True)
+    files = [data / 'index.json'] + [p for d in days for p in sorted((data / 'races' / d).glob('*.json'))]
+    n = 0
+    for src in files:
+        out = dest / src.relative_to(data)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.link(src, out)
+        except FileNotFoundError:
+            continue
+        except OSError:
+            try:
+                shutil.copy2(src, out)
+            except FileNotFoundError:
+                continue
+        n += 1
+    return n
+
+
 NEAR_BEFORE_MIN = 40   # このあと締切がこの分以内に来るレースがあれば速い経路を使う（scraper.run の near は35分前から）
 NEAR_AFTER_MIN = 30    # 締切からこの分以内で、まだ結果のないレースがあるときも使う
 
@@ -169,9 +197,21 @@ class Loop:
             self.errors.append(f'fetch rc={rc}')
         return row
 
-    def publish(self, data_at: float) -> dict:
-        """生成 → 送るフォルダ → 見張り → Cloudflare Pages。data_at：載せるデータの取得の開始"""
+    def freeze(self):
+        """公開の始めのデータを固める（次の取得が書き換える前に、本体の流れの中で呼ぶ）。固めたフォルダ、なければ None"""
+        days = {datetime.now(JST).strftime('%Y%m%d')}
+        try:
+            days.add(str(json.loads((DATA / 'index.json').read_text(encoding='utf-8'))['date']))
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        dest = STATE / 'publish-data'
+        return dest if snapshot_data(DATA, dest, sorted(days)) else None
+
+    def publish(self, data_at: float, snap=None) -> dict:
+        """生成 → 送るフォルダ → 見張り → Cloudflare Pages。data_at：載せるデータの取得の開始。
+        snap：公開の始めに固めたデータ（freeze）。生成も送るフォルダも、そのデータを使う"""
         n = len(self.cycles) + 1
+        frozen = {'PUBLISH_DATA_SNAPSHOT': snap} if snap else {}
         row = {'n': n, 'data_at': data_at, 'start': self.clock()}
         budget = max(0.0, min(self.rebuild_cap, self.job_limit - self.final - self.clock() - 90))
         summary = STATE / 'sitegen-summary.json'
@@ -179,7 +219,7 @@ class Loop:
         STATE.mkdir(parents=True, exist_ok=True)
         summary.unlink(missing_ok=True)
         out.unlink(missing_ok=True)
-        env = self.child_env(SITEGEN_REBUILD_BUDGET=round(budget), SITEGEN_CACHE_SUMMARY=summary, GITHUB_OUTPUT=out)
+        env = self.child_env(SITEGEN_REBUILD_BUDGET=round(budget), SITEGEN_CACHE_SUMMARY=summary, GITHUB_OUTPUT=out, **frozen)
         rc, row['generate'] = self.runner([sys.executable, '-m', 'scraper.sitegen', '--cache-dir', '.cache/sitegen'],
                                           f'publish {n}', env=env, timeout=budget + 300)
         try:
@@ -196,13 +236,13 @@ class Loop:
             row['ok'] = False
             return row
         rc, row['dist'] = self.runner([sys.executable, 'tools/deploy_site.py', 'site', 'dist'], f'publish {n}',
-                                      env=self.child_env(), timeout=120)
+                                      env=self.child_env(**frozen), timeout=120)
         if rc != 0:
             self.errors.append(f'deploy_site rc={rc}')
             row['ok'] = False
             return row
-        # 見張り（monitor.json だけ。注記は最後の手順で出す）。失敗しても公開は止めない
-        self.runner([sys.executable, '-m', 'tools.delay_monitor', '--site', 'site', '--out', 'dist/monitor.json'], f'publish {n}',
+        # 見張り（monitor.json だけ。注記は最後の手順で出す）。送るフォルダ（dist）を読む。失敗しても公開は止めない
+        self.runner([sys.executable, '-m', 'tools.delay_monitor', '--site', 'dist', '--out', 'dist/monitor.json'], f'publish {n}',
                     env=self.child_env(FAST_CYCLE_STARTED=int(data_at)), timeout=60)
         project = self.env.get('CF_PROJECT_NAME', '')
         rc, row['deploy'] = self.runner([self.wrangler, 'pages', 'deploy', 'dist', f'--project-name={project}', '--branch=main',
@@ -262,7 +302,8 @@ class Loop:
             if next_start + max(self.estimate_fetch(), self.estimate_publish()) > self.job_limit - self.final:
                 break
             holder = {}
-            pub = threading.Thread(target=lambda: holder.update(row=self.safe(self.publish, last['at'])), daemon=True)
+            snap = self.safe(self.freeze)   # 次の取得を始める前に、この公開に載せるデータを固める
+            pub = threading.Thread(target=lambda snap=snap: holder.update(row=self.safe(self.publish, last['at'], snap)), daemon=True)
             pub.start()
             if next_start > self.clock():
                 self.sleep(next_start - self.clock())
@@ -273,6 +314,7 @@ class Loop:
             last = nxt
             if self.clock() - self.last_commit >= self.commit_every:
                 self.safe(self.commit)
+        shutil.rmtree(STATE / 'publish-data', ignore_errors=True)   # このあとの手順は、いつものデータ（site/data）で作る
         return 0 if any(f['rc'] == 0 for f in self.fetches) else 1
 
     def safe(self, fn, *a):

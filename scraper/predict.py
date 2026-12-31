@@ -167,14 +167,30 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
     wind = wind_info(weather.get("wind_dir"), weather.get("wind_speed"))
     wave = weather.get("wave_cm")
 
+    # 欠場（公式の出走表・直前情報で行に is-miss）。推測では決めない
+    absent = {b["frame"] for b in boats if b.get("absent")} | {f for f, x in bb.items() if x.get("absent")}
+    racing_f = [f for f in frames if f not in absent]
+
     if len(st_ex) == 6 and not racelist.get("fixed_entry"):
         course_of = {f: st_ex[f]["course"] for f in frames}
+    elif absent and st_ex and set(st_ex) == set(racing_f) and not racelist.get("fixed_entry"):
+        # 欠場があるときは、スタート展示に走る艇がそろえばその進入（2026-12-31）。欠場の艇は空いたコースに置く
+        course_of = {f: st_ex[f]["course"] for f in racing_f}
+        for f, c in zip(sorted(absent & set(frames)), sorted(set(range(1, 7)) - set(course_of.values()))):
+            course_of[f] = c
     else:
         course_of = {f: f for f in frames}
-    entry_changed = any(course_of[f] != f for f in frames)
+    # 進入の変化は、走る艇の並びで見る（欠場で外の艇が1つ内に入るのは変化に数えない。欠場が無ければ今までと同じ）
+    entry_changed = sorted(racing_f, key=lambda f: course_of[f]) != racing_f
 
     ex = {f: bb.get(f, {}).get("exhibit_time") for f in frames}
-    has_ex = all(ex.values())
+    # 展示タイムは、欠場でない艇がそろえば「直前」（2026-12-31：欠場の艇は展示を走らないので、締切まで「事前」のままだった）
+    has_ex = bool(racing_f) and len(absent) <= 3 and all(ex[f] for f in racing_f)
+    # 特徴量は6艇ぶん要るので、欠場の艇には走る艇の平均を入れる（平均との差は0。走る艇どうしの差はそのまま）
+    ex_feat = dict(ex)
+    if has_ex:
+        for f in absent & set(frames):
+            ex_feat[f] = sum(ex[g] for g in racing_f) / len(racing_f)
     from .prediction_context import references,signals,evidence,datetime,JST
     day=race_date or datetime.now(JST).strftime('%Y%m%d')
     refs=references(day,[b.get('toban','') for b in boats])
@@ -186,7 +202,7 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
         mstat = {}
     madj={no:v for no,v in mstat.items() if v.get('adj_method')=='prior_days_v2' and v.get('as_of','99999999')<day}
     fb = [{"frame": b["frame"], "toban": b.get("toban", ""), "course": course_of[b["frame"]],
-           "ex": round(ex[b["frame"]] * 100) if has_ex else None, "cls": b.get("class", ""),
+           "ex": round(ex_feat[b["frame"]] * 100) if has_ex else None, "cls": b.get("class", ""),
            "nat": b.get("nat_win"), "loc": b.get("loc_win"), "motor": b.get("motor_2"), "boat": b.get("boat_2"),
            "f_recent": b.get("f", 0),
            "motor_adj": (madj.get(str(b.get("motor_no"))) or {}).get("adj") if (madj.get(str(b.get("motor_no"))) or {}).get('adj_method')=='prior_days_v2' else 0,
@@ -211,8 +227,7 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
         pb = e2[b] / (e2.sum() - e2[a])
         pc = e3[c] / (e3.sum() - e3[a] - e3[b])
         combos.append((f"{frames[a]}-{frames[b]}-{frames[c]}", float(p1[a] * pb * pc)))
-    # 欠場（公式の出走表・直前情報で行に is-miss）の艇を含む組は 0 にして、残りで割り直す。欠場が無ければ何も変わらない
-    absent = {b["frame"] for b in boats if b.get("absent")} | {f for f, x in bb.items() if x.get("absent")}
+    # 欠場の艇を含む組は 0 にして、残りで割り直す。欠場が無ければ何も変わらない
     if absent and len(absent) <= 3:
         combos = [(k, 0.0 if absent & set(map(int, k.split("-"))) else p) for k, p in combos]
     racing = [b for b in boats if b["frame"] not in absent]   # 欠場の艇はコメント・展開・狙いに出さない
@@ -229,7 +244,7 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
         top2[a] += p; top2[b] += p
         top3[a] += p; top3[b] += p; top3[c] += p
 
-    ex_rank = {f: r for r, f in enumerate(sorted(frames, key=lambda f: ex[f]), 1)} if has_ex else {}
+    ex_rank = {f: r for r, f in enumerate(sorted(racing_f, key=lambda f: ex[f]), 1)} if has_ex else {}   # 走る艇の中の順位
     rows = []
     for i, b in enumerate(boats):
         f = b["frame"]
@@ -604,7 +619,7 @@ def predict(jcd: str, racelist: dict, before: Optional[dict] = None, *, race_dat
         u = exu.get(inb_.get("toban", ""))
         tr = next((r.get("exhibit_rank") for r in rows if r["frame"] == inb_["frame"]), None)
         if u and tr and tr - u[1] >= EX_DROP["gap"]:
-            why = (f"1コースの{inb_['name']}は展示タイムが6人中{tr}位。いつもは平均{u[1]:.1f}位"
+            why = (f"1コースの{inb_['name']}は展示タイムが{len(ex_rank)}人中{tr}位。いつもは平均{u[1]:.1f}位"
                    + (f"（1位になる割合{u[2] * 100:.0f}%）" if u[2] >= 0.2 else "") + "なので、今日は足が来ていない可能性")
             if iw:
                 iw["reasons"] = iw["reasons"] + [why]
@@ -685,10 +700,11 @@ def _comments(venue, rows, wind, wave, entry_changed, course_of, has_ex, boats) 
     if (wind.get("speed") or 0) >= 5 or (wave or 0) >= 7:
         out.append(f"風速{wind.get('speed', 0):.0f}m・波高{(wave or 0):.0f}cm：過去データでは荒れ水面ほどイン逃げが減り、外の艇が届きやすい。")
     if entry_changed:
-        mv = [f"{f}号艇→{c}コース" for f, c in course_of.items() if f != c]
+        run_f = {b["frame"] for b in boats}   # 走る艇だけ（欠場の艇は書かない）
+        mv = [f"{f}号艇→{c}コース" for f, c in course_of.items() if f != c and f in run_f]
         out.append("展示で進入変化あり（" + "、".join(mv) + "）。")
     if has_ex:
-        top = min(rows, key=lambda r: r["exhibit_time"])
+        top = min((r for r in rows if r["exhibit_time"]), key=lambda r: r["exhibit_time"])   # 欠場の艇は展示タイムなし
         out.append(f"展示タイム1位は{top['frame']}号艇 {top['name']}（{top['exhibit_time']:.2f}）。")
     else:
         out.append("※展示前の暫定予想です。展示タイムの反映後に更新されます。")

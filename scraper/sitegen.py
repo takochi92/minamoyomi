@@ -152,9 +152,28 @@ def jdate(d):
     return f"{int(d[4:6])}月{int(d[6:8])}日"
 
 
+def snapshot_dir():
+    """速い経路の公開の始めに固めたデータ（tools/fast_loop.py が PUBLISH_DATA_SNAPSHOT で渡す・2026-12-31）。なければ None"""
+    d = __import__("os").environ.get("PUBLISH_DATA_SNAPSHOT")
+    return Path(d) if d and Path(d).is_dir() else None
+
+
+def data_file(p):
+    """site/data の中のファイルで、固めたデータにあるものはそちらを読む（ページと送るデータを同じ時点にそろえる）"""
+    snap = snapshot_dir()
+    if snap is not None:
+        try:
+            q = snap / Path(p).relative_to(DATA)
+        except ValueError:
+            return p
+        if q.is_file():
+            return q
+    return p
+
+
 def load_json(p, default=None):
     try:
-        return json.loads(Path(p).read_text(encoding="utf-8"))
+        return json.loads(Path(data_file(p)).read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
         return default
 
@@ -3206,7 +3225,7 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
     def races(self):
         from .race_days import load_details
         today = self.idx.get('date') or self.now.strftime('%Y%m%d')
-        self.day_races = load_details(DATA, today)
+        self.day_races = load_details(DATA, today, overlay=snapshot_dir())
         # A new or historical entrant may be missing from the current roster.
         # Include those entrants so the race links have real profile pages.
         self.race_roster = {}
