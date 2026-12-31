@@ -2437,8 +2437,8 @@
     }
   },
   "excluded_reason_counts": {
-    "incomplete_odds": 2,
-    "no_scenario": 1805,
+    "incomplete_odds": 3,
+    "no_scenario": 1808,
     "unsettled_result": 3
   },
   "limits": [
