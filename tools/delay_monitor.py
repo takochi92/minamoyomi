@@ -65,7 +65,7 @@ LIMITS = {
 LABELS = {
     'exhibition': '展示', 'result': '結果', 'odds': 'オッズ', 'delay_cancel': '遅延・中止', 'summary_strip': '要約帯',
     'absent': '欠場', 'publish_interval': '公開の間隔', 'run_duration': '1回の更新の長さ', 'fetch_errors': '取得失敗',
-    'file_count': '送るファイル数', 'checkout': 'checkout', 'premium': 'プレミアムの鮮度',
+    'file_count': '送るファイル数', 'checkout': 'checkout', 'premium': 'プレミアムの鮮度', 'jobs': '定期の仕事',
 }
 ORDER = list(LABELS)
 
@@ -452,6 +452,22 @@ def evaluate(src, now: datetime, run: dict | None = None, official: dict | None 
         return result('premium', st, pub, None, f'{run.get("premium_day")} 分のモーター評価が、まだ会員ページに反映されていません')
     guard('premium', c_premium)
 
+    # 定期の仕事（成績・選手DB・タイトル記録・X の原稿・節間データ ほか）と main のテスト（2026-12-31）
+    # 判定は tools/schedule_kick.py の jobs_status（予定から60分で warn・120分で ng、2回続けて失敗で ng、main のテストの失敗で ng）
+    def c_jobs():
+        items = run.get('jobs')
+        if items is None:
+            return result('jobs', 'skip', detail='実行の記録を読めない（GitHub の鍵がない・読めない）')
+        ng = [x for x in items if x.get('state') == 'ng']
+        warn = [x for x in items if x.get('state') == 'warn']
+        text = lambda xs: '・'.join(f"{x.get('job')}（{x.get('detail')}）" for x in xs)
+        if ng:
+            return result('jobs', 'ng', len(ng), None, '定期の仕事：' + text(ng + warn))
+        if warn:
+            return result('jobs', 'warn', len(warn), None, '定期の仕事：' + text(warn))
+        return result('jobs', 'ok', 0, None, f'{len(items)}件とも予定どおり')
+    guard('jobs', c_jobs)
+
     out.sort(key=lambda c: ORDER.index(c['id']))
     worst = 'ng' if any(c['state'] == 'ng' for c in out) else 'warn' if any(c['state'] == 'warn' for c in out) else 'ok'
     # 締切まわり（締切30分後〜60分前）にまだ終わっていないレースがあるか。外の見張りは、これが true の間だけ公開の間隔を見る
@@ -502,7 +518,45 @@ def run_record(env=os.environ, now: datetime | None = None) -> dict:
             rec['premium_day'] = day
         except Exception:
             pass
+        jobs = jobs_record(now)
+        if jobs is not None:
+            rec['jobs'] = jobs
     return rec
+
+
+JOBS_CACHE_SEC = 600   # 定期の仕事の判定は10分に1回だけ読み直す（速い経路は1回の更新で8回ほど公開し、そのたびに見張りが動くので）
+JOBS_READ_SEC = 15     # 一覧を読む時間の上限（秒）
+
+
+def jobs_record(now: datetime) -> list | None:
+    """定期の仕事の判定（tools/schedule_kick.py の jobs_status）。MONITOR_DIR/jobs.json に10分残す。読めなければ None"""
+    path = MONITOR_DIR / 'jobs.json'
+    try:
+        d = json.loads(path.read_text(encoding='utf-8'))
+        if 0 <= time.time() - float(d['at']) < JOBS_CACHE_SEC:
+            return d['items']
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from update_chain import api  # noqa: E402
+        from schedule_kick import jobs_status  # noqa: E402
+        started = time.time()
+
+        def runs_of(workflow):
+            # 速い経路の見張りは60秒で打ち切られるので、一覧の読みは合わせて15秒まで（残りは「読めません」）
+            if time.time() - started > JOBS_READ_SEC:
+                raise TimeoutError('jobs-read-budget')
+            return api(f'/actions/workflows/{workflow}/runs?per_page=15')['workflow_runs']
+        items = jobs_status(now, runs_of)
+    except Exception:
+        return None
+    try:
+        MONITOR_DIR.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({'at': time.time(), 'items': items}, ensure_ascii=False), encoding='utf-8')
+    except OSError:
+        pass
+    return items
 
 
 def annotate(rep: dict) -> list[str]:
