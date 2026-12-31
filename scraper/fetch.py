@@ -7,8 +7,10 @@ GitHub Actions（米国）から公式サイトまでは1リクエスト約10秒
 from __future__ import annotations
 
 import os
+import re
 import threading
 import time
+from collections import Counter
 
 import requests
 
@@ -18,6 +20,29 @@ UA = f"Mozilla/5.0 (compatible; BoatYosouBot/1.0; +{SITE_URL}/about)"
 INTERVAL = float(os.environ.get("FETCH_INTERVAL", "0.5"))
 BUDGET = float(os.environ.get("FETCH_BUDGET", "270"))   # 8分の制限に公開(最大2分半)まで収める
 WORKERS = int(os.environ.get("FETCH_WORKERS", "6"))
+
+
+def error_kind(e: Exception) -> str:
+    """失敗の種類（短い名前）。HTTP の失敗は状態コード、つながらないときは原因の種類"""
+    resp = getattr(e, "response", None)
+    if isinstance(e, requests.HTTPError) and resp is not None:
+        return f"HTTP {resp.status_code}"
+    text = str(e)
+    if isinstance(e, requests.exceptions.ConnectTimeout):
+        return "ConnectTimeout"
+    if isinstance(e, requests.exceptions.ReadTimeout):
+        return "ReadTimeout"
+    if isinstance(e, requests.exceptions.SSLError):
+        return "SSLError"
+    if isinstance(e, requests.exceptions.ConnectionError):
+        if re.search(r"NameResolution|Name or service not known|Temporary failure in name resolution|getaddrinfo", text):
+            return "DNS"
+        if "refused" in text.lower():
+            return "ConnectionRefused"
+        if "reset" in text.lower() or "aborted" in text.lower() or "RemoteDisconnected" in text:
+            return "ConnectionReset"
+        return "ConnectionError"
+    return type(e).__name__
 
 
 class Fetcher:
@@ -33,6 +58,9 @@ class Fetcher:
         self.budget = BUDGET if budget is None else budget
         self._last = 0.0
         self._lock = threading.Lock()
+        # 失敗の中身（2026-12-31 16:54 の回は読みが全部失敗したのに、どう断られたかがログ（管理者しか読めない）にしか無かった）
+        self.err_kinds: Counter = Counter()   # 失敗した試しの種類ごとの数（HTTP 403・DNS・ConnectTimeout など）
+        self.err_samples: list = []           # 最初の数件の中身（種類・ページ・秒・応答のヘッダーと本文の頭）
 
     @property
     def exhausted(self) -> bool:
@@ -52,17 +80,43 @@ class Fetcher:
     def get(self, page: str, **params) -> str:
         for attempt in range(2):
             self._slot()
+            t = time.time()
             try:
                 r = self.s.get(f"{BASE}/{page}", params=params, timeout=(10, 40))
                 r.raise_for_status()
                 r.encoding = "utf-8"
                 return r.text
-            except requests.RequestException:
+            except requests.RequestException as e:
+                self.note_error(e, page, attempt, time.time() - t)
                 if attempt == 1:
                     self.errors += 1
                     raise
                 time.sleep(2)
         raise RuntimeError("unreachable")
+
+    SAMPLES = 5
+    HEADERS = ("server", "content-type", "content-length", "retry-after", "via", "x-cache", "x-akamai-request-id",
+               "x-amz-cf-id", "x-amz-cf-pop", "cf-ray", "location", "date")
+
+    def note_error(self, e: Exception, page: str, attempt: int, sec: float) -> None:
+        """失敗した試しを1つ数える。中身は最初の SAMPLES 件だけ残す（公式の公開ページの応答なので、鍵や個人の情報は入らない）"""
+        kind = error_kind(e)
+        with self._lock:
+            self.err_kinds[kind] += 1
+            if len(self.err_samples) >= self.SAMPLES:
+                return
+            row = {"kind": kind, "page": page, "try": attempt + 1, "sec": round(sec, 2), "at": time.strftime("%H:%M:%S"),
+                   "msg": re.sub(r"\s+", " ", str(e))[:240]}
+            resp = getattr(e, "response", None)
+            if resp is not None:
+                row["status"] = resp.status_code
+                row["headers"] = {k: resp.headers[k][:120] for k in self.HEADERS if k in resp.headers}
+                try:
+                    body = re.sub(r"<[^>]+>", " ", resp.text or "")
+                    row["body"] = re.sub(r"\s+", " ", body).strip()[:200]
+                except Exception:
+                    pass
+            self.err_samples.append(row)
 
     def index(self, hd):
         return self.get("index", hd=hd)

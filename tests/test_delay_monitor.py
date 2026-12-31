@@ -258,3 +258,46 @@ def test_summary_strip_rechecks_once_from_outside(tmp_path):
     c = check(M.evaluate(always, NOW), 'summary_strip')
     assert c['state'] == 'ng' and 'データ 事前・ページ 直前' in c['detail']     # 読み直しても違う → 異常
     assert M.Local.recheck_wait == 0 and M.Live.recheck_wait == 5            # 更新の中（同じファイル）は読み直さない
+
+
+def table_race(rno, dl, order=True, start=True, cancelled=False):
+    r = race(rno, dl, exhibit=True, result=True)
+    r['result'].update({'order': [{'place': '1', 'frame': 1}] if order else [], 'start': [{'course': 1, 'st': 0.1}] if start else []})
+    if cancelled:
+        r['result']['cancelled'] = True
+    return r
+
+
+def test_result_table_empty_is_caught(tmp_path):
+    """わざと壊す：払戻金は出たのに着順・ST が空（12/30 昼〜12/31 の本番で、終わったレースの多くがこうだった）"""
+    ok = check(M.evaluate(site(tmp_path / 'a', {1: table_race(1, hm(-50)), 2: table_race(2, hm(-30))}), NOW), 'result_table')
+    assert ok['state'] == 'ok' and '2レース' in ok['detail']
+    c = check(M.evaluate(site(tmp_path / 'b', {1: table_race(1, hm(-30), order=False)}), NOW), 'result_table')
+    assert c['state'] == 'warn' and '三国1R（締切+30分）' in c['detail']                 # 締切+25分〜：注意
+    c = check(M.evaluate(site(tmp_path / 'c', {1: table_race(1, hm(-50), start=False)}), NOW), 'result_table')
+    assert c['state'] == 'ng' and c['keys'] == [f'{D}-10-01']                         # 締切+45分：1レースでも異常
+    assert check(M.evaluate(site(tmp_path / 'd', {1: table_race(1, hm(-20), order=False)}), NOW), 'result_table')['state'] == 'skip'   # まだ早い
+    assert check(M.evaluate(site(tmp_path / 'e', {1: table_race(1, hm(-200), order=False)}), NOW), 'result_table')['state'] == 'skip'  # 3時間より前は見ない
+    assert check(M.evaluate(site(tmp_path / 'f', {1: table_race(1, hm(-60), order=False, cancelled=True)}), NOW), 'result_table')['state'] == 'skip'
+
+
+def test_result_table_from_outside_reads_only_a_few_races(tmp_path):
+    races = {n: table_race(n, hm(-50 - n), order=False) for n in range(1, 11)}
+    base = site(tmp_path, races)
+
+    class Few(M.Local):
+        extra_reads = 3
+    c = check(M.evaluate(Few(base.site), NOW), 'result_table')
+    assert c['state'] == 'ng' and c['value'] == 3                                     # 外からは新しい3レースだけ読む
+    assert M.Live.extra_reads == 6 and M.Local.extra_reads >= 1000
+def test_live_feed_stopped_is_caught(tmp_path):
+    """わざと止める：展示の出たレースが3つあるのに、homesv の送り手の記録がどれにもない"""
+    races = {n: race(n, hm(5 + n), exhibit=True) for n in (1, 2, 3)}
+    src = site(tmp_path, races)
+    keys = [f'{D}-10-{n:02d}' for n in (1, 2, 3)]
+    assert check(M.evaluate(src, NOW, official={}), 'live_feed')['state'] == 'ng'
+    assert check(M.evaluate(src, NOW, official={keys[0]: NOW}), 'live_feed')['state'] == 'warn'
+    assert check(M.evaluate(src, NOW, official={k: NOW for k in keys}), 'live_feed')['state'] == 'ok'
+    assert check(M.evaluate(src, NOW, official=None), 'live_feed')['state'] == 'skip'         # 読めないときは決めない
+    two = site(tmp_path / 'b', {n: race(n, hm(5 + n), exhibit=True) for n in (1, 2)})
+    assert check(M.evaluate(two, NOW, official={}), 'live_feed')['state'] == 'skip'          # 2レースでは決めない

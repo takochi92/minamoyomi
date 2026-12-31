@@ -9,7 +9,7 @@ export const PUBLISH_NG_MINUTES = 20;       // 締切まわりのレースがあ
 export const LABELS = {
   exhibition:'展示', result:'結果', odds:'オッズ', delay_cancel:'遅延・中止', summary_strip:'要約帯', absent:'欠場',
   publish_interval:'公開の間隔', run_duration:'1回の更新の長さ', fetch_errors:'取得失敗', file_count:'送るファイル数',
-  checkout:'checkout', premium:'プレミアムの鮮度', jobs:'定期の仕事', monitor:'見張りの記録（monitor.json）',
+  checkout:'checkout', premium:'プレミアムの鮮度', jobs:'定期の仕事', result_table:'結果の表（着順・ST）', live_feed:'展示速報の送り手（homesv）', monitor:'見張りの記録（monitor.json）',
 };
 const STATES = new Set(['ok','warn','ng','skip']);
 

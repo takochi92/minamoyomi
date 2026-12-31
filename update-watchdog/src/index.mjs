@@ -91,7 +91,18 @@ export default {
     }));
   },
   async fetch(request,env) {
-    if (request?.method!=='GET' || new URL(request.url).pathname!=='/health') return new Response('Not found',{status:404});
+    const path=request?.method==='GET' ? new URL(request.url).pathname : '';
+    // この見張りが動いているかだけを、鍵なしで返す（homesv の tools/watchdog_alive.py が5分おきに見て、止まっていたら別の道で知らせる。
+    // 2026-12-31：見張りが止まると、知らせを送る側も止まるので気づけなかった）。最後に見た時刻と状態の名前だけ。鍵・通知先・数字は出さない
+    if (path==='/alive') {
+      let body={checkedAt:null,state:null};
+      try {
+        const s=await (await env.UPDATE_MONITOR.get(env.UPDATE_MONITOR.idFromName('race-updates')).fetch('https://internal/status')).json();
+        body={checkedAt:typeof s.checkedAt==='string' ? s.checkedAt.slice(0,40) : null,state:typeof s.state==='string' ? s.state.slice(0,40) : null};
+      } catch (_) {}
+      return Response.json(body,{headers:{'Cache-Control':'no-store'}});
+    }
+    if (path!=='/health') return new Response('Not found',{status:404});
     if (!await authorized(request,env)) return new Response('Unauthorized',{status:401});
     const response=await env.UPDATE_MONITOR.get(env.UPDATE_MONITOR.idFromName('race-updates')).fetch('https://internal/status');
     return new Response(response.body,{status:response.status,headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});

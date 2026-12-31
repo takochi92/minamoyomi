@@ -308,7 +308,12 @@ def monitor_record(phase: str, f, inherited: int = 0) -> None:
                "exhausted": bool(getattr(f, "exhausted", False))}
         if STATUS_OK:
             rec["status_ok"] = all(STATUS_OK)
-        (MONITOR_DIR / f"run-{phase}.json").write_text(json.dumps(rec), encoding="utf-8")
+        kinds = getattr(f, "err_kinds", None)
+        if kinds:
+            # 失敗の種類と中身（12/31 16:54 の回で、どう断られたかが分からなかった）。見張り・速い経路の注記が読む
+            rec["error_kinds"] = dict(kinds)
+            rec["error_samples"] = list(getattr(f, "err_samples", []))[:5]
+        (MONITOR_DIR / f"run-{phase}.json").write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
     except Exception:
         traceback.print_exc()
 

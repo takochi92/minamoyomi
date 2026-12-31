@@ -47,6 +47,9 @@ LIMITS = {
     # オッズ：締切15分前〜締切のレースで、締切前オッズが12分より古い → warn。
     #         25分より古い・まったく無いレースが2つ以上 → ng（公開が1回抜けた程度＝21分では ng にしない）。
     'odds_window': 15, 'odds_warn_age': 12, 'odds_ng_age': 25, 'odds_ng_count': 2,
+    # 結果の表：払戻金は出たのに、着順・スタート（ST）の表が空のまま。締切+25分 warn、締切+45分 ng（1レースでも）。締切+180分まで見る。
+    #           12/30 昼〜12/31 に、終わったレースの多くで空のまま残ったのを、だれも見ていなかった（2026-12-31）
+    'table_warn_after': 25, 'table_ng_after': 45, 'table_window': 180,
     # 遅延・中止：締切+60分たっても結果も中止も出ていない → ng（中止・順延の取りこぼし。12/27 の結果の最悪は締切+62分）。
     'cancel_missing_after': 60,
     # 公開の間隔（外から見たときの、最後の公開からの経過）：12分 warn、20分 ng（update-watchdog の停止通知と同じ）。
@@ -66,6 +69,8 @@ LABELS = {
     'exhibition': '展示', 'result': '結果', 'odds': 'オッズ', 'delay_cancel': '遅延・中止', 'summary_strip': '要約帯',
     'absent': '欠場', 'publish_interval': '公開の間隔', 'run_duration': '1回の更新の長さ', 'fetch_errors': '取得失敗',
     'file_count': '送るファイル数', 'checkout': 'checkout', 'premium': 'プレミアムの鮮度', 'jobs': '定期の仕事',
+    'result_table': '結果の表（着順・ST）',
+    'live_feed': '展示速報の送り手（homesv）',
 }
 ORDER = list(LABELS)
 
@@ -111,6 +116,7 @@ def strip_stages(race: dict, html: str) -> tuple:
 class Local:
     """更新の中：生成したての site/ を読む"""
     recheck_wait = 0          # 同じファイルを読むので、読み直しは要らない
+    extra_reads = 10000       # 締切まわりより前のレースを読む上限（手元のファイルなので全部）
 
     def __init__(self, site: Path):
         self.site = site
@@ -144,6 +150,7 @@ class Live:
     # 公開の直後の数秒は Cloudflare が前の版を返すことがある（12/31 16:16 実測）ため。#168 のあと ng 4回は全部これだった
     recheck_wait = 5
     recheck_max = 3           # 1回の判定で読み直すレースの上限（見張りの時間を延ばしすぎない）
+    extra_reads = 6           # 結果の表を見るために、締切まわりより前のレースを読む上限（外から読むので少なく）
 
     def __init__(self, base: str = SITE):
         self.base = base
@@ -263,6 +270,23 @@ def evaluate(src, now: datetime, run: dict | None = None, official: dict | None 
         return result('exhibition', 'ok', 0, L['exhibition_warn_before'], src_note)
     guard('exhibition', c_exhibition)
 
+    # 展示速報の送り手（homesv の常駐）が止まっていないか（2026-12-31 本人指示「見張り穴」）。
+    # 締切15分前〜締切5分後で、データに展示があるレースが3つ以上あるのに、どれも送り手の記録（公式を見た時刻）がない → 異常、半分未満 → 注意
+    def c_live_feed():
+        if official is None:
+            return result('live_feed', 'skip', detail='送り手の記録（Supabase）を読めない')
+        shown = [(v, r) for v, r, dl in active if -5 <= mins(dl, now) <= 15 and not r.get('cancelled')
+                 and near.get((v['jcd'], r['rno'])) and exhibit_shown(near[(v['jcd'], r['rno'])])]
+        if len(shown) < 3:
+            return result('live_feed', 'skip', detail=f'見るレースが少ない（{len(shown)}）')
+        got = sum(1 for v, r in shown if official.get(key(v, r)))
+        if got == 0:
+            return result('live_feed', 'ng', got, len(shown), f'展示の出た{len(shown)}レースのどれにも、送り手の記録がない（homesv の常駐が止まっている）')
+        if got * 2 < len(shown):
+            return result('live_feed', 'warn', got, len(shown), f'展示の出た{len(shown)}レースのうち、送り手の記録は{got}レースだけ')
+        return result('live_feed', 'ok', got, len(shown), f'{len(shown)}レース中{got}レースに記録あり')
+    guard('live_feed', c_live_feed)
+
     # 結果
     def c_result():
         if not active:
@@ -281,6 +305,38 @@ def evaluate(src, now: datetime, run: dict | None = None, official: dict | None 
             return result('result', 'warn', len(warn), L['result_warn_after'], '結果が出ていない：' + '・'.join(x for x, _, _ in warn), [k for _, k, _ in warn])
         return result('result', 'ok', 0, L['result_warn_after'])
     guard('result', c_result)
+
+    # 結果の表（着順・スタート）
+    def c_result_table():
+        warn, ng, seen, extra = [], [], 0, 0
+        for v, r, dl in sorted(active, key=lambda x: x[2], reverse=True):     # 新しい締切から
+            after = mins(now, dl)
+            if not r.get('result') or r.get('cancelled') or not L['table_warn_after'] <= after <= L['table_window']:
+                continue
+            race = near.get((v['jcd'], r['rno']))
+            if race is None:
+                if extra >= getattr(src, 'extra_reads', 0):
+                    continue
+                extra += 1
+                try:
+                    race = src.race(date, v['jcd'], r['rno'])
+                except Exception:
+                    race = None
+            res = (race or {}).get('result') or {}
+            if not res.get('finished') or res.get('cancelled'):
+                continue
+            seen += 1
+            if res.get('order') and res.get('start'):
+                continue
+            (ng if after >= L['table_ng_after'] else warn).append((f'{name(v, r)}（締切+{after:.0f}分）', key(v, r)))
+        if ng:
+            return result('result_table', 'ng', len(ng), L['table_ng_after'], '着順・STが空：' + '・'.join(x for x, _ in ng + warn), [k for _, k in ng])
+        if warn:
+            return result('result_table', 'warn', len(warn), L['table_warn_after'], '着順・STが空：' + '・'.join(x for x, _ in warn), [k for _, k in warn])
+        if not seen:
+            return result('result_table', 'skip', detail='締切25分〜3時間の終わったレースなし')
+        return result('result_table', 'ok', 0, L['table_warn_after'], f'{seen}レースとも着順・STあり')
+    guard('result_table', c_result_table)
 
     # オッズ
     def c_odds():
@@ -441,6 +497,8 @@ def evaluate(src, now: datetime, run: dict | None = None, official: dict | None 
         ratio = err / req if req else 0
         st = 'ng' if (err >= L['fetch_ng'] or (req >= 10 and ratio >= L['fetch_ng_ratio'])) else 'warn' if (err >= L['fetch_warn'] or near_failed) else 'ok'
         d = f'公式への読み {req}回・失敗 {err}回' + ('・先の取得が失敗' if near_failed else '') + ('・時間切れ（残りは次の回）' if run.get('exhausted') else '')
+        if run.get('error_kinds'):
+            d += '（' + error_text(run['error_kinds'], run.get('error_sample')) + '）'
         return result('fetch_errors', st, err, L['fetch_ng'], d)
     guard('fetch_errors', c_fetch)
 
@@ -496,6 +554,23 @@ def evaluate(src, now: datetime, run: dict | None = None, official: dict | None 
             'racing': racing, 'worst': worst, 'limits': LIMITS, 'checks': out}
 
 
+def error_text(kinds: dict, sample: dict | None = None) -> str:
+    """失敗の種類の短い文。例「HTTP 403×40・DNS×2／例 raceresult HTTP 403 0.3秒 server=AkamaiGHost 本文「Access Denied…」」"""
+    top = sorted(kinds.items(), key=lambda kv: -kv[1])[:4]
+    out = '・'.join(f'{k}×{n}' for k, n in top)
+    if sample:
+        h = sample.get('headers') or {}
+        bits = [str(sample.get('page', '')), str(sample.get('kind', '')), f"{sample.get('sec', '?')}秒"]
+        if h.get('server'):
+            bits.append(f"server={h['server']}")
+        if sample.get('body'):
+            bits.append('本文「' + str(sample['body'])[:60] + '」')
+        elif sample.get('msg'):
+            bits.append(str(sample['msg'])[:80])
+        out += '／例 ' + ' '.join(bits)
+    return out
+
+
 def run_record(env=os.environ, now: datetime | None = None) -> dict:
     """更新の中の記録を集める（無いものは入れない）"""
     rec = {}
@@ -511,6 +586,10 @@ def run_record(env=os.environ, now: datetime | None = None) -> dict:
             rec['exhausted'] = rec.get('exhausted', False) or bool(d.get('exhausted'))
             if 'status_ok' in d:
                 rec[f'status_ok_{ph}'] = d['status_ok']
+            for k, n in (d.get('error_kinds') or {}).items():   # 失敗の種類（HTTP 403・DNS など。2026-12-31）
+                rec.setdefault('error_kinds', {})[k] = rec.get('error_kinds', {}).get(k, 0) + int(n)
+            if d.get('error_samples') and 'error_sample' not in rec:
+                rec['error_sample'] = d['error_samples'][0]
     p = MONITOR_DIR / 'deploy.json'
     if p.exists():
         try:
