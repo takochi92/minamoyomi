@@ -42,7 +42,10 @@ class BlockedRunner(FakeRunner):
             self.n += 1
             self.record.parent.mkdir(parents=True, exist_ok=True)
             errors = 40 if self.n in self.bad else 0
-            self.record.write_text(json.dumps({'phase': 'fast', 'requests': 80 if errors else 35, 'errors': errors}))
+            rec = {'phase': 'fast', 'requests': 80 if errors else 35, 'errors': errors}
+            if errors:
+                rec['error_kinds'] = {'HTTP 403': 78, 'DNS': 2}
+            self.record.write_text(json.dumps(rec))
         return out
 
 
@@ -53,6 +56,7 @@ def quiet(tmp_path, monkeypatch):
     monkeypatch.setattr(F, 'FETCH_RECORD', tmp_path / 'monitor/run-fast.json')
     monkeypatch.setattr(F, 'WRANGLER_DIR', tmp_path / 'wrangler')
     monkeypatch.setattr(F, 'DATA', tmp_path / 'site' / 'data')
+    monkeypatch.setattr(F, 'egress_info', lambda: '公式の名前解決 104.87.67.178・runner の IP 20.1.2.3（SJC）')   # 外へは読まない
 
 
 def test_loop_ends_after_a_blocked_first_fetch(quiet, capsys):
@@ -60,7 +64,8 @@ def test_loop_ends_after_a_blocked_first_fetch(quiet, capsys):
     loop = F.Loop(loop_env(), runner=fake)
     assert loop.run() == 0
     assert len(loop.fetches) == 1 and loop.cycles == [] and loop.fetches[0]['blocked']
-    assert '公式への読みがほとんど失敗しました' in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert '公式への読みがほとんど失敗しました（公式への読み 80回・失敗 40回（HTTP 403×78・DNS×2）・公式の名前解決 104.87.67.178・runner の IP 20.1.2.3（SJC））' in out
     assert any('fetch blocked' in e for e in loop.errors)
 
 

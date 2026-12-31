@@ -441,6 +441,8 @@ def evaluate(src, now: datetime, run: dict | None = None, official: dict | None 
         ratio = err / req if req else 0
         st = 'ng' if (err >= L['fetch_ng'] or (req >= 10 and ratio >= L['fetch_ng_ratio'])) else 'warn' if (err >= L['fetch_warn'] or near_failed) else 'ok'
         d = f'公式への読み {req}回・失敗 {err}回' + ('・先の取得が失敗' if near_failed else '') + ('・時間切れ（残りは次の回）' if run.get('exhausted') else '')
+        if run.get('error_kinds'):
+            d += '（' + error_text(run['error_kinds'], run.get('error_sample')) + '）'
         return result('fetch_errors', st, err, L['fetch_ng'], d)
     guard('fetch_errors', c_fetch)
 
@@ -496,6 +498,23 @@ def evaluate(src, now: datetime, run: dict | None = None, official: dict | None 
             'racing': racing, 'worst': worst, 'limits': LIMITS, 'checks': out}
 
 
+def error_text(kinds: dict, sample: dict | None = None) -> str:
+    """失敗の種類の短い文。例「HTTP 403×40・DNS×2／例 raceresult HTTP 403 0.3秒 server=AkamaiGHost 本文「Access Denied…」」"""
+    top = sorted(kinds.items(), key=lambda kv: -kv[1])[:4]
+    out = '・'.join(f'{k}×{n}' for k, n in top)
+    if sample:
+        h = sample.get('headers') or {}
+        bits = [str(sample.get('page', '')), str(sample.get('kind', '')), f"{sample.get('sec', '?')}秒"]
+        if h.get('server'):
+            bits.append(f"server={h['server']}")
+        if sample.get('body'):
+            bits.append('本文「' + str(sample['body'])[:60] + '」')
+        elif sample.get('msg'):
+            bits.append(str(sample['msg'])[:80])
+        out += '／例 ' + ' '.join(bits)
+    return out
+
+
 def run_record(env=os.environ, now: datetime | None = None) -> dict:
     """更新の中の記録を集める（無いものは入れない）"""
     rec = {}
@@ -511,6 +530,10 @@ def run_record(env=os.environ, now: datetime | None = None) -> dict:
             rec['exhausted'] = rec.get('exhausted', False) or bool(d.get('exhausted'))
             if 'status_ok' in d:
                 rec[f'status_ok_{ph}'] = d['status_ok']
+            for k, n in (d.get('error_kinds') or {}).items():   # 失敗の種類（HTTP 403・DNS など。2026-12-31）
+                rec.setdefault('error_kinds', {})[k] = rec.get('error_kinds', {}).get(k, 0) + int(n)
+            if d.get('error_samples') and 'error_sample' not in rec:
+                rec['error_sample'] = d['error_samples'][0]
     p = MONITOR_DIR / 'deploy.json'
     if p.exists():
         try:

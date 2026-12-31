@@ -148,9 +148,10 @@ def run_cmd(cmd, label, env=None, timeout=None) -> tuple[int, float]:
 
 
 class Loop:
-    def __init__(self, env=None, clock=time.time, runner=run_cmd, sleep=time.sleep):
+    def __init__(self, env=None, clock=time.time, runner=run_cmd, sleep=time.sleep, probe=None):
         self.env = dict(os.environ if env is None else env)
         self.clock, self.runner, self.sleep = clock, runner, sleep
+        self.probe = probe or egress_info
         s = lambda k: setting(self.env, k)
         self.started = float(self.env['UPDATE_STARTED']) if str(self.env.get('UPDATE_STARTED', '')).isdigit() else clock()
         # 回の長さは、GitHub が実行を受け付けた時刻から数える（待たされた回は、待った分だけ短くする）
@@ -205,7 +206,7 @@ class Loop:
             self.errors.append(f'fetch rc={rc}')
         if row['blocked']:
             self.errors.append(f"fetch blocked: {row['blocked']}")
-            print(f"::warning title=速い経路::公式への読みがほとんど失敗しました（{row['blocked']}）。"
+            print(f"::warning title=速い経路::公式への読みがほとんど失敗しました（{row['blocked']}・{self.probe()}）。"
                   "この回は早めに終えて、次の回（別の runner）に任せます", flush=True)
         return row
 
@@ -368,8 +369,29 @@ def fetch_blocked(path: Path, since: float) -> str | None:
         return None
     ok = max(0, req - 2 * err)
     if err >= BLOCKED_MIN_ERRORS and err >= BLOCKED_RATIO * (err + ok):
-        return f'公式への読み {req}回・失敗 {err}回'
+        kinds = d.get('error_kinds') or {}
+        top = '・'.join(f'{k}×{n}' for k, n in sorted(kinds.items(), key=lambda kv: -kv[1])[:3])
+        return f'公式への読み {req}回・失敗 {err}回' + (f'（{top}）' if top else '')
     return None
+
+
+def egress_info(timeout: float = 5) -> str:
+    """この runner の外向きの IP と、公式の名前解決の結果（断られる IP に決まりがあるかを見る。2026-12-31）。失敗しても止めない"""
+    import socket
+    import urllib.request
+    parts = []
+    try:
+        addrs = sorted({a[4][0] for a in socket.getaddrinfo('www.boatrace.jp', 443, proto=socket.IPPROTO_TCP)})
+        parts.append('公式の名前解決 ' + ','.join(addrs[:3]))
+    except Exception as e:
+        parts.append(f'公式の名前解決に失敗（{type(e).__name__}）')
+    try:
+        with urllib.request.urlopen('https://www.cloudflare.com/cdn-cgi/trace', timeout=timeout) as r:
+            kv = dict(line.split('=', 1) for line in r.read().decode().splitlines() if '=' in line)
+        parts.append(f"runner の IP {kv.get('ip', '?')}（{kv.get('colo', '?')}）")
+    except Exception as e:
+        parts.append(f'runner の IP は読めず（{type(e).__name__}）')
+    return '・'.join(parts)
 
 
 def write_github(path, rows):
