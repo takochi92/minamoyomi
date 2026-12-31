@@ -15,8 +15,8 @@ DAY = '20260925'
 
 class TightFetcher(CountingFetcher):
     """公式への読みが limit 回に達したら、その周は打ち切り（周の時間を使い切った）"""
-    def __init__(self, limit=10 ** 6):
-        super().__init__()
+    def __init__(self, limit=10 ** 6, exhibited=True):
+        super().__init__(exhibited=exhibited)
         self.limit = limit
 
     @property
@@ -45,21 +45,37 @@ def index(tmp_path):
 
 
 def test_mid_races_get_odds_first_even_when_the_cycle_runs_out(tmp_path, monkeypatch):
-    fake = TightFetcher()
+    fake = TightFetcher(exhibited=False)                                     # 展示はまだ
     go(monkeypatch, tmp_path, fake, '2026-09-25T13:30')                      # 朝：出走表と事前予想
     assert 'odds_pre' not in race(tmp_path, '0101')
     fake.calls.clear()
-    fake.limit = fake.count + 4                                              # この周は4回しか読めない（2場の1R で使い切る）
+    fake.limit = fake.count + 6                                              # この周は6回しか読めない（2場の1R で使い切る）
     go(monkeypatch, tmp_path, fake, '2026-09-25T15:02', '--phase', 'fast')   # 1R 15:21 は締切19分前
-    first = fake.calls[:4]
-    assert sorted(c[0] for c in first) == ['odds2tf', 'odds2tf', 'odds3t', 'odds3t']   # 先読み：3連単（＋まだない2連単）だけ
-    assert not [c for c in first if c[0] in ('beforeinfo', 'oddstf')]
+    assert sorted(c[0] for c in fake.calls) == ['beforeinfo', 'beforeinfo', 'odds2tf', 'odds2tf', 'odds3t', 'odds3t']
+    assert {(c[1], c[2]) for c in fake.calls} == {('01', 1), ('11', 1)}       # ほかのレースには届かない（周を使い切った）
     for key in ('0101', '1101'):
         r = race(tmp_path, key)
         assert r['odds_pre']['at'] == '15:02' and r['odds_pre']['ex']          # 周を使い切っても、オッズは入った
         assert r['value']['at'] == '15:02' and r['reco']['at'] == '15:02'      # 期待値・おすすめも同じオッズで作り直す
-        assert 'before' not in r                                               # 直前情報は、ふつうの順番で読む
-    assert index(tmp_path)['venues'][0]['races'][0]['rno'] == 1
+        assert r['before']['exhibition_done'] is False and r['prediction']['stage'] == '事前'   # 展示はまだ
+
+
+def test_exhibition_in_the_mid_window_remakes_the_prediction_at_once(tmp_path, monkeypatch):
+    fake = TightFetcher(exhibited=False)
+    go(monkeypatch, tmp_path, fake, '2026-09-25T13:30')
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:02', '--phase', 'fast')   # 15:02：展示はまだ
+    fake.exhibited = True                                                     # 公式に展示が出た
+    fake.calls.clear()
+    fake.limit = fake.count + 6                                               # この周も使い切る
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:05', '--phase', 'fast')    # 締切16分前・前の読みから3分
+    assert [c for c in fake.calls if c[0] == 'beforeinfo'][:2] and {(c[1], c[2]) for c in fake.calls} == {('01', 1), ('11', 1)}
+    for key in ('0101', '1101'):
+        r = race(tmp_path, key)
+        assert r['before']['exhibition_done'] and r['prediction']['stage'] == '直前' and r['prediction']['made_at'] == '15:05'
+        assert r['odds_pre']['at'] == '15:05' and r['reco']['stage'] == '直前'   # 作り直した予想で、オッズの判定まで
+    fake.calls.clear()
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:08', '--phase', 'fast')    # 締切13分前：もう先読みの窓の外
+    fake.limit = 10 ** 6
 
 
 def at(monkeypatch, t):
