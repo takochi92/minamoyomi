@@ -466,7 +466,8 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
         from .research_snapshot import mark_fetched
         mark_fetched(race, 'before', datetime.now(JST))
         # 詳細展示（一周・まわり足・直線）は、6艇そろって取れたら読み直さない（速い経路では周が増えるので、公式への読みを減らす）
-        have_oriten = len(((race.get("oriten") or {}).get("rows")) or {}) >= 6
+        # 欠場の艇は詳細展示も走らないので、その分は数えない（2026-12-31）
+        have_oriten = len(((race.get("oriten") or {}).get("rows")) or {}) >= 6 - sum(1 for b in bi.get("boats", []) if b.get("absent"))
         if bi["exhibition_done"] and not have_oriten:
             try:
                 ot = parse.parse_oriten(f.oriten(jcd, rno, date)) if hasattr(f, "oriten") else None

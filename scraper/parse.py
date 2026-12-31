@@ -260,7 +260,8 @@ def parse_beforeinfo(html: str) -> dict:
                     wd = int(mm.group(1))
         weather["wind_dir"] = wd
     out["weather"] = weather
-    out["exhibition_done"] = bool(boats) and all(b["exhibit_time"] for b in boats)
+    # 欠場（行に is-miss）の艇は展示を走らないので、残りの艇に展示タイムがそろえば済み（2026-12-31）
+    out["exhibition_done"] = any(b["exhibit_time"] for b in boats) and all(b["exhibit_time"] or b.get("absent") for b in boats)
     return out
 
 
