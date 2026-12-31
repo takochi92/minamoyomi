@@ -1,6 +1,8 @@
 # 毎朝・毎晩、その日の X 投稿文を site/data から作り、x-auto ブランチに保存する。
 # AFE ポータルは x-auto/index.json を読み、本文コピーを提供する。
 name: Daily X post
+# 回の名前に slot を入れる（tools/schedule_kick.py が、朝・夜のどちらの回が済んだかを見分ける）
+run-name: Daily X post ${{ inputs.slot || (github.event.schedule == '43 12 * * *' && 'evening') || 'morning' }}
 
 on:
   schedule:

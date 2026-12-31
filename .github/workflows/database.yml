@@ -24,7 +24,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # GitHub の schedule は4〜7時間遅れる。update-races がもう起動して済ませていれば、遅れた schedule の回は何もしない
+  # （コミットすると update-races が全ページを作り直すので、レースの時間に重ねない。tools/schedule_kick.py）
+  guard:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      skip: ${{ steps.guard.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools
+      - id: guard
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/schedule_kick.py --guard database.yml >> "$GITHUB_OUTPUT"
   collect:
+    needs: guard
+    if: ${{ !cancelled() && needs.guard.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:

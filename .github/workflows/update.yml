@@ -291,6 +291,16 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python tools/premium_kick.py
+      # ほかのワークフローの定期実行（成績の取り込み・選手DB・X原稿・節間データなど）。
+      # GitHub の schedule は4〜7時間遅れ、15分おきの仕事は1日2〜3回しか起動しないので、予定を過ぎた分をここから起動する
+      # 止めるとき：リポジトリの変数 SCHEDULE_KICK を off にする
+      - name: 予定を過ぎた定期の仕事を起動
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && vars.SCHEDULE_KICK != 'off' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/schedule_kick.py
       # 外の監視（Cloudflare の update-watchdog）や直前の起動があれば重ねない。失敗した回でも続ける
       - name: 次の更新を起動
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
