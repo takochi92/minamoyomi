@@ -70,6 +70,7 @@ LABELS = {
     'absent': '欠場', 'publish_interval': '公開の間隔', 'run_duration': '1回の更新の長さ', 'fetch_errors': '取得失敗',
     'file_count': '送るファイル数', 'checkout': 'checkout', 'premium': 'プレミアムの鮮度', 'jobs': '定期の仕事',
     'result_table': '結果の表（着順・ST）',
+    'live_feed': '展示速報の送り手（homesv）',
 }
 ORDER = list(LABELS)
 
@@ -268,6 +269,23 @@ def evaluate(src, now: datetime, run: dict | None = None, official: dict | None 
             return result('exhibition', 'warn', len(late), L['exhibition_warn_before'], '締切5分前を過ぎて展示なし：' + '・'.join(late) + f'（{src_note}）', past)
         return result('exhibition', 'ok', 0, L['exhibition_warn_before'], src_note)
     guard('exhibition', c_exhibition)
+
+    # 展示速報の送り手（homesv の常駐）が止まっていないか（2026-12-31 本人指示「見張り穴」）。
+    # 締切15分前〜締切5分後で、データに展示があるレースが3つ以上あるのに、どれも送り手の記録（公式を見た時刻）がない → 異常、半分未満 → 注意
+    def c_live_feed():
+        if official is None:
+            return result('live_feed', 'skip', detail='送り手の記録（Supabase）を読めない')
+        shown = [(v, r) for v, r, dl in active if -5 <= mins(dl, now) <= 15 and not r.get('cancelled')
+                 and near.get((v['jcd'], r['rno'])) and exhibit_shown(near[(v['jcd'], r['rno'])])]
+        if len(shown) < 3:
+            return result('live_feed', 'skip', detail=f'見るレースが少ない（{len(shown)}）')
+        got = sum(1 for v, r in shown if official.get(key(v, r)))
+        if got == 0:
+            return result('live_feed', 'ng', got, len(shown), f'展示の出た{len(shown)}レースのどれにも、送り手の記録がない（homesv の常駐が止まっている）')
+        if got * 2 < len(shown):
+            return result('live_feed', 'warn', got, len(shown), f'展示の出た{len(shown)}レースのうち、送り手の記録は{got}レースだけ')
+        return result('live_feed', 'ok', got, len(shown), f'{len(shown)}レース中{got}レースに記録あり')
+    guard('live_feed', c_live_feed)
 
     # 結果
     def c_result():

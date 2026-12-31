@@ -290,3 +290,14 @@ def test_result_table_from_outside_reads_only_a_few_races(tmp_path):
     c = check(M.evaluate(Few(base.site), NOW), 'result_table')
     assert c['state'] == 'ng' and c['value'] == 3                                     # 外からは新しい3レースだけ読む
     assert M.Live.extra_reads == 6 and M.Local.extra_reads >= 1000
+def test_live_feed_stopped_is_caught(tmp_path):
+    """わざと止める：展示の出たレースが3つあるのに、homesv の送り手の記録がどれにもない"""
+    races = {n: race(n, hm(5 + n), exhibit=True) for n in (1, 2, 3)}
+    src = site(tmp_path, races)
+    keys = [f'{D}-10-{n:02d}' for n in (1, 2, 3)]
+    assert check(M.evaluate(src, NOW, official={}), 'live_feed')['state'] == 'ng'
+    assert check(M.evaluate(src, NOW, official={keys[0]: NOW}), 'live_feed')['state'] == 'warn'
+    assert check(M.evaluate(src, NOW, official={k: NOW for k in keys}), 'live_feed')['state'] == 'ok'
+    assert check(M.evaluate(src, NOW, official=None), 'live_feed')['state'] == 'skip'         # 読めないときは決めない
+    two = site(tmp_path / 'b', {n: race(n, hm(5 + n), exhibit=True) for n in (1, 2)})
+    assert check(M.evaluate(two, NOW, official={}), 'live_feed')['state'] == 'skip'          # 2レースでは決めない

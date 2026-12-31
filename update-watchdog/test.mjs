@@ -49,3 +49,19 @@ for(const githubStatus of [401,403,500]) {
  assert.equal(s.calls.filter(c=>c.options.method==='POST').length,0);
 }
 console.log('update watchdog: stale/fresh, active jobs, backoff, hours, fail closed, token isolation passed');
+
+// 鍵なしの /alive は、最後に見た時刻と状態の名前だけを返す（2026-12-31）。/health は今までどおり鍵が要る
+{
+  const worker=(await import('./src/index.mjs')).default;
+  const status={checkedAt:'2026-12-31T09:00:00.000Z',state:'fresh',tokenExpiresOn:'2027-01-25',alertDelivery:'sent',delay:{overall:'ok'}};
+  const env={UPDATE_DISPATCH_TOKEN:'secret-token',UPDATE_MONITOR:{idFromName:()=>'id',get:()=>({fetch:async()=>Response.json(status)})}};
+  const alive=await worker.fetch(new Request('https://w.example/alive'),env);
+  assert.equal(alive.status,200);
+  assert.deepEqual(await alive.json(),{checkedAt:'2026-12-31T09:00:00.000Z',state:'fresh'});
+  assert.equal(alive.headers.get('Cache-Control'),'no-store');
+  const broken={...env,UPDATE_MONITOR:{idFromName:()=>'id',get:()=>({fetch:async()=>new Response('x')})}};
+  assert.deepEqual(await (await worker.fetch(new Request('https://w.example/alive'),broken)).json(),{checkedAt:null,state:null});
+  assert.equal((await worker.fetch(new Request('https://w.example/health'),env)).status,401);
+  assert.equal((await worker.fetch(new Request('https://w.example/alive',{method:'POST'}),env)).status,404);
+  console.log('alive endpoint passed');
+}
