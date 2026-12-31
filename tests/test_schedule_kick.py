@@ -4,8 +4,6 @@ import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import yaml
-
 from tools import schedule_kick as K
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -80,13 +78,29 @@ def test_meetings_every_fifteen_minutes_in_racing_hours():
     assert K.decide(MEETINGS, jst('2026-12-31T23:00'), []) == 'skip-hours'
 
 
+# ワークフローは文字のまま読む（CI は requirements.txt と pytest だけ入れるので、PyYAML は使えない。12/31 #169 で CI が止まった）
+def text(workflow):
+    return (ROOT / '.github/workflows' / workflow).read_text(encoding='utf-8')
+
+
+def block(src, header):
+    """header の行（例 '  guard:'）の下の、それより深い字下げの行だけを返す"""
+    lines = src.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.rstrip() == header)
+    depth = len(header) - len(header.lstrip())
+    out = []
+    for line in lines[start + 1:]:
+        if line.strip() and not line.lstrip().startswith('#') and len(line) - len(line.lstrip()) <= depth:
+            break
+        out.append(line)
+    return '\n'.join(out)
+
+
 def cron_times(workflow):
     """ワークフローの cron（UTC）を、日本時間の (時, 分) の集合にする"""
-    doc = yaml.safe_load((ROOT / '.github/workflows' / workflow).read_text(encoding='utf-8'))
-    on = doc.get('on', doc.get(True))
     out = set()
-    for entry in on['schedule']:
-        minute, hour = entry['cron'].split()[:2]
+    for cron in re.findall(r"""^\s*-\s*cron:\s*['"]([^'"]+)['"]""", text(workflow), re.M):
+        minute, hour = cron.split()[:2]
         def expand(f):
             vals = set()
             for part in f.split(','):
@@ -104,12 +118,10 @@ def test_slots_match_each_workflows_cron():
     for j in K.JOBS:
         by_workflow.setdefault(j.workflow, []).append(j)
     for workflow, jobs in by_workflow.items():
-        doc = yaml.safe_load((ROOT / '.github/workflows' / workflow).read_text(encoding='utf-8'))
-        on = doc.get('on', doc.get(True))
-        assert 'workflow_dispatch' in on, workflow
+        dispatch = block(text(workflow), '  workflow_dispatch:')
         for j in jobs:
             for key in j.inputs:
-                assert key in (on['workflow_dispatch'] or {}).get('inputs', {}), (workflow, key)
+                assert re.search(rf'^      {key}:\s*$', block(dispatch, '    inputs:'), re.M), (workflow, key)
         crons = cron_times(workflow)
         if any(j.every for j in jobs):
             (j,) = jobs
@@ -210,16 +222,18 @@ def test_guard_command_prints_the_output_line(monkeypatch, capsys):
 
 def test_heavy_workflows_have_the_guard_job():
     for j in K.JOBS:
-        doc = yaml.safe_load((ROOT / '.github/workflows' / j.workflow).read_text(encoding='utf-8'))
-        jobs = doc['jobs']
+        src = text(j.workflow)
+        jobs_src = block(src, 'jobs:')
+        names = re.findall(r'^  ([A-Za-z0-9_-]+):\s*$', jobs_src, re.M)
         if not j.guard:
-            assert 'guard' not in jobs
+            assert 'guard' not in names
             continue
-        g = jobs['guard']
-        assert g['if'] == "github.event_name == 'schedule'"
-        step = next(s for s in g['steps'] if s.get('id') == 'guard')
-        assert step['continue-on-error'] is True and f'--guard {j.workflow} >> "$GITHUB_OUTPUT"' in step['run']
-        assert doc['permissions'].get('actions') in ('read', 'write')
-        (main_job,) = [k for k in jobs if k != 'guard']
-        assert jobs[main_job]['needs'] == 'guard'
-        assert jobs[main_job]['if'] == "${{ !cancelled() && needs.guard.outputs.skip != 'true' }}"
+        g = block(jobs_src, '  guard:')
+        assert "    if: github.event_name == 'schedule'" in g
+        step = g[g.index('id: guard'):]
+        assert 'continue-on-error: true' in step and f'--guard {j.workflow} >> "$GITHUB_OUTPUT"' in step
+        assert re.search(r'^  actions: (read|write)', block(src, 'permissions:'), re.M)
+        (main_job,) = [n for n in names if n != 'guard']
+        body = block(jobs_src, f'  {main_job}:')
+        assert '    needs: guard' in body
+        assert "    if: ${{ !cancelled() && needs.guard.outputs.skip != 'true' }}" in body
