@@ -234,10 +234,34 @@ LATE_MAX_TRIES = 12
 # 毎周（約80秒おき）読むので、前の決まり（3回まで・間をあけない）では表が出る前に3回を使い切り、12/30 は192レースのうち128、
 # 12/31 は216のうち160で、着順・スタートが空のまま残った。失敗した読みも1回に数えていた（12/31 16:54 の回）。
 START_RETRY_EVERY = 5        # 分：前に読んでから、これだけあける
+# 20回読んでも結果が出なかったレースは、その日のうちは RESULT_SLOW_EVERY 分おきに読み直す（2027-01-01）。
+# 速い経路では20回を締切の約45分後までに使い切る。常滑4R（締切11:41）はその間に結果が取れず、公式に結果が出たあとも
+# 読みに行かなくなって、締切+447分まで結果なしのままだった（前の日の読み直し late_results は12回で止まるので拾わない）。
+RESULT_SLOW_EVERY = 10
 START_MAX_READS = 8          # 読めたのに表がまだ、を数える上限（失敗した読みは数えない）
 START_REFILL_PER_RUN = 5     # 1回の取得で、この読み直しに使う上限（締切前のレースの取得を邪魔しない）
 _REFILL = {"n": 0}
 _REFILL_LOCK = threading.Lock()
+
+
+def result_due(race: dict, dl: datetime, now: datetime) -> bool:
+    """結果を読みに行く時か。締切 RESULT_AFTER_MIN 分後から、RESULT_MAX_TRIES 回までは毎回。
+    それでも出なければ、その日のうちは前に読んでから RESULT_SLOW_EVERY 分ごと（前の日は late_results の受け持ち）"""
+    outcome = race.get("result") or {}
+    if now < dl + timedelta(minutes=RESULT_AFTER_MIN) or outcome.get("finished") or outcome.get("cancelled"):
+        return False
+    if race.get("result_tries", 0) < RESULT_MAX_TRIES:
+        return True
+    if race.get("stopped") or now.date() != dl.date():    # 中止（公式トップの「◯R以降中止」）は読み直さない
+        return False
+    at = race.get("result_checked_at")
+    if at:
+        try:
+            if (now - datetime.fromisoformat(at)).total_seconds() < RESULT_SLOW_EVERY * 60:
+                return False
+        except (TypeError, ValueError):
+            pass
+    return True
 
 
 def start_refill_due(race: dict) -> bool:
@@ -341,8 +365,7 @@ def rest_estimate(date: str, idx: dict, now: datetime, done: set) -> int:
                 early = race.get("odds_early")
                 if not early or _age_min(date, early.get("at", ""), now) >= ODDS_EARLY_EVERY:
                     n += 2
-            elif (now >= dl + timedelta(minutes=RESULT_AFTER_MIN) and not outcome.get("finished")
-                  and not outcome.get("cancelled") and race.get("result_tries", 0) < RESULT_MAX_TRIES):
+            elif result_due(race, dl, now):
                 n += 2
     return n
 
@@ -728,10 +751,10 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
 
     # 3) 結果
     outcome = race.get("result") or {}
-    if (now >= dl + timedelta(minutes=RESULT_AFTER_MIN) and not outcome.get("finished")
-            and not outcome.get("cancelled") and race.get("result_tries", 0) < RESULT_MAX_TRIES):
+    if result_due(race, dl, now):
         res = parse.parse_result(f.result(jcd, rno, date))
         race["result_tries"] = race.get("result_tries", 0) + 1
+        race["result_checked_at"] = now.isoformat(timespec="seconds")
         race["result"] = res
         if res.get("finished") and (not res.get("start") or not res.get("order")):
             race["start_checked_at"] = datetime.now(JST).isoformat(timespec="seconds")   # 表がまだ → 読み直しは数分あけてから
