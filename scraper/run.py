@@ -884,18 +884,28 @@ def prune(today: str):
             shutil.rmtree(p)
 
 
-def refresh_status(f, date: str, idx: dict, now: datetime) -> list:
-    """公式トップ（1回）で各場の状態と次のレースの締切を読み、直前情報の締切の表と合わせて、遅れ・中止を index とレースに入れる。
-    読めなかったときは中止の状態をそのまま残す（締切の遅れは直前情報の表だけで当てる）。変えた (場, R) を返す"""
+def read_status(f, date: str, idx: dict):
+    """公式トップ（1回）→ 各場の状態（race_status.parse_index_status）。読めなかったら None"""
     from . import race_status
-    statuses = None
-    if idx and idx.get("date") == date and not getattr(f, "exhausted", False):
-        try:
-            statuses = race_status.parse_index_status(f.index(date))
-            STATUS_OK.append(True)
-        except Exception:
-            STATUS_OK.append(False)
-            traceback.print_exc()
+    if not idx or idx.get("date") != date or getattr(f, "exhausted", False):
+        return None
+    try:
+        statuses = race_status.parse_index_status(f.index(date))
+        STATUS_OK.append(True)
+        return statuses
+    except Exception:
+        STATUS_OK.append(False)
+        traceback.print_exc()
+        return None
+
+
+def refresh_status(f, date: str, idx: dict, now: datetime, statuses: dict | None = None) -> list:
+    """公式トップ（1回）で各場の状態と次のレースの締切を読み、直前情報の締切の表と合わせて、遅れ・中止を index とレースに入れる。
+    読めなかったときは中止の状態をそのまま残す（締切の遅れは直前情報の表だけで当てる）。変えた (場, R) を返す。
+    statuses：先に読んだ公式トップ（速い経路の周の最初に読む。main の説明）。無ければここで読む"""
+    from . import race_status
+    if statuses is None:
+        statuses = read_status(f, date, idx)
     try:
         changed = race_status.apply(idx, DATA / "races" / date, statuses, now)
     except Exception:
@@ -968,6 +978,9 @@ def main(argv=None):
                 except Exception:
                     traceback.print_exc()
 
+    # 速い経路の周は、取得の時間の上限（--budget）まで読むので、周の終わりには上限を過ぎていて公式トップを読めない。
+    # それで天候などの中止・順延が出なかった（2027-01-01 三国「4R以降中止順延」）。周の最初に1回読んでおき、終わりに当てる
+    statuses = read_status(f, date, idx) if a.phase == "fast" else None
     # 締切の近い順に処理（リクエスト上限に達しても直近レースを優先）
     jobs = [(v, r) for v in idx["venues"] for r in v["races"] if f'{v["jcd"]}-{r["rno"]}' not in done]
     jobs.sort(key=lambda x: fetch_order(date, x[1]["deadline"], now, a.phase, x[1]))
@@ -1017,7 +1030,7 @@ def main(argv=None):
         list(ex.map(one, jobs))
     for v in idx["venues"]:
         v["races"] = [summaries.get((v["jcd"], r["rno"])) or summary_from_file(date, v["jcd"], r) for r in v["races"]]
-    refresh_status(f, date, idx, now)
+    refresh_status(f, date, idx, now, statuses)
 
     idx["updated_at"] = now.strftime("%Y-%m-%dT%H:%M")
     _save(DATA / "index.json", idx)
