@@ -400,8 +400,12 @@ def mid_odds_jobs(date: str, idx: dict, now: datetime, done: set = frozenset()) 
 
 
 def read_win_odds(f, race: dict, jcd: str, rno: int, date: str, now: datetime) -> bool:
-    """単勝オッズ（1〜6号艇）を読んで race["win_odds"] に入れる。発売前（値が全部0か空）は入れない。入れたら True"""
-    wo = O.parse_oddstf(f.oddstf(jcd, rno, date))
+    """単勝オッズ（1〜6号艇）を読んで race["win_odds"] に入れる。発売前（値が全部0か空）は入れない。入れたら True。
+    表示だけに使うので、読めなかったとき（公式の失敗・上限）は何もしない（そのレースのほかの取得・判定を止めない）"""
+    try:
+        wo = O.parse_oddstf(f.oddstf(jcd, rno, date))
+    except Exception:
+        return False
     if not wo or not any(x == x and x > 0 for x in wo):
         return False
     race["win_odds"] = {"at": now.strftime("%H:%M"), "v": [None if x != x else x for x in wo]}

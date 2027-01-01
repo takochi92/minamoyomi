@@ -156,3 +156,12 @@ def test_win_odds_before_sale_are_not_stored():
             return ''.join(f'<td class="oddsPoint">{o}</td>' for o in ('0.0',) * 6)
     r = {}
     assert run.read_win_odds(F(), r, '01', 1, DAY, run.datetime(2026, 9, 25, 9, 0, tzinfo=run.JST)) is False and 'win_odds' not in r
+
+
+def test_win_odds_failure_does_not_stop_the_race():
+    class F:
+        def oddstf(self, jcd, rno, hd):
+            raise RuntimeError('HTTP 403')
+    r = {'odds_pre': {'at': '15:08'}}
+    assert run.read_win_odds(F(), r, '01', 1, DAY, run.datetime(2026, 9, 25, 15, 8, tzinfo=run.JST)) is False
+    assert r == {'odds_pre': {'at': '15:08'}}
