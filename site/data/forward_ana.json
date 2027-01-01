@@ -19,12 +19,12 @@
     "gross_roi": 0.7753781450601342,
     "net_roi": 0.7731520119225037,
     "excluded_reason_counts": {
-      "missing_exhibition_model_decision": 2745,
-      "missing_fixed_decision": 2745,
-      "missing_or_invalid_timestamps": 2879,
-      "no_tickets": 2745,
-      "unverified_inputs": 2745,
-      "incomplete_odds": 464,
+      "missing_exhibition_model_decision": 2752,
+      "missing_fixed_decision": 2752,
+      "missing_or_invalid_timestamps": 2886,
+      "no_tickets": 2752,
+      "unverified_inputs": 2752,
+      "incomplete_odds": 471,
       "unsettled_result": 8
     },
     "settled_details": [
@@ -341157,17 +341157,17 @@
     ]
   },
   "excluded_reason_counts": {
-    "invalid_entry": 2745,
-    "invalid_fixed_probabilities": 2745,
-    "missing_exhibition_model_decision": 2745,
-    "missing_fixed_decision": 2745,
-    "missing_or_changed_shadow_protocol": 2842,
-    "missing_or_invalid_timestamps": 2879,
-    "missing_or_mismatched_fingerprint": 2842,
-    "no_shadow_tickets": 5689,
-    "no_tickets": 2745,
-    "unverified_inputs": 2745,
-    "incomplete_odds": 464
+    "invalid_entry": 2752,
+    "invalid_fixed_probabilities": 2752,
+    "missing_exhibition_model_decision": 2752,
+    "missing_fixed_decision": 2752,
+    "missing_or_changed_shadow_protocol": 2849,
+    "missing_or_invalid_timestamps": 2886,
+    "missing_or_mismatched_fingerprint": 2849,
+    "no_shadow_tickets": 5696,
+    "no_tickets": 2752,
+    "unverified_inputs": 2752,
+    "incomplete_odds": 471
   },
   "overlapping_evidence_groups": {
     "course_model_support": {
