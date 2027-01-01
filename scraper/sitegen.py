@@ -1662,7 +1662,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         rows = [f'<a class="hl" data-dl="{d} {r["deadline"]}" href="{self.race_link(page, d, v["jcd"], r["rno"])}"><span class="hl-1"><b>{e(v["name"])} {r["rno"]}R</b><span class="num">{r["deadline"]}</span></span>'
                 f'<span class="hl-2">{bt(b["frame"])} {e(b["name"].split(" ")[0])}<span class="hl-c">{c}コース</span><b class="num hl-s">{sc:.2f}</b></span></a>'
                 for sc, v, r, b, c, op in items if not r.get("result") and r["deadline"] > hm][:self.HOME_ROWS]
-        pill = f' <a class="pill pill-s" href="{page.u("targets.html")}">{len(items)}人</a>' if items else ''
+        pill = f' <a class="pill pill-s" href="{page.u("targets.html")}#today">{len(items)}人</a>' if items else ''
         return f'<section class="home-col" data-tap="target"><h2>狙い目レーサー{pill}</h2><div class="hl-list">{"".join(rows) or "<p class=hl-none>まだなし</p>"}</div></section>'
 
     def index_page(self):
@@ -2043,21 +2043,29 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         return (f'<section class="pickup" data-tap="pickup"><div class="pu-band"><b>PICK UP</b></div>'
                 f'<div class="pu-list">{rows}</div></section>')
 
+    TODAY_TOP = 5
+
     def today_targets(self, page):
-        """今日走る選手のうち、今日の枠（展示後は進入）のコースで巧者の選手"""
+        """今日走る選手のうち、今日の枠（展示後は進入）のコースで巧者の選手。上位5人＋「ほか◯人を見る」を開くと全員"""
         d = self.idx.get("date")
         items = self.target_items()
         if not items:
             return ""
-        rows = "".join(
-            f'<tr><td><a href="{self.race_link(page, d, v["jcd"], r["rno"])}">{e(v["name"])} {r["rno"]}R</a> <span class="sub num">{r["deadline"]}</span></td>'
-            f'<td>{bt(b["frame"])} <a href="{page.u("racer/" + b["toban"] + ".html")}">{e(b["name"])}</a> <span class="sub">{e(b.get("class", ""))} 勝率{b.get("nat_win") or "-"}</span></td>'
-            f'<td class="r num">{c}コース</td><td class="r num">{pct(op[1] / op[0])}<span class="sub">/{op[0]}走</span></td><td class="r num sub">{pct(op[2] / op[0])}</td>'
-            f'<td class="r num best">{sc:.2f}</td><td>{"<span class=sub>買われすぎ注意</span>" if self.caution(b, c) else ""}</td></tr>'
-            for sc, v, r, b, c, op in items[:5])
-        return (f'<section style="display:grid;gap:8px"><h2>今日の狙い目レーサー</h2>'
-                f'<div class="panel tbl-wrap" style="padding:4px 8px"><table class="t-today"><thead><tr><th>レース</th><th>選手</th><th class="r">コース</th><th class="r">実際の1着率</th><th class="r">実力どおりなら</th><th class="r">スコア</th><th></th></tr></thead><tbody>{rows}</tbody></table></div>'
-                f'<p style="margin:0"><a href="{page.u("targets.html")}">ほかの狙い目レーサーも見る（{len(items)}人）→</a></p></section>')
+
+        def rows(part):
+            return "".join(
+                f'<tr><td><a href="{self.race_link(page, d, v["jcd"], r["rno"])}">{e(v["name"])} {r["rno"]}R</a> <span class="sub num">{r["deadline"]}</span></td>'
+                f'<td>{bt(b["frame"])} <a href="{page.u("racer/" + b["toban"] + ".html")}">{e(b["name"])}</a> <span class="sub">{e(b.get("class", ""))} 勝率{b.get("nat_win") or "-"}</span></td>'
+                f'<td class="r num">{c}コース</td><td class="r num">{pct(op[1] / op[0])}<span class="sub">/{op[0]}走</span></td><td class="r num sub">{pct(op[2] / op[0])}</td>'
+                f'<td class="r num best">{sc:.2f}</td><td>{"<span class=sub>買われすぎ注意</span>" if self.caution(b, c) else ""}</td></tr>'
+                for sc, v, r, b, c, op in part)
+
+        def table(part):
+            return (f'<div class="panel tbl-wrap" style="padding:4px 8px"><table class="t-today"><thead><tr><th>レース</th><th>選手</th><th class="r">コース</th><th class="r">実際の1着率</th><th class="r">実力どおりなら</th><th class="r">スコア</th><th></th></tr></thead><tbody>{rows(part)}</tbody></table></div>')
+        top, rest = items[:self.TODAY_TOP], items[self.TODAY_TOP:]
+        more = f'<details class="more today-more"><summary>ほか{len(rest)}人を見る</summary>{table(rest)}</details>' if rest else ""
+        return (f'<section id="today" style="display:grid;gap:8px"><h2>今日の狙い目レーサー <small>{len(items)}人</small></h2>'
+                f'{table(top)}{more}</section>')
 
     def targets_page(self):
         page = Page("targets.html")
