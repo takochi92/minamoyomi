@@ -76,6 +76,7 @@ on:
       - 'site/pwa.js'
       - 'site/freshness.js'
       - 'site/dwell.js'
+      - 'site/land.js'
       - 'site/sw.js'
       - 'site/manifest.webmanifest'
       - 'site/offline.html'

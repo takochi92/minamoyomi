@@ -291,6 +291,7 @@ class Page:
 <script src="{self.asset('pwa.js')}" defer></script>
 <script src="{self.asset('freshness.js')}" defer></script>
 {f'<script src="{self.asset("dwell.js")}" defer></script>' if self.path == 'index.html' else ''}
+<script src="{self.asset('land.js')}" defer></script>
 <script type="application/ld+json">{json.dumps(ld, ensure_ascii=False)}</script>
 {'<script type="application/ld+json">' + json.dumps({"@context": "https://schema.org", "@type": "WebSite", "name": SITE_NAME, "alternateName": "teilog", "url": SITE_URL + "/", "inLanguage": "ja"}, ensure_ascii=False) + '</script>' if self.path == 'index.html' else ''}
 </head><body{' class="guide"' if self.path in ('premium.html', 'mynote.html') else ' class="home"' if self.path == 'index.html' else ''}>
@@ -1429,6 +1430,7 @@ class Site:
 {'' if p.get('boats') else '<section class="panel"><p class="sub" style="margin:0">AIの見立ては、出走表を取り込んだあとに表示します。</p></section>'}
 {self.ai_block(p, {b["frame"]: b.get("name", "") for b in rl["boats"]})}
 {ai_rows}
+{self.premium_line(page) if rl['boats'] else ''}
 {self.in_survivor_block(race)}
 {self.arechu_block(race, page)}
 {self.alt_block(alt_list, self.tsuke_block(race, p, res), self.ana_block(race, p)) if not race.get('primary_slip') else ''}
@@ -1834,6 +1836,11 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         """1〜6号艇の単勝を横一列に（艇の色＋オッズ。値が無い艇は「-」）"""
         return "".join(f'<span class="wo">{bt(i + 1)}<b class="num wv">{x:,.1f}</b></span>' if isinstance(x, (int, float)) and x > 0
                        else f'<span class="wo">{bt(i + 1)}<b class="num wv sub">-</b></span>' for i, x in enumerate(wo["v"]))
+
+    def premium_line(self, page):
+        """解析タブのプレミアムの案内（1行・2027-01-01）。言うのは中身と値段だけ（当たる・儲かるとは書かない）"""
+        return (f'<p class="pm-line"><a href="{page.u("premium.html")}"><span><b>6艇のモーターを S〜D で。</b>'
+                f'<small>全場のモーター相場も（月500円）</small></span><span class="pm-go">見る →</span></a></p>')
 
     def race_win_line(self, race):
         wo = self.win_odds_shown(race)

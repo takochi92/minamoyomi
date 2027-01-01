@@ -1449,3 +1449,8 @@ details.today-more summary{font-size:14px;font-weight:700;color:var(--ink);paddi
 .win-line{display:grid;gap:6px;margin-top:8px}
 .otbl .wos{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px 2px}
 .otbl .wo{flex-direction:column;align-items:flex-start;gap:2px}
+/* 解析タブのプレミアムの案内（1行） */
+.pm-line{margin:0}
+.pm-line a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none;font-size:13px}
+.pm-line small{display:block;margin-top:2px;color:var(--ink2);font-size:12px}
+.pm-line .pm-go{color:var(--accent);white-space:nowrap}
