@@ -122,3 +122,46 @@ def test_legacy_steps_have_no_mid_pass(tmp_path, monkeypatch, capsys):
     assert 'mid odds' not in capsys.readouterr().out
     go(monkeypatch, tmp_path, fake, '2026-09-25T15:06', '--phase', 'fast')   # 速い経路・前の読みから4分
     assert 'mid odds: 2 race(s)' in capsys.readouterr().out
+
+
+def test_win_odds_for_every_race_near_the_deadline_and_with_the_early_odds(tmp_path, monkeypatch):
+    # 2027-01-01 本人指示（Search Console の「単勝オッズ」）：単勝を全レースに。今まではB級のコース巧者がいるレースだけだった。
+    # 締切35分前より前は表示用のオッズと一緒に、締切15分前からは5分おき。そのあいだ（35〜15分前）は読まない（公式への読みを増やしすぎない）
+    fake = TightFetcher()
+    go(monkeypatch, tmp_path, fake, '2026-09-25T13:30')                      # 朝：出走表・表示用のオッズ
+    for key in ('0101', '1101'):
+        p = tmp_path / 'data' / 'races' / DAY / f'{key}.json'
+        r = json.loads(p.read_text())
+        assert r['win_odds']['at'] == '13:30' and r['win_odds']['v'][:2] == [1.8, 4.5]   # 表示用のオッズと一緒に読んだ
+        r['prediction']['specialists'] = []                                    # コース巧者なし（全レースの決まりだけを見る）
+        p.write_text(json.dumps(r, ensure_ascii=False))
+    win = lambda: [(c[1], c[2]) for c in fake.calls if c[0] == 'oddstf' and c[2] == 1]
+    fake.calls.clear()
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:02', '--phase', 'fast')   # 1R 15:21：締切19分前 → まだ読まない
+    assert win() == [] and race(tmp_path, '0101')['win_odds']['at'] == '13:30'
+    fake.calls.clear()
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:08', '--phase', 'fast')   # 締切13分前 → 読む
+    assert sorted(win()) == [('01', 1), ('11', 1)] and race(tmp_path, '0101')['win_odds']['at'] == '15:08'
+    fake.calls.clear()
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:11', '--phase', 'fast')   # 3分後 → 読まない（5分おき）
+    assert win() == []
+    fake.calls.clear()
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:13', '--phase', 'fast')   # 5分後 → 読む
+    assert sorted(win()) == [('01', 1), ('11', 1)] and race(tmp_path, '1101')['win_odds']['at'] == '15:13'
+
+
+def test_win_odds_before_sale_are_not_stored():
+    class F:
+        def oddstf(self, jcd, rno, hd):
+            return ''.join(f'<td class="oddsPoint">{o}</td>' for o in ('0.0',) * 6)
+    r = {}
+    assert run.read_win_odds(F(), r, '01', 1, DAY, run.datetime(2026, 9, 25, 9, 0, tzinfo=run.JST)) is False and 'win_odds' not in r
+
+
+def test_win_odds_failure_does_not_stop_the_race():
+    class F:
+        def oddstf(self, jcd, rno, hd):
+            raise RuntimeError('HTTP 403')
+    r = {'odds_pre': {'at': '15:08'}}
+    assert run.read_win_odds(F(), r, '01', 1, DAY, run.datetime(2026, 9, 25, 15, 8, tzinfo=run.JST)) is False
+    assert r == {'odds_pre': {'at': '15:08'}}
