@@ -224,8 +224,9 @@ def test_racing_now_window():
 def test_rebuild_budget_keeps_the_job_short():
     started = 1_000_000
     env = {'UPDATE_STARTED': str(started)}
-    assert F.rebuild_budget(env, now=started + 120) > F.rebuild_budget(env, now=started + 600)   # 回の早いうちは大きい
-    assert F.rebuild_budget(env, now=started + 17 * 60) == 30                # 終わりのほうは最小だけ
+    assert F.rebuild_budget(env, now=started + 38 * 60) > F.rebuild_budget(env, now=started + 42 * 60)   # 回の終わりに近いほど小さい
+    assert F.rebuild_budget(env, now=started + 45 * 60) == 30                # 終わりのほうは最小だけ
+    assert F.rebuild_budget(env, now=started + 60) == F.REBUILD_MAX <= 13 * 60 - 60   # 回が長くても、生成の手順の打ち切りより前
     assert F.rebuild_budget({}, now=started) == 900                          # 回の外（手元）は今まで通り
 
 
@@ -252,7 +253,7 @@ class FakeRunner:
     def __call__(self, cmd, label, env=None, timeout=None):
         kind = ('npm' if cmd[0] == 'npm' else 'fetch' if 'scraper.run' in cmd else 'sitegen' if 'scraper.sitegen' in cmd
                 else 'dist' if 'tools/deploy_site.py' in cmd else 'monitor' if 'tools.delay_monitor' in cmd
-                else 'commit' if cmd[0] == 'bash' else 'wrangler')
+                else 'commit' if cmd[0] == 'bash' else 'kick' if 'tools/schedule_kick.py' in cmd else 'wrangler')
         with self.lock:
             self.log.append((kind, time.time(), env or {}))
             if kind == 'fetch' and 'publish' in self.active or kind == 'sitegen' and 'fetch' in self.active:
@@ -307,6 +308,21 @@ def test_loop_overlaps_publish_with_next_fetch_and_ends_with_a_fetch(quiet):
     assert [k for k, _, _ in fake.log].count('commit') >= 1                  # 途中のコミット（取得も公開も止まっている間）
     rec = loop.report('fast')
     assert rec['cycles'] and rec['fetches'] and F.RECORD.exists()
+
+
+def test_loop_kicks_scheduled_jobs_during_a_long_run(quiet):
+    # 回を40分にしたので、15分おきの仕事（節間データ）の起動を回の終わりまで待たせない。main の回・トークンあり・止めていないときだけ
+    main = dict(GITHUB_TOKEN='t', GITHUB_REF='refs/heads/main', FAST_KICK_EVERY='0.1')
+    fake = FakeRunner()
+    loop = F.Loop(loop_env(**main), runner=fake)
+    assert loop.run() == 0
+    kicks = [t for k, t, _ in fake.log if k == 'kick']
+    assert kicks and all(b - a >= 0.1 for a, b in zip(kicks, kicks[1:]))
+    assert kicks[0] - [t for k, t, _ in fake.log if k == 'fetch'][0] >= 0.09   # 前の回の最後で呼んだばかりなので、すぐには呼ばない
+    for off in (dict(main, SCHEDULE_KICK='off'), dict(main, GITHUB_REF='refs/heads/x'), dict(main, GITHUB_TOKEN='')):
+        fake = FakeRunner()
+        F.Loop(loop_env(**off), runner=fake).run()
+        assert not [k for k, _, _ in fake.log if k == 'kick']
 
 
 def test_loop_without_wrangler_fetches_once_and_leaves_publishing_to_the_job(quiet):

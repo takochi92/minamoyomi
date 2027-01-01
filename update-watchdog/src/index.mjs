@@ -58,7 +58,9 @@ export async function tick(env, now = new Date(), request = fetch) {
   const active = runs.filter(run => run.status !== 'completed' && !ghost(run));
   if (active.length) {
     const oldest = Math.min(...active.map(run => Date.parse(run.run_started_at || run.created_at)).filter(Number.isFinite));
-    return {state:now.getTime() - oldest > 20 * 60_000 ? 'update-stuck' : 'update-running', ...health};
+    // 速い経路の回は約42分（2027-01-01 に15分 → 40分。回の切れ目を減らす）。止まったとみなすのは50分。
+    // 回の中で公開が止まったときは、公開データの経過（ageMinutes の20分）でも分かる
+    return {state:now.getTime() - oldest > 50 * 60_000 ? 'update-stuck' : 'update-running', ...health};
   }
   if (runs.some(run => {
     const at = Date.parse(run.created_at);

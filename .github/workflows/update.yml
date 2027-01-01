@@ -105,7 +105,8 @@ jobs:
   update:
     runs-on: ubuntu-latest
     # 日付切替の取得（約5分）と全再生成・公開が重なる場合も完了させる。
-    timeout-minutes: 25
+    # 速い経路の回を40分にした（2027-01-01。回の切れ目の約5分を減らす）ので 25 → 55分。止まった手順は、それぞれの上限で打ち切る。
+    timeout-minutes: 55
     env:
       SITE_URL: ${{ vars.SITE_URL }}
       HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
@@ -182,7 +183,8 @@ jobs:
         id: fast
         if: env.HAS_CF == 'true' && vars.FAST_LOOP != 'off'
         continue-on-error: true
-        timeout-minutes: 16
+        # 回の長さは tools/fast_loop.py の FAST_LOOP_MINUTES（40分）・FAST_JOB_LIMIT_MINUTES（45.5分）。その少しあとで打ち切る
+        timeout-minutes: 46
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -191,6 +193,7 @@ jobs:
           FAST_LOOP_MINUTES: ${{ vars.FAST_LOOP_MINUTES }}
           FAST_FETCH_BUDGET: ${{ vars.FAST_FETCH_BUDGET }}
           FAST_FETCH_WORKERS: ${{ vars.FAST_FETCH_WORKERS }}
+          SCHEDULE_KICK: ${{ vars.SCHEDULE_KICK }}
         run: python tools/fast_loop.py
       # ここから下の3つ（先の取得・先の公開・残りの取得）は、速い経路を使わなかった回だけ（今までの手順）。
       # 締切が近いレースは、取ったらすぐ公開する（展示・オッズ・結果を早く出す。2026-12-25）。
