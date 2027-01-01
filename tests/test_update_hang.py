@@ -54,10 +54,21 @@ def test_every_step_that_can_hang_has_its_own_limit():
     for s in all_steps:
         if s['name'].startswith('開始時刻を記録'):
             continue   # echo だけ
-        assert s['timeout'] is not None, f"{s['name']} に timeout-minutes がない（止まると25分の上限まで全部止まる）"
+        assert s['timeout'] is not None, f"{s['name']} に timeout-minutes がない（止まると55分の上限まで全部止まる）"
+        if s['name'].startswith('速い経路'):
+            continue   # 回そのもの（40分）。下で見る
         assert s['timeout'] < 25, s['name']
     job = WF.read_text(encoding='utf-8')
-    assert re.search(r'\n    timeout-minutes: 25\n', job)   # 日付切替の取得と全部作り直しが重なる回のため、全体の上限は変えない
+    assert re.search(r'\n    timeout-minutes: 55\n', job)   # 速い経路の回（40分）＋このあとの手順。日付切替と全部作り直しが重なる回も収まる
+
+
+def test_fast_loop_step_limit_fits_the_run_length_and_the_watchdog():
+    from tools import fast_loop as F
+    fast = find('速い経路')
+    job_limit = F.DEFAULTS['FAST_JOB_LIMIT_MINUTES']
+    assert F.DEFAULTS['FAST_LOOP_MINUTES'] + 3 <= job_limit <= fast['timeout'] < 50   # 手順の打ち切りは回の上限のあと・watchdog の50分より前
+    wd = (ROOT / 'update-watchdog' / 'src' / 'index.mjs').read_text(encoding='utf-8')
+    assert 'now.getTime() - oldest > 50 * 60_000' in wd
 
 
 def test_limits_are_about_twice_the_longest_normal_run():

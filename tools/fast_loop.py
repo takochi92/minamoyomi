@@ -16,12 +16,16 @@
   - 最後は取得で終わる。そのデータは、このあとの update の手順（研究券の集計 → コミット → 生成 → 公開）で出る。
     取ったデータはその回のうちに必ずコミットする（締切後は予想・オッズを取り直さないので、コミットしないと失われる）。
   - 回の長さ：最後の取得は起動から FAST_LOOP_MINUTES 分まで。回全体は FAST_JOB_LIMIT_MINUTES 分に収める
-    （Cloudflare の update-watchdog は、実行が20分を超えると「止まった」と通知する）。
+    （Cloudflare の update-watchdog は、実行が50分を超えると「止まった」と通知する）。
+    回を長くした（12分 → 40分・2027-01-01）。回の切れ目（このあとの手順 → 次の回の準備 → 最初の取得）の約5分は、
+    公式を読まず、新しいデータも出ない。15分の回では切れ目が15分に1回あり、オッズが8分より古くなったのはほとんどここだった。
+  - 回が長いので、ほかのワークフローの定期実行の起動（schedule_kick）も、途中で FAST_KICK_EVERY 秒おきに呼ぶ
+    （15分おきの節間データが、回の終わりまで待たされないように）。
   - 締切まわりのレースがない時間（朝・夜）は何もせず、今までの手順（先の取得・残りの取得）に任せる（mode=legacy）。
   - 1回も公開できなかったとき（wrangler を入れられない等）は終了コード1。update は今までの手順で続ける。
 
   - 待たされた回（前の回が走っている間に起動された回）は、待った分だけ短くする（下の UPDATE_QUEUED）。
-    update-watchdog は「実行の開始（GitHub が受け付けた時刻）」から20分で「止まった」とみなすため（2026-12-30 11:59 に
+    update-watchdog は「実行の開始（GitHub が受け付けた時刻）」から50分で「止まった」とみなすため（2026-12-30 11:59 に
     起動された回は8分待って15分走り、23分になった）。時間が足りないときも取得は1回して、今までの長い手順は動かさない。
 
 出力（GITHUB_OUTPUT）：mode=fast|legacy、cycles=公開した周の数、cache_changed=true|false
@@ -57,8 +61,8 @@ WRANGLER_DIR = ROOT / '.cache' / 'wrangler'
 WRANGLER_VERSION = '3'   # 今の公開（cloudflare/wrangler-action@v3）と同じ系統
 
 DEFAULTS = {
-    'FAST_LOOP_MINUTES': 12.0,       # 最後の取得を始めてよいのは、起動からこの分まで
-    'FAST_JOB_LIMIT_MINUTES': 17.5,  # 回全体（このあとの手順を含む）の上限の目安。watchdog の20分より前
+    'FAST_LOOP_MINUTES': 40.0,       # 最後の取得を始めてよいのは、起動からこの分まで（12分 → 40分・2027-01-01）
+    'FAST_JOB_LIMIT_MINUTES': 45.5,  # 回全体（このあとの手順を含む）の上限の目安。watchdog の50分より前
     'FAST_FINAL_MINUTES': 2.5,       # このあとの手順（研究券・コミット・生成・公開・保存・次の起動）にとっておく分
     # 1周の取得の時間の上限（秒）。公式は1ページ約10秒かかる（2026-12-30 に手元・GitHub の両方で実測）。上限に達したあと、
     # 読みかけの分と公式トップ（遅延・中止）で約20秒のびるので、取得は約80秒＝1回の公開（約70秒）と同じくらいになる
@@ -68,6 +72,7 @@ DEFAULTS = {
     'FAST_MIN_PERIOD': 80.0,         # 取得の開始どうしは、少なくともこの秒数あける（公式への負担を今と同じくらいに）
     'FAST_COMMIT_EVERY': 300.0,      # 途中のコミットの間隔（秒）。回の途中で止まっても、取ったデータを失いにくくする
     'FAST_PUBLISH_GUESS': 100.0,     # まだ1度も公開していないときの、1回の公開（生成〜Cloudflare）の見込み（秒）
+    'FAST_KICK_EVERY': 900.0,        # 途中の schedule_kick の間隔（秒）。回の最後の手順でも呼ぶ（今までは15分の回の最後だけ）
 }
 def snapshot_data(data: Path, dest: Path, days) -> int:
     """取得が書くデータ（その日のレースのファイル・index.json）を、今の中身のままハードリンクで dest に並べる。
@@ -169,6 +174,8 @@ class Loop:
         self.pending_rebuild = 0.0   # 前の版のまま出しているページの、作り直しの見込み秒数
         self.wrangler = None
         self.last_commit = self.clock()
+        self.kick_every = s('FAST_KICK_EVERY')
+        self.last_kick = self.clock()   # 前の回の最後の手順で呼んだばかり
 
     # ---------------------------------------------------------------- 部品
     def child_env(self, **extra):
@@ -281,6 +288,18 @@ class Loop:
             self.errors.append(f'commit rc={rc}')
         return rc == 0
 
+    def kick(self) -> bool:
+        """ほかのワークフローの定期実行を起動する（update の最後の手順「予定を過ぎた定期の仕事を起動」と同じ道具）。
+        main の回で、トークンがあり、リポジトリの変数 SCHEDULE_KICK が off でないときだけ。どちらの子も止まっている間だけ呼ぶ"""
+        self.last_kick = self.clock()
+        if (not self.env.get('GITHUB_TOKEN') or self.env.get('SCHEDULE_KICK') == 'off'
+                or self.env.get('GITHUB_REF') != 'refs/heads/main'):
+            return False
+        rc, sec = self.runner([sys.executable, 'tools/schedule_kick.py'], 'kick', env=self.child_env(), timeout=120)
+        if rc != 0:
+            self.errors.append(f'schedule_kick rc={rc}')
+        return rc == 0
+
     # ---------------------------------------------------------------- 本体
     def estimate_publish(self) -> float:
         done = [c['end'] - c['start'] for c in self.cycles if 'end' in c]
@@ -331,6 +350,8 @@ class Loop:
                 break
             if self.clock() - self.last_commit >= self.commit_every:
                 self.safe(self.commit)
+            if self.clock() - self.last_kick >= self.kick_every:
+                self.safe(self.kick)
         shutil.rmtree(STATE / 'publish-data', ignore_errors=True)   # このあとの手順は、いつものデータ（site/data）で作る
         return 0 if any(f['rc'] == 0 for f in self.fetches) else 1
 
@@ -427,6 +448,9 @@ def queued_at(env, request=None) -> float | None:
         return None
 
 
+REBUILD_MAX = 720
+
+
 def rebuild_budget(env, now=None, reserve=150.0) -> int:
     """update の生成の手順に渡す、作り直しに使ってよい秒数（回全体を FAST_JOB_LIMIT_MINUTES 分に収める）。
     回の早いうち（先の公開）なら大きく、終わりのほう（最後の公開）なら小さい。足りない分は前の版のまま出して、次の回に作り直す。
@@ -437,7 +461,8 @@ def rebuild_budget(env, now=None, reserve=150.0) -> int:
         return 900
     started = run_origin(env, started)
     now = time.time() if now is None else now
-    return max(30, int(started + setting(env, 'FAST_JOB_LIMIT_MINUTES') * 60 - now - reserve))
+    # 上限 REBUILD_MAX：回を40分にしたあとも、生成の手順の打ち切り（13分・15分）より前に終える（今までの回の早いうちと同じくらい）
+    return max(30, min(REBUILD_MAX, int(started + setting(env, 'FAST_JOB_LIMIT_MINUTES') * 60 - now - reserve)))
 
 
 def main(env=None) -> int:
