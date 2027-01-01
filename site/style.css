@@ -1435,3 +1435,7 @@ h1 small{font-size:.5em;color:var(--ink2);font-weight:500;margin-left:6px}
 .race-alert p{margin:0}
 .ra-pill{background:#E3572B;color:#fff}
 .ra-sched{color:#FFB08A;font-size:11px;margin-left:4px}
+/* 今日の狙い目レーサー：まとめページの「ほか◯人を見る」 */
+details.today-more summary{font-size:14px;font-weight:700;color:var(--ink);padding:6px 0}details.today-more[open] summary{margin-bottom:6px}
+/* PC：上の5人と「ほか◯人」の表で、列の幅をそろえる */
+@media (min-width:721px){#today .t-today{table-layout:fixed}#today .t-today :is(th,td):nth-child(1){width:17%}#today .t-today :is(th,td):nth-child(2){width:27%}#today .t-today :is(th,td):is(:nth-child(3),:nth-child(6)){width:9%}#today .t-today :is(th,td):is(:nth-child(4),:nth-child(5)){width:13%}#today .t-today :is(th,td):nth-child(7){width:12%}}

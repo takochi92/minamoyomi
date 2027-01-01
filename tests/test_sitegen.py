@@ -289,6 +289,25 @@ def test_targets_not_just_strong(tmp_path):
     assert "実力どおりなら" in files["targets.html"]
 
 
+def test_today_targets_all_on_targets_page(tmp_path):
+    # まとめページは上位5人＋「ほか◯人を見る」で全員。自分へのリンクは出さない
+    s, _ = _site(tmp_path)
+    v = s.idx["venues"][0]
+    r = v["races"][0]
+    b = {"frame": 4, "toban": "4872", "name": "山下 流心", "class": "B1", "nat_win": 5.1}
+    s._targets = items = [(2.0 - i / 100, v, r, b, 4, (30, 9, 3.0, 2.0 - i / 100)) for i in range(8)]
+    s.targets_page()
+    t = s.files["targets.html"]
+    today = t[t.index('id="today"'):]
+    today = today[:today.index("</section>")]
+    assert today.count("<tr><td>") == len(items)
+    assert f"ほか{len(items) - s.TODAY_TOP}人を見る" in today
+    assert 'href="/targets' not in today
+    assert today.index(f"ほか{len(items) - s.TODAY_TOP}人") > [m.start() for m in re.finditer("<tr><td>", today)][s.TODAY_TOP - 1]
+    # トップの「狙い目レーサー ◯人」は、まとめページの今日の欄へ
+    assert 'href="/targets#today">8人</a>' in s.home_targets(sitegen.Page("index.html"))
+
+
 def test_in_worry_block():
     import numpy as np
     from scraper.model import FEATS
