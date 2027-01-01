@@ -12521,14 +12521,14 @@
   "excluded_reason_counts": {
     "missing_exhibition_model_decision": 2759,
     "no_tickets": 2759,
-    "entry_mismatch": 3022,
+    "no_research_tickets": 14561,
     "missing_fixed_decision": 2759,
-    "missing_or_changed_protocol": 3022,
+    "entry_mismatch": 3022,
     "fingerprint_mismatch": 3022,
     "unverified_inputs": 2759,
+    "missing_or_changed_protocol": 3022,
     "missing_or_invalid_timestamps": 2893,
     "fixed_tickets_mismatch": 3022,
-    "no_research_tickets": 14561,
     "incomplete_odds": 478
   },
   "limits": [
