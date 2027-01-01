@@ -142,6 +142,8 @@ def test_pages_and_links(tmp_path):
     # 直帰・滞在ビーコンはトップだけ（defer で表示を遅くしない）
     assert re.search(r'<script src="/?dwell\.js\?v=[^"]+" defer></script>', top)
     assert all('dwell.js' not in files[p] for p in ('race/20260925/kiryu-12.html', 'venue/kiryu.html', 'stats.html', 'mynote.html'))
+    # 流入の内訳（site/land.js）はどのページにも（外から来た最初の1表示だけ送る・2027-01-01）
+    assert all('land.js?v=' in files[p] for p in ('index.html', 'odds.html', 'race/20260925/kiryu-12.html', 'venue/kiryu.html', 'stats.html'))
     # 入口別タップ：トップの各まとまりに data-tap（名前は site/dwell.js の TAPS と同じ）。ほかのページには付けない
     taps = re.findall(r'data-tap="([a-z]+)"', main)
     assert {'soon', 'venue', 'odds', 'results', 'motor', 'buff', 'target', 'menu', 'past', 'guide'} <= set(taps) and len(taps) == len(set(taps))
@@ -871,6 +873,11 @@ def test_race_tabs_two_rows_summary_and_analysis_order(tmp_path):
     assert 'class="prob-ring"' in kai[:kai.index('id="kuwashiku"')]      # 円グラフは「くわしく」の外（消さない）
     # 旧ハッシュ：#setsukan・#evidence は解析タブへ
     assert "old=h==='evidence'||h==='setsukan'" in html and "sh(old?'kaiseki'" in html
+    # 解析タブのプレミアムの案内は1行だけ（AIの見立ての下・中身と値段だけ）
+    line = re.findall(r'<p class="pm-line">.*?</p>', kai)
+    assert len(line) == 1 and 'href="/premium"' in line[0] and '月500円' in line[0] and 'S〜D' in line[0]
+    assert kai.index('AIの見立て') < kai.index('class="pm-line"') < kai.index('id="kuwashiku"')
+    assert 'class="pm-line"' not in yoso
 
 
 def test_summary_band_is_not_shown_without_ai():
