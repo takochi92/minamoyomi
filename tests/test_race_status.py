@@ -125,6 +125,32 @@ def test_refresh_status_reads_the_official_index_once(tmp_path, monkeypatch):
     assert f.count == 1 and idx['venues'][0]['races'][0]['deadline'] == '12:21'
 
 
+def test_fast_lap_reads_the_status_before_the_budget_runs_out(tmp_path, monkeypatch):
+    # 2027-01-01 三国「4R以降中止順延」：速い経路の周は時間の上限まで読むので、周の終わりでは公式トップを読めず、中止が出なかった
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_tenji_speed import CountingFetcher, go
+
+    class Lap(CountingFetcher):
+        def index(self, hd):
+            self.calls.append(('index', '', 0))
+            return _index_html(_row('01', '2R以降 中止', '2R', '15:47'))
+
+        def beforeinfo(self, jcd, rno, hd):
+            self.exhausted = True          # この周の時間を使い切る
+            return super().beforeinfo(jcd, rno, hd)
+    go(monkeypatch, tmp_path, CountingFetcher(), '2026-09-25T13:30')      # 朝：出走表と事前予想
+    lap = Lap()
+    go(monkeypatch, tmp_path, lap, '2026-09-25T15:00', '--phase', 'fast', '--budget', '60')
+    assert lap.calls[0] == ('index', '', 0) and lap.exhausted             # 周の最初に1回だけ読む
+    assert sum(c[0] == 'index' for c in lap.calls) == 1
+    idx = json.loads((tmp_path / 'data' / 'index.json').read_text(encoding='utf-8'))
+    v = next(x for x in idx['venues'] if x['jcd'] == '01')
+    assert v['stop']['from'] == 2 and v['stop']['label'] == '中止'
+    races = {r['rno']: r for r in v['races']}
+    assert 'cancelled' not in races[1] and races[2]['cancelled'] == '中止' and races[12]['cancelled'] == '中止'
+
+
 def test_pages_show_the_banner(tmp_path):
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent))
