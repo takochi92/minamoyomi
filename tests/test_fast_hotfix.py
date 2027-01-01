@@ -74,8 +74,11 @@ def test_queued_run_is_shortened_by_the_wait():
     queued = F.Loop({'UPDATE_STARTED': str(start), 'UPDATE_QUEUED': str(start - 480)}, clock=lambda: start)
     assert queued.loop_until == plain.loop_until - 480 and queued.job_limit == plain.job_limit - 480
     env = {'UPDATE_STARTED': str(start)}
-    assert F.rebuild_budget({**env, 'UPDATE_QUEUED': str(start - 480)}, now=start + 300) == F.rebuild_budget(env, now=start + 300) - 480
-    assert F.rebuild_budget({**env, 'UPDATE_QUEUED': str(start + 60)}, now=start + 300) == F.rebuild_budget(env, now=start + 300)
+    # 回の終わりに近いところ（生成の上限 REBUILD_MAX にかからないところ）で比べる
+    late = start + 32 * 60
+    assert F.rebuild_budget(env, now=late) < F.REBUILD_MAX
+    assert F.rebuild_budget({**env, 'UPDATE_QUEUED': str(start - 480)}, now=late) == F.rebuild_budget(env, now=late) - 480
+    assert F.rebuild_budget({**env, 'UPDATE_QUEUED': str(start + 60)}, now=late) == F.rebuild_budget(env, now=late)
 
 
 def test_long_queued_run_fetches_once_and_leaves_the_rest_to_the_job(quiet):
