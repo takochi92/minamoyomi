@@ -723,13 +723,14 @@ def test_odds_list_page_shows_top3_before_deadline_and_links(tmp_path):
     s, files = _site(tmp_path)
     page = files["odds.html"]
     head = page[:page.index("</head>")]
-    assert "<title>今日の競艇オッズ一覧｜ボートレース全場の3連単オッズ（人気順）｜艇ろぐ</title>" in head
+    # Search Console のクエリ（競艇オッズ一覧・オッズ表・本日開催・単勝オッズ・予想オッズ）に合わせた title と説明
+    assert "<title>今日の競艇オッズ一覧｜本日開催の全場 3連単・単勝オッズ表｜艇ろぐ</title>" in head
     desc = re.search(r'name="description" content="([^"]+)"', head)[1]
-    assert "競艇" in desc and "オッズ一覧" in desc and "3連単" in desc
+    assert all(k in desc for k in ("競艇", "本日開催", "オッズ一覧", "3連単", "単勝オッズ", "AI予想"))
     assert "<h1>今日の競艇オッズ一覧</h1>" in page and "最終更新 20:00" in page
     assert '<section class="rcard panel" id="kiryu">' in page              # 場ページから #kiryu で飛べる
     # オッズがまだ無い締切前のレースは「オッズ発売前」、行はレースページへ
-    assert 'href="/race/20260925/kiryu-12#odds"' in page and "オッズ発売前" in page and "締切前 1場・1R" in page
+    assert 'href="/race/20260925/kiryu-12#odds"' in page and "オッズ発売前" in page and "本日開催 1場・締切前 1R" in page
     # 表示の順は既存どおり：締切35分前からの odds_pre → 朝の odds_early。人気上位3つを安い順に
     race = s.day_races["20260925"][0]
     early = [500.0] * 120
@@ -748,6 +749,23 @@ def test_odds_list_page_shows_top3_before_deadline_and_links(tmp_path):
     assert "19:58時点" in row and "07:10" not in row and "20:35締切" in row
     assert [m for m in re.findall(r'<b class="num">([\d.,]+)</b>', row)] == ["3.1", "6.5", "9.9"]
     assert row.index(sitegen.combo("1-2-3")) < row.index(sitegen.combo("1-3-2")) < row.index(sitegen.combo("2-1-3"))
+    assert 'class="owin"' not in row                                         # 単勝がまだ無いときは行を出さない
+    # 単勝（1〜6号艇）：同じレースの下の行。値の無い艇（欠場など）は「-」
+    race["win_odds"] = {"at": "19:57", "v": [1.5, 4.0, 8.2, None, 22.1, 35.0]}
+    s.odds_page()
+    p = s.files["odds.html"]
+    row = p[p.index("<tbody>"):p.index("</tbody>")]
+    assert 'class="owin"' in row and "19:57" in row
+    assert re.findall(r'<b class="num wv(?: sub)?">([^<]+)</b>', row) == ["1.5", "4.0", "8.2", "-", "22.1", "35.0"]
+    assert [m for m in re.findall(r'<b class="num">([\d.,]+)</b>', row)] == ["3.1", "6.5", "9.9"]   # 3連単の数はそのまま
+    # 発売前（全部0）は出さない
+    race["win_odds"] = {"at": "07:00", "v": [0.0] * 6}
+    s.odds_page()
+    assert 'class="owin"' not in s.files["odds.html"]
+    race["win_odds"] = {"at": "19:57", "v": [1.5, 4.0, 8.2, None, 22.1, 35.0]}
+    line = s.race_win_line(race)                                             # レースのページ：出走表の下に同じ一列
+    assert "単勝オッズ" in line and "19:57時点" in line and line.count('class="wo"') == 6
+    assert s.race_win_line({**race, "result": {"finished": True}}) == ""    # 終わったレースは出さない（払戻は結果に）
     # 締切を過ぎた・結果の出たレースは載せない（払戻金一覧へ）
     s.now = s.now.replace(hour=20, minute=40)
     s.odds_page()

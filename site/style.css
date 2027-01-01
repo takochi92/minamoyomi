@@ -1439,3 +1439,13 @@ h1 small{font-size:.5em;color:var(--ink2);font-weight:500;margin-left:6px}
 details.today-more summary{font-size:14px;font-weight:700;color:var(--ink);padding:6px 0}details.today-more[open] summary{margin-bottom:6px}
 /* PC：上の5人と「ほか◯人」の表で、列の幅をそろえる */
 @media (min-width:721px){#today .t-today{table-layout:fixed}#today .t-today :is(th,td):nth-child(1){width:17%}#today .t-today :is(th,td):nth-child(2){width:27%}#today .t-today :is(th,td):is(:nth-child(3),:nth-child(6)){width:9%}#today .t-today :is(th,td):is(:nth-child(4),:nth-child(5)){width:13%}#today .t-today :is(th,td):nth-child(7){width:12%}}
+/* 単勝オッズ（1〜6号艇を横一列。オッズ一覧の下の行・レースのページの出走表の下） */
+.wos{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.wo{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.wo .bt{width:18px;height:18px;font-size:11px}
+.wo b.wv{font-size:13px}
+.otbl tr.owin td{padding-top:0;border-top:0}
+.otbl tr.owin td:first-child small{display:inline;margin-right:4px}
+.win-line{display:grid;gap:6px;margin-top:8px}
+.otbl .wos{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px 2px}
+.otbl .wo{flex-direction:column;align-items:flex-start;gap:2px}

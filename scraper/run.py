@@ -292,6 +292,13 @@ MID_ODDS_EVERY = 3
 # 締切近くのレースに届かなかった（桐生2R：締切 15:48、15:36 の次の読みが 15:45 → 「直前」の予想が締切3分前）。
 # 展示のあとで変わるのは天気・風くらいなので、3分おきで足りる。オッズは今までどおり毎周読む
 BEFORE_SETTLED_UNTIL = 3
+# 単勝オッズ（表示用・全レース。2027-01-01 本人指示：Search Console の「ボートレース単勝オッズ」などの受け皿）。
+# 今までは B級のコース巧者がいるレースだけ読んでいた。公式への読みを増やしすぎないよう、全レースは次の2つだけ：
+#  - 締切 WIN_NEAR_MIN 分前から：WIN_NEAR_EVERY 分おき（締切35分前からの取得の中で。1周あたり約2〜3回ふえる見込み）
+#  - 締切35分前より前：表示用のオッズ（odds_early・10分おき・周の最後で時間が残ったときだけ）と一緒に
+# そのあいだ（締切35〜15分前）は、前に読んだ値を時刻つきで出す。発売前（全部0）は入れない
+WIN_NEAR_MIN = 15
+WIN_NEAR_EVERY = 5
 # 残りの取得がこれより少ない回は、先の公開をしない（すぐ通常の公開が来るので、公開を2回にすると回が長くなるだけ）
 EARLY_PUBLISH_MIN_REST = 40  # 取得の回数の見積もり（1回約1秒）
 PHASE_STATE = Path(os.environ.get("RUN_PHASE_STATE", ROOT / ".cache" / "run_phase.json"))
@@ -390,6 +397,17 @@ def mid_odds_jobs(date: str, idx: dict, now: datetime, done: set = frozenset()) 
                 out.append((v, r))
     out.sort(key=lambda x: _dl(date, x[1]["deadline"]))
     return out
+
+
+def read_win_odds(f, race: dict, jcd: str, rno: int, date: str, now: datetime) -> bool:
+    """単勝オッズ（1〜6号艇）を読んで race["win_odds"] に入れる。発売前（値が全部0か空）は入れない。入れたら True"""
+    wo = O.parse_oddstf(f.oddstf(jcd, rno, date))
+    if not wo or not any(x == x and x > 0 for x in wo):
+        return False
+    race["win_odds"] = {"at": now.strftime("%H:%M"), "v": [None if x != x else x for x in wo]}
+    from .research_snapshot import mark_fetched
+    mark_fetched(race, 'win_odds', datetime.now(JST))
+    return True
 
 
 def recently_fetched(race: dict, field: str, minutes: float) -> bool:
@@ -659,13 +677,13 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
                                  "active": in_mkt is not None and in_mkt < 0.45,
                                  "odds": {c: (x if x and x == x else None) for c, x in zip(tp["bets"], vs)}}
             changed = True
-        if race["prediction"].get("specialists") and not odds_only and not (far_refresh and dl - now > timedelta(minutes=SIDE_ODDS_EVERY_UNTIL)
-                                                         and race.get("win_odds") and recently_fetched(race, "win_odds", FAR_REFRESH_MIN)):
-            wo = O.parse_oddstf(f.oddstf(jcd, rno, date))
-            if wo:
-                race["win_odds"] = {"at": now.strftime("%H:%M"), "v": [None if x != x else x for x in wo]}
-                from .research_snapshot import mark_fetched
-                mark_fetched(race, 'win_odds', datetime.now(JST))
+        if race["prediction"].get("specialists"):   # B級のコース巧者（単勝で追跡）：今までどおり
+            skip_win = (far_refresh and dl - now > timedelta(minutes=SIDE_ODDS_EVERY_UNTIL)
+                        and race.get("win_odds") and recently_fetched(race, "win_odds", FAR_REFRESH_MIN))
+        else:                                        # 全レース：締切 WIN_NEAR_MIN 分前から WIN_NEAR_EVERY 分おき
+            skip_win = dl - now > timedelta(minutes=WIN_NEAR_MIN) or bool(race.get("win_odds") and recently_fetched(race, "win_odds", WIN_NEAR_EVERY))
+        if not odds_only and not skip_win:
+            read_win_odds(f, race, jcd, rno, date, now)
 
     # 2c) 締切35分前より前：公式に出ているオッズを表示用に取る（ODDS_EARLY_EVERY 分ごとに取り直す）。
     #     表示専用。value / reco / 買い目 / 研究スナップショットは odds_pre だけを使う。
@@ -683,6 +701,8 @@ def process_race(f: Fetcher, date: str, v: dict, r: dict, now: datetime, before_
                 ex = (O.parse_odds2t(f.odds2tf(jcd, rno, date)) or {}) if has_odds(ov) else {}
                 race["odds_early"] = {"at": now.strftime("%H:%M"), "v": [None if x != x else x for x in ov], "ex": ex}
                 changed = True
+                if has_odds(ov):   # 発売中なら単勝も（表示用。WIN_NEAR_MIN の説明）
+                    read_win_odds(f, race, jcd, rno, date, now)
         except Exception:
             pass
 

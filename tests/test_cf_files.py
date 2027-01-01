@@ -35,11 +35,13 @@ def test_race_pages_only_for_recent_days_and_old_urls_redirect(tmp_path):
     assert s.race_page_from() == '20260912'
     assert 'race/20260920/kiryu-1.html' in files
     assert 'race/20260905/kiryu-1.html' not in files
-    # 古い日の URL はその日の開催ページへ 301。作る日は入れない
+    # 古い日の URL は、その日の結果・払戻金のページ（登録できる）へ 301。作る日は入れない
+    # （前は登録しない開催ページ races/日付 へ移していて、登録済みが毎日減っていた。2027-01-01）
     rules = files['_redirects'].splitlines()
-    assert '/race/20260905/*  /races/20260905  301' in rules
+    assert '/race/20260905/*  /results/20260905  301' in rules
+    assert 'results/20260905.html' in files and 'content="noindex"' not in files['results/20260905.html'].partition('</head>')[0]
     assert not any(r.startswith('/race/20260920/') or r.startswith('/race/20260925/') for r in rules)
-    assert all(re.fullmatch(r'/race/\d{8}/\*  /races/\d{8}  301', r) for r in rules) and len(rules) <= 100   # 動的な規則の上限
+    assert all(re.fullmatch(r'/race/(\d{8})/\*  /(?:results|races)/\1  301', r) for r in rules) and len(rules) <= 100   # 動的な規則の上限
     # 開催ページ：古い日はレースへのリンクを出さず（作らないので）、結果と6人はカードで見せる
     day = files['races/20260905.html']
     assert 'race/20260905/' not in day and '1,230' in day   # リンクなし・払戻はカードに出る

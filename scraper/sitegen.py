@@ -1420,6 +1420,7 @@ class Site:
 <div class="rl-wrap"><table class="rl-tbl" role="table" aria-label="出走選手の級別・全国勝率・当地勝率・モーター2連率"><thead><tr><th><span class="vh">枠</span></th><th>選手</th><th class="r">全国</th><th class="r">当地</th><th class="r">モーター</th></tr></thead><tbody>{''.join(rows)}</tbody></table></div>
 {ks_line}
 {self.entry_note(p)}
+{self.race_win_line(race)}
 </section>
 {ks_sec}
 <section class="panel nb" id="mynote" data-date="{d}" data-jcd="{jcd}" data-venue="{e(v)}" data-rno="{rno}" hidden></section>
@@ -1819,6 +1820,27 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                                                f"今日（{jdate(d)}）の競艇・ボートレース全場の結果と払戻金（確定オッズ）。5分ごとに更新。万舟の数と、艇ろぐの予想の的中レースも。",
                                                body2, [("", "本日の払戻金一覧")], script=script))
 
+    # ------------------------------------------------------------ 単勝オッズ（締切前だけ・表示用）
+    @staticmethod
+    def win_odds_shown(race):
+        """表示する単勝オッズ {"at", "v":[1〜6号艇]}。締切前で、値があるときだけ。無ければ None"""
+        wo = race.get("win_odds") or {}
+        v = wo.get("v") or []
+        if len(v) != 6 or not any(isinstance(x, (int, float)) and x > 0 for x in v) or (race.get("result") or {}).get("finished"):
+            return None
+        return wo
+
+    def win_chips(self, wo):
+        """1〜6号艇の単勝を横一列に（艇の色＋オッズ。値が無い艇は「-」）"""
+        return "".join(f'<span class="wo">{bt(i + 1)}<b class="num wv">{x:,.1f}</b></span>' if isinstance(x, (int, float)) and x > 0
+                       else f'<span class="wo">{bt(i + 1)}<b class="num wv sub">-</b></span>' for i, x in enumerate(wo["v"]))
+
+    def race_win_line(self, race):
+        wo = self.win_odds_shown(race)
+        if not wo:
+            return ""
+        return f'<div class="win-line"><span class="sub">単勝オッズ <small class="num">{e(wo.get("at", ""))}時点</small></span><div class="wos">{self.win_chips(wo)}</div></div>'
+
     # ------------------------------------------------------------ 今日のオッズ一覧
     ODDS_TOP = 3
     ODDS_ROWS = 2   # 場ごとに先に見せるレース数。残りは「ほか◯R」でたたむ
@@ -1832,7 +1854,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
         page = Page("odds.html")
         hm = self.now.strftime("%H:%M")
         full = {(r["jcd"], int(r["rno"])): r for r in (getattr(self, "day_races", {}) or {}).get(d, [])}
-        cards, n_v, n_r = [], 0, 0
+        cards, n_v, n_r, n_w = [], 0, 0, 0
         for v in sorted(self.idx.get("venues", []), key=lambda x: x["jcd"]):
             if v.get("cancelled"):
                 continue
@@ -1853,6 +1875,11 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
                                 + "<td></td>" * (self.ODDS_TOP - len(top)) + "</tr>")
                 else:
                     rows.append(f'<tr class="pend">{head}<td colspan="{self.ODDS_TOP}" class="sub">オッズ発売前</td></tr>')
+                wo = self.win_odds_shown(race)
+                if wo:   # 単勝（1〜6号艇）：同じレースの下の行
+                    n_w += 1
+                    rows[-1] += (f'<tr class="owin"><td><small class="sub">単勝</small><small class="oddsrc num">{e(wo.get("at", ""))}</small></td>'
+                                 f'<td colspan="{self.ODDS_TOP}"><div class="wos">{self.win_chips(wo)}</div></td></tr>')
             if not rows:
                 continue
             n_v += 1
@@ -1865,17 +1892,17 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             cards.append(f'<section class="rcard panel" id="{SLUG[v["jcd"]]}"><h3><a href="{page.u("venue/" + SLUG[v["jcd"]] + ".html")}"><b>{e(v["name"])}</b></a>{gh} <span class="sub">{e(v.get("day", ""))}</span></h3>'
                          f'<table class="rtbl otbl">{thead}<tbody>{"".join(rows[:self.ODDS_ROWS])}</tbody></table>{more}</section>')
         upd = e((self.idx.get("updated_at") or "")[11:16])
-        summary = f'締切前 {n_v}場・{n_r}R' if cards else "締切前のレースはありません。"
+        summary = f'本日開催 {n_v}場・締切前 {n_r}R' if cards else "締切前のレースはありません。"
         body = f"""<section style="display:grid;gap:6px"><span class="eyebrow">{jdate(d)}</span>
 <h1>今日の競艇オッズ一覧</h1>
 <p class="sub">{summary}　最終更新 {upd}（5分ごとに自動更新）</p>
-<p class="sub">締切前の3連単オッズ、人気上位3つ。各場は次の2レース（残りは「ほか」）。</p>
+<p class="sub">3連単は人気上位3つ、単勝は1〜6号艇。各場は次の2レース（残りは「ほか」）。AIの予想と買い目は各レースへ。</p>
 <p class="rnav"><a href="{page.u("results.html")}">結果・払戻金一覧 →</a></p></section>
 <div class="rgrid">{''.join(cards) or f'<p class="sub">今日のレースは締切を過ぎました。<a href="{page.u("results.html")}">払戻金一覧</a>で結果と確定オッズを見られます。</p>'}</div>
 <p class="sub" style="margin:0">オッズは締切まで動きます。20歳未満の方は舟券を購入できません。</p>"""
         script = "<script>setTimeout(function(){location.reload()},300000)</script>"
-        self.put("odds.html", page.render(f"今日の競艇オッズ一覧｜ボートレース全場の3連単オッズ（人気順）｜{SITE_NAME}",
-                                          f"{jdate(d)}の競艇（ボートレース）全場のオッズ一覧。締切前のレースの3連単オッズを人気順に、場ごとに。5分ごとに更新。",
+        self.put("odds.html", page.render(f"今日の競艇オッズ一覧｜本日開催の全場 3連単・単勝オッズ表｜{SITE_NAME}",
+                                          f"{jdate(d)}の競艇（ボートレース）本日開催の全場のオッズ一覧。締切前のレースの3連単オッズ（人気順）と単勝オッズを場ごとに。AI予想へのリンクつき。5分ごとに更新。",
                                           body, [("", "オッズ一覧")], script=script))
 
     # ------------------------------------------------------------ 狙い目レーサー
@@ -3378,11 +3405,14 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
 
     def redirects(self):
         """Cloudflare Pages の _redirects。レースのページを作らない古い日（RACE_PAGE_DAYS より前、1か月以内）の
-        レースの URL は、その日の開催ページへ 301（URL が 404 にならない）。1日1行（動的な規則の上限は100）"""
+        レースの URL は、その日の結果・払戻金のページ（results/日付）へ 301（URL が 404 にならない）。1日1行（動的な規則の上限は100）。
+        2027-01-01：移し先を、登録しない開催ページ（races/日付・noindex）から、登録できる結果のページに変えた。
+        登録済みだったレースのページが「登録しないページへの移動」になり、登録済みが毎日約190ずつ減っていたため"""
         from .race_days import days
         today = self.idx.get("date") or self.now.strftime("%Y%m%d")
         oldest = self.race_page_from()
-        return "".join(f"/race/{d}/*  /races/{d}  301\n" for d in days(today) if d < oldest)
+        have = set(getattr(self, "day_races", {}) or {})   # results_pages が結果のページを作る日（保存のある日）
+        return "".join(f"/race/{d}/*  {'/results/' + d if d in have else '/races/' + d}  301\n" for d in days(today) if d < oldest)
 
     def build(self, cache=None):
         self.build_cache = cache
