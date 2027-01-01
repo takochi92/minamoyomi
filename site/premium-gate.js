@@ -5,8 +5,9 @@
   var roots = document.querySelectorAll('[data-premium-gate]');
   if (!roots.length) return;
   var state = null, waiting = null;
-  var metrics = ['exhibition', 'straight', 'turn', 'acceleration', 'overall'];
-  var raceLabels = ['展示', '伸び', 'まわり足', '立ち上がり', '総評'];
+  // 立ち上がり（acceleration）は表示だけ外した（2027-01-01 本人判断：結果との相関が見えなかった）。計算とデータは残す
+  var metrics = ['exhibition', 'straight', 'turn', 'overall'];
+  var raceLabels = ['展示', '伸び', 'まわり足', '総評'];
   var marketKeys = ['exhibition', 'straight', 'turn', 'overall'];
   var marketLabels = ['展示', '直線', 'まわり足', '総合'];
 

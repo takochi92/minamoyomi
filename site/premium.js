@@ -42,8 +42,9 @@
   var preview = box.innerHTML, selected = 'month', offset = 0, epoch = 0, gateSeq = 0, status, request;
   var dateFormat = new Intl.DateTimeFormat('ja-JP', {timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit'});
   var price = new Intl.NumberFormat('ja-JP', {style:'currency',currency:'JPY',signDisplay:'exceptZero'});
-  var metrics = ['exhibition','straight','turn','acceleration','overall'];
-  var labels = ['展示','伸び','まわり足','立ち上がり','総評'];
+  // 立ち上がり（acceleration）は表示だけ外した（2027-01-01 本人判断：結果との相関が見えなかった）。計算とデータは残す
+  var metrics = ['exhibition','straight','turn','overall'];
+  var labels = ['展示','伸び','まわり足','総評'];
   function el(tag, text) {
     var x = document.createElement(tag);
     if (text !== undefined) x.textContent = text;
@@ -118,8 +119,7 @@
     var header=table.createTHead().insertRow();
     ['号機'].concat(labels).forEach(function (label) {
       var th=el('th'); th.scope='col';
-      if(label==='立ち上がり') th.append('立ち',el('wbr'),'上がり');
-      else if(label==='まわり足') th.append('まわり',el('wbr'),'足');
+      if(label==='まわり足') th.append('まわり',el('wbr'),'足');
       else th.textContent=label;
       header.append(th);
     });
