@@ -332,3 +332,63 @@ def test_caption_colour_reads_a_flat_grey_one_only_where_the_profile_says():
     assert bm.caption_colour(box_one, (140, 6)) == 1 and bm.caption_colour(water, (140, 6)) is None
     assert bm.caption_colour((105, 122, 148)) is None    # bluish water by day (芦屋) is not a 4
     assert bm.caption_colour((30, 120, 220)) == 4
+
+
+def test_trace_keeps_the_bow_time_all_along_the_path_so_gates_can_move_later(tmp_path):
+    # BOATCAST_VALIDATION_PLAN.md: passing time every 10 path px, so any gate pair can be re-read offline
+    speeds = [400, 420]
+    d, cfg = synth(tmp_path, speeds=speeds)
+    records, _ = bm.measure_shot(d, "shot", cfg)
+    for r, v, f0 in zip(records, speeds, (40, 180)):
+        tr = r["trace"]
+        assert tr["every_px"] == 10 and len(tr["s_px"]) == len(tr["t"]) >= 70
+        assert tr["s_px"] == sorted(tr["s_px"]) and all(s % 10 == 5 for s in tr["s_px"])
+        # the time between two points read off the trace is the section time between them
+        t = dict(zip(tr["s_px"], tr["t"]))
+        assert t[605] - t[205] == pytest.approx(400 / v, abs=.02)
+        # the quadratic fit gives the gate times the record already has
+        a, b = (float(np.polyval(tr["fit"], g)) for g in cfg["gates"]["main"])
+        assert b - a == pytest.approx(r["seconds"], abs=.003)
+        assert a == pytest.approx(r["t_a"], abs=.003)
+        assert r["front_line_trace"]["every_px"] == 40 and r["front_line_trace"]["off"]
+
+
+def test_trace_follows_the_line_each_boat_runs(tmp_path):
+    d, cfg = synth(tmp_path, speeds=[400, 400], lines=[0, 24])
+    records, _ = bm.measure_shot(d, "shot", cfg)
+    offs = [np.median(r["front_line_trace"]["off"]) for r in records]
+    assert offs[0] == pytest.approx(0, abs=4) and offs[1] == pytest.approx(24, abs=4)
+
+
+def test_binned_takes_the_median_per_bin_and_skips_missing_values():
+    xs, ys = bm._binned([1, 3, 12, 14, 18, float("nan")], [5, 7, 1, 100, 2, 9], 10)
+    assert xs == [5, 15] and ys == [6, 2]
+
+
+def test_wake_line_keeps_its_columns_as_a_line_trace():
+    rng = np.random.default_rng(5)
+    frames, n_cols, n_off, every, step = 400, 60, 61, 8, 3
+    half = (n_off - 1) // 2
+    fine = (100 + 5 * rng.standard_normal((frames, n_cols, n_off))).astype(np.float32)
+    coef = np.array([0.0, 2.5 / 3 * 1.0, 20.0])
+    off = np.arange(n_off) - half
+    for j in range(n_cols):
+        f0 = np.polyval(coef, j * every / step)
+        for f in range(frames):
+            age = f - f0
+            if age >= 10:
+                fine[f, j] += 90 * np.exp(-((off + 5) ** 2) / 6) * np.exp(-age / 200)
+    wl = bm.wake_line(np.clip(fine, 0, 255).astype(np.uint8), coef, 200, step, every)
+    lt = wl["line_trace"]
+    assert lt["every_px"] == 40 and len(lt["s_px"]) == len(lt["off"]) >= 8
+    assert all(o == pytest.approx(-5, abs=.5) for o in lt["off"])
+
+
+def test_a_broken_trace_never_loses_the_measurement(tmp_path, monkeypatch):
+    d, cfg = synth(tmp_path, speeds=[400, 420])
+    def boom(*a, **k):
+        raise ValueError("bad")
+    monkeypatch.setattr(bm, "bow_trace", boom)
+    records, _ = bm.measure_shot(d, "shot", cfg)
+    assert [r["seconds"] for r in records] == pytest.approx([1.8, 720 / 420], abs=.006)
+    assert all(r["trace_error"] == "ValueError" and "trace" not in r for r in records)

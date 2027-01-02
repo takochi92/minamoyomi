@@ -334,6 +334,40 @@ def frame_time(times, f):
     return float(np.interp(f, np.arange(len(times)), times))
 
 
+# Kept numbers so gates can be moved later without the video (research/improvements/BOATCAST_VALIDATION_PLAN.md):
+# the bow's passing time every TRACE_EVERY_PX along the path, and where across the path it ran every LINE_EVERY_PX.
+TRACE_EVERY_PX = 10
+LINE_EVERY_PX = 40
+
+
+def _binned(x_px, y, every):
+    """Median of y in each every-px bin of x_px: ([bin centre px], [median y]) in path order."""
+    x_px, y = np.asarray(x_px, float), np.asarray(y, float)
+    ok = np.isfinite(x_px) & np.isfinite(y)
+    x_px, y = x_px[ok], y[ok]
+    if not len(x_px):
+        return [], []
+    bins = np.floor(x_px / every).astype(int)
+    xs, ys = [], []
+    for b in np.unique(bins):
+        m = bins == b
+        xs.append(int(b * every + every // 2))
+        ys.append(float(np.median(y[m])))
+    return xs, ys
+
+
+def bow_trace(s_idx, frames, times, step, every=TRACE_EVERY_PX):
+    """The bow curve of one boat as numbers: passing time (seconds) every `every` path px, plus a
+    quadratic fit seconds = f(path px). Only points kept by the curve fit are used."""
+    s_px = np.asarray(s_idx, float) * step
+    secs = np.interp(np.asarray(frames, float), np.arange(len(times)), times)
+    xs, ys = _binned(s_px, secs, every)
+    out = {"every_px": every, "s_px": xs, "t": [round(v, 4) for v in ys]}
+    if len(s_px) >= 4:
+        out["fit"] = [float(f"{c:.6g}") for c in np.polyfit(s_px, secs, 2)]
+    return out
+
+
 def plate_boat(plate_rgb):
     """Boat number from the colour of the number disc on the name plate (median of the ring points)."""
     c = np.median(plate_rgb.reshape(-1, 3), 0)
@@ -480,9 +514,11 @@ def wake_line(fine, coef, n_band_s, step, fine_every, dy=None, lags=WAKE_LAGS, s
         c, *_ = np.linalg.lstsq(A, off[keep], rcond=None)
         r = off - (c[0] + c[1] * (s_px - mid))
         keep = np.abs(r) < 3 * (np.median(np.abs(r[keep])) * 1.48 + .2)
+    ls, lo = _binned(s_px[keep], off[keep], LINE_EVERY_PX)
     return {"line_px": round(float(c[0]), 3), "line_slope": round(float(c[1]), 5),
             "line_scatter": round(float(r[keep].std()), 3), "line_columns": int(keep.sum()),
-            "spray_px": round(float(np.median(spray[keep])), 2)}
+            "spray_px": round(float(np.median(spray[keep])), 2),
+            "line_trace": {"every_px": LINE_EVERY_PX, "s_px": ls, "off": [round(v, 2) for v in lo]}}
 
 
 def measure_shot(capture_dir, name, cfg):
@@ -538,6 +574,10 @@ def measure_shot(capture_dir, name, cfg):
             "seconds": round(frame_time(times, fb) - frame_time(times, fa), 4),
             "span": [int(ks.min()), int(ks.max())],
         })
+        try:        # kept numbers for later gates; a failure here must never lose the measurement itself
+            rec["trace"] = bow_trace(ks, t[keep], times, cfg["step"])
+        except Exception as e:
+            rec["trace_error"] = type(e).__name__
         # speed along the path at both gates (path pixels per second), from the slope of the fit
         dt = np.polyder(coef)
         fps = 1 / float(np.median(np.diff(times))) if len(times) > 1 else 30.0
@@ -552,6 +592,15 @@ def measure_shot(capture_dir, name, cfg):
             o = np.sort(off)
             k = len(o) // 4
             rec["line_px"] = round(float(o[k:len(o) - k].mean() if len(o) >= 4 else np.median(o)), 2)
+        # where across the path the bright front sat, all along the kept curve (path px -> offset px)
+        try:
+            fr_all = np.clip(np.round(t[keep]).astype(int) + 2, 0, len(times) - 1)
+            if len(fr_all):
+                off_all = (lateral[fr_all, ks.astype(int)] - (shot["nO"] - 1) / 2) * cfg["ostep"]
+                fs, fo = _binned(ks * cfg["step"], off_all, LINE_EVERY_PX)
+                rec["front_line_trace"] = {"every_px": LINE_EVERY_PX, "s_px": fs, "off": [round(v, 2) for v in fo]}
+        except Exception as e:
+            rec["trace_error"] = type(e).__name__
         if fine is not None:
             # the bright front sits on the spray, above the water: use the wake on the water instead
             rec["line_front_px"] = rec.pop("line_px", None)
