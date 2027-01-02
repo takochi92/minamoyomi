@@ -2,101 +2,101 @@
  "period": {
   "train": [
    "20240925",
-   "20251116"
+   "20260101"
   ],
   "test": [
-   "20251117",
-   "20261116"
+   "20260102",
+   "20270101"
   ]
  },
- "n_train": 61718,
- "n_test": 55086,
+ "n_train": 68450,
+ "n_test": 55427,
  "variants": {
   "コースだけ（場のコース別1着率）": {
-   "logloss": 1.3343,
-   "win_acc": 0.5551
+   "logloss": 1.3317,
+   "win_acc": 0.5554
   },
   "＋選手力・機力・展示": {
-   "logloss": 1.1911,
-   "win_acc": 0.5693
+   "logloss": 1.188,
+   "win_acc": 0.5713
   },
   "＋選手のコース別成績": {
-   "logloss": 1.1854,
-   "win_acc": 0.5712
+   "logloss": 1.1826,
+   "win_acc": 0.573
   },
   "＋インの負け方×攻め手": {
-   "logloss": 1.1853,
-   "win_acc": 0.5712
+   "logloss": 1.1825,
+   "win_acc": 0.5727
   },
   "＋波・風": {
-   "logloss": 1.1847,
-   "win_acc": 0.5714
+   "logloss": 1.1818,
+   "win_acc": 0.5733
   },
   "＋インでの成績": {
-   "logloss": 1.1806,
-   "win_acc": 0.5738
+   "logloss": 1.1777,
+   "win_acc": 0.5755
   },
   "＋展開・本人比展示・乗り手補正展示": {
-   "logloss": 1.1766,
-   "win_acc": 0.5748
+   "logloss": 1.1732,
+   "win_acc": 0.577
   }
  },
  "test": {
-  "races": 55062,
+  "races": 55404,
   "trifecta_topN": {
    "1": {
-    "hit": 0.0967,
-    "roi": 0.8237
+    "hit": 0.0984,
+    "roi": 0.8397
    },
    "3": {
-    "hit": 0.2402,
-    "roi": 0.8349
+    "hit": 0.2415,
+    "roi": 0.8352
    },
    "5": {
-    "hit": 0.3414,
-    "roi": 0.8293
+    "hit": 0.3439,
+    "roi": 0.8307
    },
    "8": {
-    "hit": 0.4523,
-    "roi": 0.8138
+    "hit": 0.4535,
+    "roi": 0.8108
    },
    "10": {
-    "hit": 0.5116,
-    "roi": 0.8164
+    "hit": 0.5123,
+    "roi": 0.8118
    },
    "15": {
-    "hit": 0.6163,
-    "roi": 0.7993
+    "hit": 0.6172,
+    "roi": 0.7979
    },
    "20": {
-    "hit": 0.6892,
-    "roi": 0.7875
+    "hit": 0.6895,
+    "roi": 0.7824
    }
   },
   "by_confidence": {
    "鉄板": {
-    "races": 18558,
-    "win_acc": 0.7518,
-    "top8_hit": 0.5647,
-    "top8_roi": 0.8243
+    "races": 18809,
+    "win_acc": 0.7523,
+    "top8_hit": 0.567,
+    "top8_roi": 0.823
    },
    "本命": {
-    "races": 15260,
-    "win_acc": 0.5939,
-    "top8_hit": 0.4691,
-    "top8_roi": 0.8201
+    "races": 15341,
+    "win_acc": 0.594,
+    "top8_hit": 0.4684,
+    "top8_roi": 0.8206
    },
    "やや混戦": {
-    "races": 12953,
-    "win_acc": 0.4507,
-    "top8_hit": 0.3758,
-    "top8_roi": 0.7988
+    "races": 13049,
+    "win_acc": 0.4551,
+    "top8_hit": 0.378,
+    "top8_roi": 0.7982
    },
    "混戦・荒れ注意": {
-    "races": 8291,
-    "win_acc": 0.3386,
-    "top8_hit": 0.2891,
-    "top8_roi": 0.8021
+    "races": 8205,
+    "win_acc": 0.3383,
+    "top8_hit": 0.2854,
+    "top8_roi": 0.7849
    }
   }
  },
@@ -113,53 +113,53 @@
    "grid": [
     [
      {
-      "n": 11114,
-      "makuri_win": 0.0187,
+      "n": 11769,
+      "makuri_win": 0.0189,
       "win": 0.0699
      },
      {
-      "n": 11722,
-      "makuri_win": 0.0289,
-      "win": 0.0893
+      "n": 12432,
+      "makuri_win": 0.029,
+      "win": 0.0886
      },
      {
-      "n": 12981,
-      "makuri_win": 0.0494,
-      "win": 0.1192
+      "n": 13752,
+      "makuri_win": 0.0499,
+      "win": 0.1195
      }
     ],
     [
      {
-      "n": 11851,
-      "makuri_win": 0.0263,
-      "win": 0.0901
+      "n": 12538,
+      "makuri_win": 0.0261,
+      "win": 0.0891
      },
      {
-      "n": 11874,
-      "makuri_win": 0.0434,
-      "win": 0.1148
+      "n": 12566,
+      "makuri_win": 0.0431,
+      "win": 0.1143
      },
      {
-      "n": 12237,
+      "n": 13025,
       "makuri_win": 0.0691,
-      "win": 0.1525
+      "win": 0.1526
      }
     ],
     [
      {
-      "n": 12324,
-      "makuri_win": 0.0435,
-      "win": 0.119
+      "n": 13121,
+      "makuri_win": 0.0441,
+      "win": 0.1183
      },
      {
-      "n": 12035,
+      "n": 12746,
       "makuri_win": 0.0631,
-      "win": 0.1529
+      "win": 0.1535
      },
      {
-      "n": 11716,
-      "makuri_win": 0.1081,
-      "win": 0.2146
+      "n": 12464,
+      "makuri_win": 0.1079,
+      "win": 0.215
      }
     ]
    ]
@@ -176,97 +176,97 @@
    "grid": [
     [
      {
-      "n": 10987,
-      "makuri_win": 0.0195,
-      "win": 0.0529
+      "n": 11617,
+      "makuri_win": 0.0193,
+      "win": 0.0518
      },
      {
-      "n": 11958,
-      "makuri_win": 0.0335,
-      "win": 0.0793
+      "n": 12704,
+      "makuri_win": 0.0325,
+      "win": 0.078
      },
      {
-      "n": 12907,
-      "makuri_win": 0.0568,
-      "win": 0.1091
+      "n": 13689,
+      "makuri_win": 0.0566,
+      "win": 0.1087
      }
     ],
     [
      {
-      "n": 11914,
-      "makuri_win": 0.0243,
-      "win": 0.0643
+      "n": 12675,
+      "makuri_win": 0.0249,
+      "win": 0.0645
      },
      {
-      "n": 11964,
-      "makuri_win": 0.0407,
-      "win": 0.0946
+      "n": 12661,
+      "makuri_win": 0.0405,
+      "win": 0.0947
      },
      {
-      "n": 12059,
-      "makuri_win": 0.0799,
-      "win": 0.1433
+      "n": 12768,
+      "makuri_win": 0.0793,
+      "win": 0.1422
      }
     ],
     [
      {
-      "n": 12885,
-      "makuri_win": 0.0304,
-      "win": 0.0833
+      "n": 13697,
+      "makuri_win": 0.0308,
+      "win": 0.0829
      },
      {
-      "n": 11896,
-      "makuri_win": 0.0544,
-      "win": 0.1219
+      "n": 12656,
+      "makuri_win": 0.0546,
+      "win": 0.1211
      },
      {
-      "n": 11194,
-      "makuri_win": 0.0974,
-      "win": 0.1841
+      "n": 11879,
+      "makuri_win": 0.0971,
+      "win": 0.1832
      }
     ]
    ]
   }
  },
  "coef": {
-  "base_w": 0.984,
-  "nat": 0.237,
-  "loc": 0.056,
-  "A1": 0.266,
-  "A2": 0.127,
-  "B2": -0.192,
-  "motor_adj": 0.26,
-  "boat": 0.021,
+  "base_w": 0.988,
+  "nat": 0.238,
+  "loc": 0.058,
+  "A1": 0.262,
+  "A2": 0.121,
+  "B2": -0.186,
+  "motor_adj": 0.255,
+  "boat": 0.02,
   "ex_dev": 0.118,
-  "ex_top": 0.037,
-  "avg_st": 0.415,
-  "f_recent": -0.088,
-  "rc_win": 0.376,
-  "mu": 0.041,
+  "ex_top": 0.036,
+  "avg_st": 0.413,
+  "f_recent": -0.086,
+  "rc_win": 0.374,
+  "mu": 0.043,
   "wave_in": -0.04,
-  "wave_out": 0.015,
-  "wind_in": -0.103,
-  "wind_out": 0.048,
-  "rc_in": 0.834,
-  "st_wall": 0.325,
+  "wave_out": 0.014,
+  "wind_in": -0.108,
+  "wind_out": 0.045,
+  "rc_in": 0.83,
+  "st_wall": 0.327,
   "wall_f": 0.005,
-  "wall_beat": 0.19,
+  "wall_beat": 0.192,
   "ex_wall": 0.104,
-  "ex_usual": 0.062,
-  "vw_in": 0.15,
-  "vw_out": -0.057,
+  "ex_usual": 0.064,
+  "vw_in": 0.152,
+  "vw_out": -0.058,
   "rv_top3": 0.445,
-  "rv_in": 0.094,
-  "ex_personal": 0.054,
-  "ex_rare_first": -0.027,
-  "motor_ex": 0.403
+  "rv_in": 0.09,
+  "ex_personal": 0.053,
+  "ex_rare_first": -0.028,
+  "motor_ex": 0.418
  },
  "ev": {
   "period": [
-   "20260101",
-   "20261231"
+   "20260102",
+   "20270101"
   ],
-  "races": 55415,
+  "races": 55399,
   "rule": {
    "ev_min": 1.0,
    "max_odds": 200.0
@@ -282,7 +282,7 @@
    }
   ],
   "result": {
-   "races_checked": 55415,
+   "races_checked": 55399,
    "bet_races": 1,
    "bets": 1,
    "hits": 0,
@@ -296,7 +296,7 @@
   },
   "variants": {
    "オッズ50倍まで": {
-    "races_checked": 55415,
+    "races_checked": 55399,
     "bet_races": 1,
     "bets": 1,
     "hits": 0,
@@ -309,7 +309,7 @@
     ]
    },
    "オッズ200倍まで": {
-    "races_checked": 55415,
+    "races_checked": 55399,
     "bet_races": 1,
     "bets": 1,
     "hits": 0,
@@ -322,7 +322,7 @@
     ]
    },
    "オッズ上限なし倍まで": {
-    "races_checked": 55415,
+    "races_checked": 55399,
     "bet_races": 1,
     "bets": 1,
     "hits": 0,
@@ -335,25 +335,25 @@
     ]
    },
    "AI単独（オッズを混ぜない）": {
-    "races_checked": 55415,
-    "bet_races": 55413,
-    "bets": 745787,
-    "hits": 9330,
-    "invest": 74578700,
-    "return": 56462290,
-    "roi": 0.757,
+    "races_checked": 55399,
+    "bet_races": 55397,
+    "bets": 745463,
+    "hits": 9338,
+    "invest": 74546300,
+    "return": 56532350,
+    "roi": 0.758,
     "ci95": [
-     0.739,
-     0.776
+     0.74,
+     0.777
     ]
    },
    "参考：AIの上位8点を全レース": {
-    "races_checked": 55415,
-    "bet_races": 55415,
-    "bets": 443320,
-    "hits": 24881,
-    "invest": 44332000,
-    "return": 34667090,
+    "races_checked": 55399,
+    "bet_races": 55399,
+    "bets": 443192,
+    "hits": 24869,
+    "invest": 44319200,
+    "return": 34651590,
     "roi": 0.782,
     "ci95": [
      0.772,
@@ -368,33 +368,33 @@
    "max_odds": 200.0,
    "status": "検証中"
   },
-  "market_ll": 3.6907,
+  "market_ll": 3.6906,
   "model_ll": 3.8274,
   "note": "はじめは「実際の進入コース」で検証して回収率205%に見えましたが、実際の進入は締切後にしか分からない情報のため不採用にしました。展示の並び・直前の気象だけで検証し直すと、期待値が1を超える買い目はほぼ出なくなります。オッズを土台に、AI・展示ST・チルトで補正するモデルも試しましたが、1着予想の精度が市場をわずかに上回るだけで、控除率25%を越える買い目は出ませんでした。確定オッズと直前情報は毎晩集め続け、条件を満たした時点で自動的に「有効」に切り替わります。"
  },
  "specialist": {
   "2": {
-   "boats": 506,
-   "win": 0.138,
-   "market": 0.17
+   "boats": 503,
+   "win": 0.139,
+   "market": 0.171
   },
   "3": {
-   "boats": 583,
+   "boats": 584,
    "win": 0.173,
    "market": 0.154
   },
   "4": {
-   "boats": 1044,
+   "boats": 1045,
    "win": 0.137,
-   "market": 0.127
+   "market": 0.126
   },
   "5": {
-   "boats": 1577,
+   "boats": 1576,
    "win": 0.077,
-   "market": 0.073
+   "market": 0.072
   },
   "6": {
-   "boats": 3337,
+   "boats": 3345,
    "win": 0.032,
    "market": 0.035
   }
@@ -636,14 +636,14 @@
    "motor_ex"
   ],
   "baseline": {
-   "races": 55062,
-   "win_logloss": 1.1769526199630542,
-   "trifecta_logloss": 3.8188148712580885
+   "races": 55404,
+   "win_logloss": 1.173530612015666,
+   "trifecta_logloss": 3.8132154481136498
   },
   "candidate": {
-   "races": 55062,
-   "win_logloss": 1.176639653431226,
-   "trifecta_logloss": 3.8180639866458366
+   "races": 55404,
+   "win_logloss": 1.1731574881287752,
+   "trifecta_logloss": 3.812134009245735
   },
   "motor_method": "prior_days_v2",
   "reference": "completed_previous_two_terms",
@@ -651,120 +651,120 @@
   "selection_rule": "non_worse_win_and_trifecta_logloss",
   "roi_method": "historical_fixed_topN_diagnostic_without_refund_adjustment;not_forward_verified",
   "baseline_topN": {
-   "races": 55062,
+   "races": 55404,
    "trifecta_topN": {
     "1": {
-     "hit": 0.0966,
-     "roi": 0.8232
+     "hit": 0.098,
+     "roi": 0.8354
     },
     "3": {
-     "hit": 0.2389,
-     "roi": 0.8266
+     "hit": 0.2408,
+     "roi": 0.8316
     },
     "5": {
-     "hit": 0.3406,
+     "hit": 0.343,
      "roi": 0.8259
     },
     "8": {
-     "hit": 0.4515,
-     "roi": 0.8125
+     "hit": 0.4529,
+     "roi": 0.8111
     },
     "10": {
-     "hit": 0.5112,
-     "roi": 0.8141
+     "hit": 0.5119,
+     "roi": 0.8084
     },
     "15": {
-     "hit": 0.6163,
-     "roi": 0.7995
+     "hit": 0.6164,
+     "roi": 0.7937
     },
     "20": {
-     "hit": 0.688,
-     "roi": 0.7842
+     "hit": 0.6887,
+     "roi": 0.7798
     }
    },
    "by_confidence": {
     "鉄板": {
-     "races": 18561,
-     "win_acc": 0.7519,
-     "top8_hit": 0.5648,
-     "top8_roi": 0.8239
+     "races": 18863,
+     "win_acc": 0.7521,
+     "top8_hit": 0.5671,
+     "top8_roi": 0.8234
     },
     "本命": {
-     "races": 15246,
-     "win_acc": 0.5941,
-     "top8_hit": 0.4675,
-     "top8_roi": 0.8143
+     "races": 15301,
+     "win_acc": 0.5938,
+     "top8_hit": 0.467,
+     "top8_roi": 0.8124
     },
     "やや混戦": {
-     "races": 12957,
-     "win_acc": 0.4501,
-     "top8_hit": 0.3748,
-     "top8_roi": 0.8009
+     "races": 13047,
+     "win_acc": 0.4554,
+     "top8_hit": 0.3759,
+     "top8_roi": 0.8048
     },
     "混戦・荒れ注意": {
-     "races": 8298,
-     "win_acc": 0.3386,
-     "top8_hit": 0.2886,
-     "top8_roi": 0.8015
+     "races": 8193,
+     "win_acc": 0.338,
+     "top8_hit": 0.2862,
+     "top8_roi": 0.7903
     }
    }
   },
   "candidate_topN": {
-   "races": 55062,
+   "races": 55404,
    "trifecta_topN": {
     "1": {
-     "hit": 0.0967,
-     "roi": 0.8237
+     "hit": 0.0984,
+     "roi": 0.8397
     },
     "3": {
-     "hit": 0.2402,
-     "roi": 0.8349
+     "hit": 0.2415,
+     "roi": 0.8352
     },
     "5": {
-     "hit": 0.3414,
-     "roi": 0.8293
+     "hit": 0.3439,
+     "roi": 0.8307
     },
     "8": {
-     "hit": 0.4523,
-     "roi": 0.8138
+     "hit": 0.4535,
+     "roi": 0.8108
     },
     "10": {
-     "hit": 0.5116,
-     "roi": 0.8164
+     "hit": 0.5123,
+     "roi": 0.8118
     },
     "15": {
-     "hit": 0.6163,
-     "roi": 0.7993
+     "hit": 0.6172,
+     "roi": 0.7979
     },
     "20": {
-     "hit": 0.6892,
-     "roi": 0.7875
+     "hit": 0.6895,
+     "roi": 0.7824
     }
    },
    "by_confidence": {
     "鉄板": {
-     "races": 18558,
-     "win_acc": 0.7518,
-     "top8_hit": 0.5647,
-     "top8_roi": 0.8243
+     "races": 18809,
+     "win_acc": 0.7523,
+     "top8_hit": 0.567,
+     "top8_roi": 0.823
     },
     "本命": {
-     "races": 15260,
-     "win_acc": 0.5939,
-     "top8_hit": 0.4691,
-     "top8_roi": 0.8201
+     "races": 15341,
+     "win_acc": 0.594,
+     "top8_hit": 0.4684,
+     "top8_roi": 0.8206
     },
     "やや混戦": {
-     "races": 12953,
-     "win_acc": 0.4507,
-     "top8_hit": 0.3758,
-     "top8_roi": 0.7988
+     "races": 13049,
+     "win_acc": 0.4551,
+     "top8_hit": 0.378,
+     "top8_roi": 0.7982
     },
     "混戦・荒れ注意": {
-     "races": 8291,
-     "win_acc": 0.3386,
-     "top8_hit": 0.2891,
-     "top8_roi": 0.8021
+     "races": 8205,
+     "win_acc": 0.3383,
+     "top8_hit": 0.2854,
+     "top8_roi": 0.7849
     }
    }
   }
