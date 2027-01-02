@@ -12761,16 +12761,16 @@
     ]
   },
   "excluded_reason_counts": {
-    "missing_or_changed_protocol": 3081,
-    "fingerprint_mismatch": 3081,
-    "missing_or_invalid_timestamps": 2952,
+    "no_research_tickets": 14755,
     "unverified_inputs": 2818,
     "missing_fixed_decision": 2818,
-    "fixed_tickets_mismatch": 3081,
-    "entry_mismatch": 3081,
-    "no_research_tickets": 14755,
+    "missing_or_changed_protocol": 3081,
     "no_tickets": 2818,
+    "entry_mismatch": 3081,
     "missing_exhibition_model_decision": 2818,
+    "fingerprint_mismatch": 3081,
+    "fixed_tickets_mismatch": 3081,
+    "missing_or_invalid_timestamps": 2952,
     "incomplete_odds": 505
   },
   "limits": [
