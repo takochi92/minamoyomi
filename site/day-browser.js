@@ -18,9 +18,14 @@
     });
   });
   function openVenue() {
-    if (/^#v\d{2}$/.test(location.hash)) {
-      const venue = document.querySelector(location.hash);
-      if (venue && venue.classList.contains('archive-venue')) venue.open = true;
+    // 結果一覧からの古いリンクは #v02#kekka の形で来ることがある（場の番号だけ見る）
+    const match = /^#v(\d{2})(?:#.*)?$/.exec(location.hash);
+    if (match) {
+      const venue = document.querySelector('#v' + match[1]);
+      if (venue && venue.classList.contains('archive-venue')) {
+        venue.open = true;
+        venue.scrollIntoView();
+      }
     }
   }
   window.addEventListener('hashchange', openVenue);

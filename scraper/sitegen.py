@@ -228,13 +228,18 @@ def _asset_fingerprint(path: Path, modified_ns: int, size: int) -> str:
 class Page:
     """1ページ分。path はサイトルートからの相対パス（例 race/20260925/kiryu-12.html）"""
 
-    def __init__(self, path: str):
+    def __init__(self, path: str, absolute: bool = False):
         self.path = path
         self.depth = path.count("/")
+        # 404 は深い URL（/race/日付/場-R など）でもそのまま出るので、相対パスだと
+        # style.css などがその階層を探して崩れる。absolute のページはルートから書く
+        self.absolute = absolute
 
     def u(self, target: str) -> str:
         if re.search(r'\.html(?:[?#]|$)', target):
             return public_url('/' + target)
+        if self.absolute:
+            return '/' + target
         return "../" * self.depth + target
 
     def asset(self, target: str) -> str:
@@ -1776,13 +1781,15 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
             for r in sorted(v["races"], key=lambda x: x["rno"]):
                 n_all += 1
                 href = self.race_link(page, d, jcd, r["rno"])
+                # ページを作らない古い日は開催ページの場アンカー（#v02）へ行くので、#kekka を重ねない
+                href_kekka = href if "#" in href else href + "#kekka"
                 if r.get("result"):
                     n_done += 1
                     pay = r.get("payout") or 0
                     n_man += pay >= 10000
                     n_hit += bool(r.get("hit"))
                     hitc = '<span class="chip hitc">的中</span>' if r.get("hit") else ""
-                    rows.append(f'<tr><td><a href="{href}#kekka"><b>{r["rno"]}R</b></a></td><td><a href="{href}#kekka">{combo(r["result"])}</a></td>'
+                    rows.append(f'<tr><td><a href="{href_kekka}"><b>{r["rno"]}R</b></a></td><td><a href="{href_kekka}">{combo(r["result"])}</a></td>'
                                 f'<td class="r num{" man" if pay >= 10000 else ""}">{yen(r.get("payout"))}</td><td class="r num sub">{r.get("ninki") or ""}</td><td>{hitc}</td></tr>')
                 else:
                     dl = r.get("deadline", "")
@@ -3325,7 +3332,7 @@ document.getElementById('add').onclick=function(){add()};document.getElementById
                  body, [('racer/index.html', '情報検索'), ('', '期末A1・A2ボーダー')]))
 
     def not_found(self):
-        page = Page("404.html")
+        page = Page("404.html", absolute=True)
         body = f'<h1>ページが見つかりません</h1><p>URLが変わったか、まだ作られていないページです。</p><p><a href="{page.u("index.html")}">今日のレース一覧へ</a></p>'
         self.put("404.html", page.render(f"ページが見つかりません｜{SITE_NAME}", "ページが見つかりません。", body, noindex=True))
 

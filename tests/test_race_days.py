@@ -93,3 +93,19 @@ def test_dated_pages_merge_saved_details_with_results_without_inventing_predicti
     assert 'min="2026-09-29" max="2026-10-29"' in html
     assert 'races/20261029.html' not in s.files
     assert s.day_races['20261028'][0]['prediction']==record()['prediction']
+
+
+def test_old_results_link_opens_the_venue_and_404_assets_are_absolute():
+    # 2027-01-02 本番確認：12/19 の結果一覧のリンクが /races/20261219#v02#kekka になり、
+    # 到着時に戸田が開かなかった。12/01 の個別ページは404が深いURLで出て表示が崩れていた
+    site = sitegen.Site.__new__(sitegen.Site)
+    site.idx = {'date': '20270102'}; site.files = {}
+    site.put = lambda path, html: site.files.__setitem__(path, html)
+    venues = {'02': {'name': '戸田', 'day': '', 'grade': '', 'races': [
+        {'rno': 7, 'deadline': '20:25', 'result': '1-4-5', 'payout': 1750, 'ninki': 3, 'hit': False}]}}
+    site.results_page('20261219', venues, None, None, False, ['20261219'])
+    html = site.files['results/20261219.html']
+    assert '/races/20261219#v02' in html and '#v02#kekka' not in html
+    site.not_found()
+    html404 = site.files['404.html']
+    assert 'href="/style.css' in html404 and 'src="/img/boat-v2.webp"' in html404

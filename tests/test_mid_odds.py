@@ -126,7 +126,7 @@ def test_legacy_steps_have_no_mid_pass(tmp_path, monkeypatch, capsys):
 
 def test_win_odds_for_every_race_near_the_deadline_and_with_the_early_odds(tmp_path, monkeypatch):
     # 2027-01-01 本人指示（Search Console の「単勝オッズ」）：単勝を全レースに。今まではB級のコース巧者がいるレースだけだった。
-    # 締切35分前より前は表示用のオッズと一緒に、締切15分前からは5分おき。そのあいだ（35〜15分前）は読まない（公式への読みを増やしすぎない）
+    # 締切35分前より前は表示用のオッズと一緒に、締切35分前からは5分おき（2027-01-02：35〜15分前の空白で単勝だけ22分前になっていた）
     fake = TightFetcher()
     go(monkeypatch, tmp_path, fake, '2026-09-25T13:30')                      # 朝：出走表・表示用のオッズ
     for key in ('0101', '1101'):
@@ -137,8 +137,8 @@ def test_win_odds_for_every_race_near_the_deadline_and_with_the_early_odds(tmp_p
         p.write_text(json.dumps(r, ensure_ascii=False))
     win = lambda: [(c[1], c[2]) for c in fake.calls if c[0] == 'oddstf' and c[2] == 1]
     fake.calls.clear()
-    go(monkeypatch, tmp_path, fake, '2026-09-25T15:02', '--phase', 'fast')   # 1R 15:21：締切19分前 → まだ読まない
-    assert win() == [] and race(tmp_path, '0101')['win_odds']['at'] == '13:30'
+    go(monkeypatch, tmp_path, fake, '2026-09-25T15:02', '--phase', 'fast')   # 1R 15:21：締切19分前 → 読む（35分前から5分おき）
+    assert sorted(win()) == [('01', 1), ('11', 1)] and race(tmp_path, '0101')['win_odds']['at'] == '15:02'
     fake.calls.clear()
     go(monkeypatch, tmp_path, fake, '2026-09-25T15:08', '--phase', 'fast')   # 締切13分前 → 読む
     assert sorted(win()) == [('01', 1), ('11', 1)] and race(tmp_path, '0101')['win_odds']['at'] == '15:08'
