@@ -21,3 +21,15 @@ def test_acceleration_is_still_calculated():
     from scraper import premium_motor
     src = Path(premium_motor.__file__).read_text(encoding='utf-8')
     assert 'for metric in ("turn", "acceleration", "overall")' in src
+
+
+def test_premium_page_sample_image_matches_four_grades():
+    """/premium の見本画像（撮り直し 2027-01-01）：代替テキストに立ち上がりがなく、width・height が画像の実寸と同じ"""
+    import re
+    from PIL import Image
+    root = SITE.parent
+    src = (root / 'scraper' / 'sitegen.py').read_text(encoding='utf-8')
+    tag = re.search(r'<img src="\{page\.u\(\'img/premium-motor\.webp\'\)\}"[^>]*>', src)[0]
+    assert '立ち上がり' not in tag and '展示・伸び・まわり足・総評' in tag
+    w, h = (int(re.search(rf'{k}="(\d+)"', tag)[1]) for k in ('width', 'height'))
+    assert Image.open(root / 'site' / 'img' / 'premium-motor.webp').size == (w, h)

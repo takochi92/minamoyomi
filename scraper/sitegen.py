@@ -3172,7 +3172,7 @@ bs.forEach(function(b){{b.onclick=function(){{sh(b.dataset.t)}}}});var h=(locati
 <ul><li>公式の計測データ（展示・直線・まわり足・一周など）を、同じレースの6艇との差にして集計（直近3節、新しいほど重く）</li>
 <li>速い選手が乗ったぶんは差し引き。公式の数字が無い項目は別の数字から算出し「算」の印</li>
 <li>同じ場の全モーターの中での順位を S〜D で表示。毎晩、前日分まで更新。モーターが入れかわったら引きつがない</li></ul></div>
-<figure><img src="{page.u('img/premium-motor.webp')}" width="784" height="976" loading="lazy" alt="モーター評価の見本。6艇それぞれに、展示・伸び・まわり足・立ち上がり・総評の評価が S から D でならんでいる">
+<figure><img src="{page.u('img/premium-motor.webp')}" width="848" height="931" loading="lazy" alt="モーター評価の見本。6艇それぞれに、展示・伸び・まわり足・総評の評価が S から D でならんでいる">
 <figcaption>画面の見本（数字は例です）</figcaption></figure>
 </section>
 <section class="panel premium-panel">
