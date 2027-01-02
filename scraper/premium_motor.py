@@ -49,11 +49,14 @@ TWO_SECTION_VENUES = {"12", "13", "18"}
 LAP_MINUS_TURN_VENUES = {"12", "13", "18"}
 # Edogawa publishes only the exhibition time. Straight and turn come from the BOATCAST replay,
 # measured by tools.boatcast_measure (numbers only) and labelled as our own measurement.
-# Own replay measurements fill an item only where the official one is missing for that race, and only
-# with 4+ boats measured. Venues here passed a 12-race check of their profile (tools/boatcast/profiles,
-# research/improvements/BOATCAST_PROFILES.md). Only scores built from video carry source "video".
-# 06 浜名湖 added 2026-12-18 (12/12: 7R・42 boats, 12/15: 10R・60 boats).
-VIDEO_VENUES = {"02", "03", "04", "05", "06", "08", "09", "10", "11", "12", "13", "16", "17", "18", "22", "23"}
+# Own replay measurements fill an item only where the official one (or the lap − turn stand-in) is
+# missing for that race, and only with 4+ boats measured. Only scores built from video carry source "video".
+# Off at every venue since the 2027-01-02 audit: the profile check counted measurable boats (6R・24 boats
+# on another day), not accuracy. Against the official 直線 the replay order agreed 47〜58% of boat pairs
+# (50% = chance), and adding it to 展示 lowered the link to the frame-adjusted finish (0.167 → 0.156;
+# 住之江・尼崎・徳山 lap − turn 0.195). The Premium page does not show the "video" label either.
+# A venue comes back only after passing a check fixed in advance on races not used to build its profile.
+VIDEO_VENUES: frozenset[str] = frozenset()
 VIDEO_METRICS = ("straight", "turn")
 VIDEO_MIN_BOATS = 4
 VIDEO_DIR = ROOT / "research" / "boatcast-measure"
@@ -104,6 +107,10 @@ def _observations(race, venue=None, from_video=None):
             continue
         baseline = sum(values) / len(values)
         deviations[key] = [value - baseline for value in values]
+    if (venue in LAP_MINUS_TURN_VENUES and "straight" not in deviations
+            and {"lap", "turn"} <= deviations.keys()):
+        # before the replay fill, so one race never gives a motor two straight (and two overall) values
+        deviations["straight"] = [lap - turn for lap, turn in zip(deviations["lap"], deviations["turn"])]
     partial = {}
     if venue in VIDEO_VENUES:
         for key in VIDEO_METRICS:
@@ -132,9 +139,6 @@ def _observations(race, venue=None, from_video=None):
                     # this value is the own replay measurement, not an official time
                     from_video.add((key, str(entries[b]["motor_no"]), str(entries[b]["toban"])))
                 yield key, str(entries[b]["motor_no"]), str(entries[b]["toban"]), value
-    if (venue in LAP_MINUS_TURN_VENUES and "straight" not in deviations
-            and {"lap", "turn"} <= deviations.keys()):
-        deviations["straight"] = [lap - turn for lap, turn in zip(deviations["lap"], deviations["turn"])]
     if venue in EXIT_SECTION_VENUES and {"straight", "exhibition"} <= deviations.keys():
         deviations["acceleration"] = [early - late for early, late in
                                       zip(deviations["straight"], deviations["exhibition"])]

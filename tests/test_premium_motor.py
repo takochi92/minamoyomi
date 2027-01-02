@@ -362,9 +362,16 @@ def test_mikuni_exit_side_straight_gives_acceleration():
     assert not any(k == "acceleration" for k, *_ in observations(race, "11"))
 
 
-def test_edogawa_video_fills_straight_turn_and_overall_only_there(tmp_path):
+# The replay fill is off at every venue (audit 2027-01-02). The mechanism tests below switch it on
+# for the venues they use, so the fill still works the day a venue passes its check.
+PASSED_BEFORE_AUDIT = frozenset({"02", "03", "04", "05", "06", "08", "09", "10", "11", "12", "13", "16", "17", "18", "22", "23"})
+
+
+def test_edogawa_video_fills_straight_turn_and_overall_only_there(tmp_path, monkeypatch):
     import json
+    from scraper import premium_motor
     from scraper.premium_motor import attach_video, load_video, observations
+    monkeypatch.setattr(premium_motor, "VIDEO_VENUES", PASSED_BEFORE_AUDIT)
 
     boats = [{"frame": i, "motor_no": i, "toban": str(1000 + i)} for i in range(1, 7)]
     before = [{"frame": i, "exhibit_time": 6.7 + i / 100} for i in range(1, 7)]
@@ -390,16 +397,45 @@ def test_edogawa_video_fills_straight_turn_and_overall_only_there(tmp_path):
     assert not any(k in ("straight", "turn") for k, *_ in observations(race, "01"))
 
 
-def test_video_venues_are_the_venues_whose_profile_passed():
-    from scraper.premium_motor import VIDEO_VENUES
-    # 06 浜名湖：12/12（7R・42艇）・12/15（10R・60艇）でプロファイル検証に合格（2026-12-18）
-    assert "06" in VIDEO_VENUES
-    # 不合格・未作成の場は入れない（01 桐生・14 鳴門）
-    assert not VIDEO_VENUES & {"01", "14"}
+def test_video_is_off_at_every_venue_until_a_venue_passes_an_accuracy_check(tmp_path):
+    # 監査 2027-01-02：プロファイルの合格は「測れた数」だけで、精度は見ていなかった。公式の直線との並び順の
+    # 一致は 47〜58%（でたらめ 50%）、展示に足すと着順との関係が下がった。会員ページにも印が出ない。
+    import json
+    from scraper.premium_motor import VIDEO_VENUES, load_video, observations, video_keys
+    assert VIDEO_VENUES == frozenset()
+    rows = [{"source": "video", "date": "20261114", "venue": "03", "race": 6, "boat": b, "metric": "straight",
+             "seconds": 5.0 + b / 10} for b in range(1, 7)]
+    (tmp_path / "20261114-03.json").write_text(json.dumps({"rows": rows}))
+    assert not load_video(tmp_path)
+    boats = [{"frame": i, "motor_no": i, "toban": str(1000 + i)} for i in range(1, 7)]
+    before = [{"frame": i, "exhibit_time": 6.7 + i / 100} for i in range(1, 7)]
+    race = {"racelist": {"boats": boats}, "before": {"boats": before},
+            "video": {"straight": {b: 5.0 + b / 10 for b in range(1, 7)}}}
+    assert video_keys(race, "03") == set()
+    assert {k for k, *_ in observations(race, "03")} == {"exhibition"}
 
 
-def test_video_fills_only_missing_items_and_only_those_carry_the_video_label():
+def test_replay_never_doubles_the_lap_minus_turn_straight(monkeypatch):
+    # 住之江・尼崎・徳山：一周−まわり足 がある レースで、映像の直線・総合を重ねて2回数えない
+    from collections import Counter
+    from scraper import premium_motor
+    monkeypatch.setattr(premium_motor, "VIDEO_VENUES", PASSED_BEFORE_AUDIT)
+    boats = [{"frame": i, "motor_no": i, "toban": str(1000 + i)} for i in range(1, 7)]
+    before = [{"frame": i, "exhibit_time": 6.7 + i / 100} for i in range(1, 7)]
+    official = {"items": ["一周", "まわり足"], "rows": {str(i): [37.0 + i / 10, 5.5 + i / 50] for i in range(1, 7)}}
+    race = {"racelist": {"boats": boats}, "before": {"boats": before}, "oriten": official,
+            "video": {"straight": {b: 5.0 + (7 - b) / 100 for b in range(1, 7)}}}
+    for venue in ("12", "13", "18"):
+        counts = Counter((k, m) for k, m, _, _ in premium_motor.observations(race, venue))
+        assert max(counts.values()) == 1
+        assert counts["straight", "1"] == 1 and counts["overall", "1"] == 1
+        assert premium_motor.video_keys(race, venue) == set()
+
+
+def test_video_fills_only_missing_items_and_only_those_carry_the_video_label(monkeypatch):
+    from scraper import premium_motor
     from scraper.premium_motor import observations, video_keys
+    monkeypatch.setattr(premium_motor, "VIDEO_VENUES", PASSED_BEFORE_AUDIT)
     boats = [{"frame": i, "motor_no": i, "toban": str(1000 + i)} for i in range(1, 7)]
     before = [{"frame": i, "exhibit_time": 6.7 + i / 100} for i in range(1, 7)]
     video = {"straight": {b: 5.0 + b / 10 for b in range(1, 7)}, "turn": {b: 2.0 + b / 10 for b in range(1, 7)}}
